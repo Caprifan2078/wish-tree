@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { badgeInfo, type Bootstrap, type PublicWish } from '../shared/types';
+import { badgeInfo, rankInfo, type Bootstrap, type PublicWish } from '../shared/types';
 import Avatar from './components/Avatar';
 import TreeScene, { type HoverInfo } from './components/TreeScene';
 import FlatTree from './components/FlatTree';
@@ -399,9 +399,10 @@ function HomePage() {
             <div className="wish-tip-names">
               <div className="wish-tip-name">{hover.wish.nickname}</div>
               <div className="wish-tip-meta">
+                {rankInfo(hover.wish.rank).label}
                 {badgeInfo(hover.wish.badge).image
-                  ? badgeInfo(hover.wish.badge).label
-                  : 'пожелание на 2027'}
+                  ? ` · ${badgeInfo(hover.wish.badge).label}`
+                  : ''}
               </div>
             </div>
             {badgeInfo(hover.wish.badge).image ? (
@@ -437,7 +438,7 @@ function HomePage() {
                   className="ornament-dot small"
                   style={{ background: selectedWish.color }}
                 />
-                пожелание на 2027
+                {rankInfo(selectedWish.rank).label} · пожелание на 2027
                 {selectedBadge?.image ? ` · ${selectedBadge.label}` : ''}
               </div>
             </div>

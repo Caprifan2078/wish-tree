@@ -3,9 +3,16 @@ import { OrbitControls, useTexture } from '@react-three/drei';
 import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import { badgeInfo, type BadgeId, type PublicWish } from '../../shared/types';
+import { badgeInfo, type BadgeId, type PublicWish, type RankId } from '../../shared/types';
+import {
+  ORNAMENT_Y_MAX,
+  ORNAMENT_Y_MIN,
+  placementForRank,
+  type SpecialTier,
+} from '../../shared/placement';
 import CozyRoom from './Room';
 import MedievalSquare from './MedievalSquare';
+import clanShapesJson from '../data/clanShapes.json';
 
 /* ------------------------------------------------------------------ */
 /* Geometry & shared helpers                                           */
@@ -26,16 +33,37 @@ export interface OrnamentPlacement {
   y: number;
   z: number;
   angle: number;
+  special: SpecialTier;
 }
 
-/** Deterministic sun-flower placement of a wish on the tree silhouette. */
-export function ornamentPlacement(slot: number): OrnamentPlacement {
+/**
+ * Deterministic placement by clan rank: lowest ranks hang at the bottom branches,
+ * elite guard near the top, chieftain gets the reserved spot just under the star,
+ * and tsar gets the crown spot at the very top.
+ */
+export function ornamentPlacement(
+  slot: number,
+  rank: RankId = 'recruit',
+  rankIndex = 0,
+): OrnamentPlacement {
   const k = Math.max(0, Math.floor(slot)) + 1;
-  const frac = (k * 0.6180339887498949) % 1;
-  const angle = k * 2.399963229728653;
-  const y = 1.44 + frac * 4.92;
+  const hint = placementForRank(rank, slot, rankIndex);
+  const y = ORNAMENT_Y_MIN + hint.t * (ORNAMENT_Y_MAX - ORNAMENT_Y_MIN);
+  let angle: number;
+  if (hint.special) {
+    const base = Math.PI / 2; // front center (+Z)
+    angle = base + (hint.side ? hint.side * (0.42 + rankIndex * 0.24) : 0);
+  } else {
+    angle = k * 2.399963229728653;
+  }
   const r = treeSurfaceRadius(y) + 0.34;
-  return { x: Math.cos(angle) * r, y, z: Math.sin(angle) * r, angle };
+  return {
+    x: Math.cos(angle) * r,
+    y,
+    z: Math.sin(angle) * r,
+    angle,
+    special: hint.special,
+  };
 }
 
 let cachedGlow: THREE.Texture | null = null;
@@ -1099,349 +1127,107 @@ function ClanOrb({ badge }: { badge: BadgeId }) {
 }
 
 /** 3D shaped Christmas figurine (elephant, horse, boar): extruded golden body + textured front/back planes. */
-const TOY_MATS = {
-  gray: { color: '#9bafbd', roughness: 0.22, metalness: 0.15, clearcoat: 1, clearcoatRoughness: 0.12 },
-  grayLight: { color: '#c2d0d8', roughness: 0.26, metalness: 0.1, clearcoat: 0.9, clearcoatRoughness: 0.16 },
-  grayDark: { color: '#778a99', roughness: 0.28, metalness: 0.1, clearcoat: 0.8, clearcoatRoughness: 0.18 },
-  white: { color: '#f7f3ea', roughness: 0.34, metalness: 0.02, clearcoat: 0.8, clearcoatRoughness: 0.2 },
-  red: { color: '#d9283c', roughness: 0.22, metalness: 0.08, clearcoat: 1, clearcoatRoughness: 0.12 },
-  redSoft: { color: '#e04b55', roughness: 0.3, metalness: 0.05, clearcoat: 0.9, clearcoatRoughness: 0.16 },
-  black: { color: '#14161c', roughness: 0.25, metalness: 0.1, clearcoat: 0.8, clearcoatRoughness: 0.15 },
-  gold: { color: '#f0bf4e', roughness: 0.2, metalness: 0.85, clearcoat: 0.7, clearcoatRoughness: 0.15, emissive: '#7a4a10', emissiveIntensity: 0.3 },
-  brown: { color: '#b86945', roughness: 0.28, metalness: 0.08, clearcoat: 0.95, clearcoatRoughness: 0.16 },
-  brownDark: { color: '#5e3925', roughness: 0.34, metalness: 0.06, clearcoat: 0.8, clearcoatRoughness: 0.2 },
-  brownLight: { color: '#d6a07a', roughness: 0.32, metalness: 0.04, clearcoat: 0.85, clearcoatRoughness: 0.2 },
-  pink: { color: '#d98266', roughness: 0.26, metalness: 0.06, clearcoat: 0.95, clearcoatRoughness: 0.15 },
-  pinkDark: { color: '#7a3320', roughness: 0.24, metalness: 0.08, clearcoat: 0.95, clearcoatRoughness: 0.14 },
-  snoutPink: { color: '#e57f63', roughness: 0.28, metalness: 0.05, clearcoat: 0.9, clearcoatRoughness: 0.18 },
-  iceBlue: { color: '#d6e6f2', roughness: 0.25, metalness: 0.05, clearcoat: 0.9, clearcoatRoughness: 0.15 },
-  amber: { color: '#e7a12c', roughness: 0.18, metalness: 0.05, clearcoat: 1, clearcoatRoughness: 0.1, emissive: '#7a4a05', emissiveIntensity: 0.35 },
-  glass: { color: '#dcecf5', roughness: 0.05, metalness: 0.05, clearcoat: 1, clearcoatRoughness: 0.04, transparent: true, opacity: 0.45 },
-} as const;
-
-function ToyLoop({ y }: { y: number }) {
-  return (
-    <group position={[0, y, 0]}>
-      <mesh position={[0, 0.03, 0]}>
-        <cylinderGeometry args={[0.04, 0.05, 0.05, 16]} />
-        <meshPhysicalMaterial {...TOY_MATS.gold} />
-      </mesh>
-      <mesh position={[0, 0.075, 0]}>
-        <torusGeometry args={[0.032, 0.011, 10, 26]} />
-        <meshPhysicalMaterial {...TOY_MATS.gold} />
-      </mesh>
-    </group>
-  );
+interface CookieShapeData {
+  width: number;
+  height: number;
+  polygons: number[][][];
 }
+const COOKIE_SHAPES = clanShapesJson as Record<string, CookieShapeData>;
 
-function ElephantToy() {
-  const trunkGeo = useMemo(() => {
-    const curve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(-0.18, 0.08, 0.25),
-      new THREE.Vector3(-0.22, -0.04, 0.31),
-      new THREE.Vector3(-0.25, -0.17, 0.3),
-      new THREE.Vector3(-0.18, -0.27, 0.29),
-      new THREE.Vector3(-0.08, -0.27, 0.28),
-    ]);
-    return new THREE.TubeGeometry(curve, 28, 0.047, 10, false);
-  }, []);
-  return (
-    <group position={[0, 0.05, 0]}>
-      {/* body */}
-      <mesh position={[0.07, -0.02, -0.03]} scale={[0.32, 0.27, 0.24]}>
-        <sphereGeometry args={[1, 28, 22]} />
-        <meshPhysicalMaterial {...TOY_MATS.gray} />
-      </mesh>
-      <mesh position={[0.1, -0.06, 0.07]} scale={[0.22, 0.2, 0.19]}>
-        <sphereGeometry args={[1, 24, 18]} />
-        <meshPhysicalMaterial {...TOY_MATS.grayLight} />
-      </mesh>
-      {/* legs */}
-      {[
-        [-0.05, -0.26, 0.1],
-        [0.22, -0.26, 0.1],
-        [-0.07, -0.25, -0.13],
-        [0.25, -0.25, -0.12],
-      ].map(([x, y, z], i) => (
-        <mesh key={i} position={[x, y, z]}>
-          <cylinderGeometry args={[0.075, 0.085, 0.18, 16]} />
-          <meshPhysicalMaterial {...TOY_MATS.gray} />
-        </mesh>
-      ))}
-      {/* head */}
-      <mesh position={[-0.16, 0.15, 0.08]} scale={[0.21, 0.2, 0.19]}>
-        <sphereGeometry args={[1, 28, 22]} />
-        <meshPhysicalMaterial {...TOY_MATS.gray} />
-      </mesh>
-      {/* ears */}
-      <mesh position={[-0.37, 0.16, 0.04]} rotation-y={0.3} rotation-z={0.15} scale={[0.12, 0.19, 0.055]}>
-        <sphereGeometry args={[1, 20, 16]} />
-        <meshPhysicalMaterial {...TOY_MATS.grayLight} />
-      </mesh>
-      <mesh position={[0.04, 0.17, 0.03]} rotation-y={-0.25} rotation-z={-0.12} scale={[0.11, 0.18, 0.055]}>
-        <sphereGeometry args={[1, 20, 16]} />
-        <meshPhysicalMaterial {...TOY_MATS.grayLight} />
-      </mesh>
-      {/* eyes */}
-      {[
-        [-0.26, 0.2, 0.245],
-        [-0.11, 0.21, 0.255],
-      ].map(([x, y, z], i) => (
-        <mesh key={i} position={[x, y, z]}>
-          <sphereGeometry args={[0.023, 12, 10]} />
-          <meshPhysicalMaterial {...TOY_MATS.black} />
-        </mesh>
-      ))}
-      {/* trunk */}
-      <mesh geometry={trunkGeo}>
-        <meshPhysicalMaterial {...TOY_MATS.gray} />
-      </mesh>
-      {/* santa hat */}
-      <group position={[-0.15, 0.33, 0.05]} rotation-z={-0.16}>
-        <mesh position={[0, 0.1, 0]}>
-          <coneGeometry args={[0.16, 0.26, 24]} />
-          <meshPhysicalMaterial {...TOY_MATS.red} />
-        </mesh>
-        <mesh rotation-x={Math.PI / 2}>
-          <torusGeometry args={[0.135, 0.045, 12, 28]} />
-          <meshPhysicalMaterial {...TOY_MATS.white} />
-        </mesh>
-        <mesh position={[0.08, 0.25, 0]}>
-          <sphereGeometry args={[0.05, 14, 12]} />
-          <meshPhysicalMaterial {...TOY_MATS.white} />
-        </mesh>
-      </group>
-      {/* beer mug */}
-      <group position={[-0.36, -0.2, 0.27]}>
-        <mesh>
-          <cylinderGeometry args={[0.075, 0.068, 0.16, 20]} />
-          <meshPhysicalMaterial {...TOY_MATS.amber} />
-        </mesh>
-        <mesh position={[0, 0.085, 0]}>
-          <cylinderGeometry args={[0.08, 0.078, 0.035, 20]} />
-          <meshPhysicalMaterial {...TOY_MATS.glass} />
-        </mesh>
-        <mesh position={[0, 0.115, 0]}>
-          <sphereGeometry args={[0.062, 14, 12]} />
-          <meshPhysicalMaterial {...TOY_MATS.white} />
-        </mesh>
-        <mesh position={[0.095, 0, 0]}>
-          <torusGeometry args={[0.055, 0.022, 10, 22, Math.PI]} />
-          <meshPhysicalMaterial {...TOY_MATS.grayLight} />
-        </mesh>
-        <mesh position={[-0.04, 0.13, 0.01]}>
-          <sphereGeometry args={[0.04, 12, 10]} />
-          <meshPhysicalMaterial {...TOY_MATS.white} />
-        </mesh>
-      </group>
-      <ToyLoop y={0.46} />
-    </group>
-  );
-}
+/** 3D gingerbread cookie ornaments for the mascot symbols (puffed baked cookie + icing artwork + hanging ribbon). */
+function ClanCookie({ badge }: { badge: BadgeId }) {
+  const info = badgeInfo(badge);
+  const mapUrl = info.image!;
+  const [texture, rough] = useTexture([mapUrl, mapUrl.replace('.webp', '-rough.webp')]);
+  useEffect(() => {
+    texture.colorSpace = THREE.SRGBColorSpace;
+    texture.anisotropy = 8;
+    rough.colorSpace = THREE.NoColorSpace;
+  }, [texture, rough]);
+  const data = COOKIE_SHAPES[badge] ?? COOKIE_SHAPES.elephant;
+  const scale = 0.64 / Math.max(data.width, data.height);
+  const bodyGeometry = useMemo(() => {
+    const shapes = data.polygons.map((poly) => {
+      const pts = poly.map(
+        ([px, py]) =>
+          new THREE.Vector2((px - data.width / 2) * scale, (data.height / 2 - py) * scale),
+      );
+      return new THREE.Shape(pts);
+    });
+    const geo = new THREE.ExtrudeGeometry(shapes, {
+      depth: 0.075,
+      bevelEnabled: true,
+      bevelThickness: 0.02,
+      bevelSize: 0.02,
+      bevelSegments: 3,
+      curveSegments: 1,
+    });
+    geo.translate(0, 0, -0.0375);
+    return geo;
+  }, [data, scale]);
+  useEffect(() => () => bodyGeometry.dispose(), [bodyGeometry]);
 
-function HorseToy() {
-  const maneBeads: Array<[number, number, number, number]> = [
-    [-0.02, 0.32, -0.01, 0.06],
-    [0.06, 0.27, -0.03, 0.065],
-    [0.14, 0.2, -0.05, 0.07],
-    [0.2, 0.11, -0.06, 0.075],
-    [0.23, 0.0, -0.06, 0.075],
-    [0.24, -0.12, -0.06, 0.07],
-  ];
-  return (
-    <group position={[0, 0.12, 0]}>
-      {/* neck / bust */}
-      <mesh position={[0.06, -0.1, -0.03]} scale={[0.2, 0.27, 0.18]}>
-        <sphereGeometry args={[1, 26, 20]} />
-        <meshPhysicalMaterial {...TOY_MATS.brown} />
-      </mesh>
-      {/* dark mane behind */}
-      <mesh position={[0.22, -0.02, -0.05]} scale={[0.11, 0.26, 0.14]}>
-        <sphereGeometry args={[1, 22, 18]} />
-        <meshPhysicalMaterial {...TOY_MATS.black} />
-      </mesh>
-      {/* head */}
-      <mesh position={[-0.11, 0.08, 0.05]} rotation-z={-0.5} scale={[0.155, 0.26, 0.16]}>
-        <sphereGeometry args={[1, 26, 20]} />
-        <meshPhysicalMaterial {...TOY_MATS.brown} />
-      </mesh>
-      {/* muzzle */}
-      <mesh position={[-0.26, -0.13, 0.09]} scale={[0.135, 0.12, 0.13]}>
-        <sphereGeometry args={[1, 24, 18]} />
-        <meshPhysicalMaterial {...TOY_MATS.brownLight} />
-      </mesh>
-      <mesh position={[-0.33, -0.11, 0.12]} scale={[0.04, 0.035, 0.035]}>
-        <sphereGeometry args={[1, 12, 10]} />
-        <meshPhysicalMaterial {...TOY_MATS.brownDark} />
-      </mesh>
-      {/* ear */}
-      <mesh position={[-0.02, 0.29, 0.01]} rotation-z={-0.25}>
-        <coneGeometry args={[0.055, 0.13, 14]} />
-        <meshPhysicalMaterial {...TOY_MATS.brown} />
-      </mesh>
-      <mesh position={[-0.02, 0.29, 0.055]} rotation-z={-0.25} scale={[0.55, 0.8, 0.4]}>
-        <coneGeometry args={[0.055, 0.13, 14]} />
-        <meshPhysicalMaterial {...TOY_MATS.brownLight} />
-      </mesh>
-      {/* mane beads */}
-      {maneBeads.map(([x, y, z, r], i) => (
-        <mesh key={i} position={[x, y, z]} scale={[0.8, 1.15, 0.9]}>
-          <sphereGeometry args={[r, 14, 12]} />
-          <meshPhysicalMaterial {...TOY_MATS.black} />
-        </mesh>
-      ))}
-      {/* eye */}
-      <mesh position={[-0.12, 0.14, 0.205]}>
-        <sphereGeometry args={[0.024, 12, 10]} />
-        <meshPhysicalMaterial {...TOY_MATS.black} />
-      </mesh>
-      {/* champagne flute */}
-      <group position={[0.02, -0.22, 0.25]} rotation-z={-0.12}>
-        <mesh position={[0, 0.05, 0]}>
-          <sphereGeometry args={[0.085, 18, 16]} />
-          <meshPhysicalMaterial {...TOY_MATS.glass} />
-        </mesh>
-        <mesh position={[0, 0.03, 0]} scale={[0.8, 0.85, 0.8]}>
-          <sphereGeometry args={[0.07, 16, 14]} />
-          <meshPhysicalMaterial {...TOY_MATS.amber} />
-        </mesh>
-        <mesh position={[0, -0.04, 0]}>
-          <cylinderGeometry args={[0.012, 0.016, 0.16, 10]} />
-          <meshPhysicalMaterial {...TOY_MATS.glass} />
-        </mesh>
-        <mesh position={[0, -0.125, 0]} scale={[1, 0.25, 1]}>
-          <sphereGeometry args={[0.07, 14, 10]} />
-          <meshPhysicalMaterial {...TOY_MATS.glass} />
-        </mesh>
-        {[
-          [-0.02, 0.06, 0.05],
-          [0.02, 0.09, 0.04],
-          [0.0, 0.02, 0.055],
-        ].map(([x, y, z], i) => (
-          <mesh key={i} position={[x, y, z]}>
-            <sphereGeometry args={[0.013, 8, 8]} />
-            <meshPhysicalMaterial {...TOY_MATS.gold} />
-          </mesh>
-        ))}
-      </group>
-      {/* santa hat */}
-      <group position={[-0.04, 0.27, 0.03]} rotation-z={0.12}>
-        <mesh position={[0, 0.11, 0]}>
-          <coneGeometry args={[0.16, 0.24, 24]} />
-          <meshPhysicalMaterial {...TOY_MATS.red} />
-        </mesh>
-        <mesh position={[0, 0.0, 0]} rotation-x={Math.PI / 2}>
-          <torusGeometry args={[0.145, 0.043, 12, 28]} />
-          <meshPhysicalMaterial {...TOY_MATS.white} />
-        </mesh>
-        {[-0.15, -0.075, 0, 0.075, 0.15].map((x, i) => (
-          <mesh key={i} position={[x, 0.01 + Math.abs(x) * 0.08, 0.126 - Math.abs(x) * 0.12]}>
-            <sphereGeometry args={[0.047, 14, 12]} />
-            <meshPhysicalMaterial {...TOY_MATS.white} />
-          </mesh>
-        ))}
-        <mesh position={[0.12, 0.2, 0.02]}>
-          <sphereGeometry args={[0.052, 14, 12]} />
-          <meshPhysicalMaterial {...TOY_MATS.white} />
-        </mesh>
-      </group>
-      <ToyLoop y={0.39} />
-    </group>
-  );
-}
+  const planeW = data.width * scale;
+  const planeH = data.height * scale;
+  let minPy = data.height;
+  for (const poly of data.polygons) for (const pt of poly) if (pt[1] < minPy) minPy = pt[1];
+  const topY = (data.height / 2 - minPy) * scale;
 
-function BoarToy() {
-  const beard: Array<[number, number, number, number]> = [
-    [-0.22, -0.16, 0.1, 0.075],
-    [-0.13, -0.22, 0.12, 0.085],
-    [-0.02, -0.25, 0.13, 0.092],
-    [0.1, -0.23, 0.12, 0.088],
-    [0.2, -0.17, 0.1, 0.08],
-    [0.27, -0.08, 0.07, 0.07],
-    [-0.28, -0.06, 0.07, 0.07],
-  ];
-  return (
-    <group position={[0, 0.08, 0]}>
-      {/* head */}
-      <mesh position={[0, 0.02, 0.04]} scale={[0.265, 0.25, 0.22]}>
-        <sphereGeometry args={[1, 28, 22]} />
-        <meshPhysicalMaterial {...TOY_MATS.pink} />
-      </mesh>
-      {/* ears */}
-      <mesh position={[-0.22, 0.15, 0.02]} rotation-z={0.45} scale={[0.07, 0.11, 0.045]}>
-        <sphereGeometry args={[1, 16, 12]} />
-        <meshPhysicalMaterial {...TOY_MATS.iceBlue} />
-      </mesh>
-      <mesh position={[0.22, 0.15, 0.02]} rotation-z={-0.45} scale={[0.07, 0.11, 0.045]}>
-        <sphereGeometry args={[1, 16, 12]} />
-        <meshPhysicalMaterial {...TOY_MATS.iceBlue} />
-      </mesh>
-      {/* eyes */}
-      {[-0.12, 0.12].map((x, i) => (
-        <mesh key={i} position={[x, 0.12, 0.235]}>
-          <sphereGeometry args={[0.028, 12, 10]} />
-          <meshPhysicalMaterial {...TOY_MATS.black} />
-        </mesh>
-      ))}
-      {/* snout */}
-      <mesh position={[0, -0.055, 0.235]} scale={[0.165, 0.135, 0.11]}>
-        <sphereGeometry args={[1, 24, 20]} />
-        <meshPhysicalMaterial {...TOY_MATS.pinkDark} />
-      </mesh>
-      {/* nostrils */}
-      {[-0.062, 0.062].map((x, i) => (
-        <mesh key={i} position={[x, -0.045, 0.335]} scale={[0.6, 1.25, 0.5]}>
-          <sphereGeometry args={[0.033, 12, 10]} />
-          <meshPhysicalMaterial {...TOY_MATS.snoutPink} />
-        </mesh>
-      ))}
-      {/* tusks / side horns */}
-      <mesh position={[-0.2, -0.04, 0.18]} rotation-z={0.55} rotation-x={-0.2}>
-        <coneGeometry args={[0.045, 0.2, 14]} />
-        <meshPhysicalMaterial {...TOY_MATS.iceBlue} />
-      </mesh>
-      <mesh position={[0.2, -0.04, 0.18]} rotation-z={-0.55} rotation-x={-0.2}>
-        <coneGeometry args={[0.045, 0.2, 14]} />
-        <meshPhysicalMaterial {...TOY_MATS.iceBlue} />
-      </mesh>
-      {/* fluffy beard */}
-      {beard.map(([x, y, z, r], i) => (
-        <mesh key={i} position={[x, y, z]} scale={[1, 0.85, 0.9]}>
-          <sphereGeometry args={[r, 16, 14]} />
-          <meshPhysicalMaterial {...TOY_MATS.white} />
-        </mesh>
-      ))}
-      {/* santa hat */}
-      <group position={[0.02, 0.22, 0.03]} rotation-z={-0.15}>
-        <mesh position={[0.02, 0.1, 0]}>
-          <coneGeometry args={[0.18, 0.24, 24]} />
-          <meshPhysicalMaterial {...TOY_MATS.red} />
-        </mesh>
-        <mesh rotation-x={Math.PI / 2}>
-          <torusGeometry args={[0.165, 0.045, 12, 30]} />
-          <meshPhysicalMaterial {...TOY_MATS.white} />
-        </mesh>
-        <mesh position={[0.21, 0.08, 0]}>
-          <sphereGeometry args={[0.06, 14, 12]} />
-          <meshPhysicalMaterial {...TOY_MATS.white} />
-        </mesh>
-      </group>
-      <ToyLoop y={0.42} />
-    </group>
-  );
-}
-
-/** 3D toy-like Christmas figurines for the mascot symbols. */
-function ClanFigurine({ badge }: { badge: BadgeId }) {
   return (
     <group>
-      {badge === 'elephant' ? <ElephantToy /> : badge === 'horse' ? <HorseToy /> : <BoarToy />}
+      <mesh geometry={bodyGeometry}>
+        <meshStandardMaterial color="#9a5f2c" roughness={0.82} metalness={0} />
+      </mesh>
+      <mesh position={[0, 0, 0.0605]}>
+        <planeGeometry args={[planeW, planeH]} />
+        <meshStandardMaterial
+          map={texture}
+          roughnessMap={rough}
+          roughness={1}
+          metalness={0}
+          alphaTest={0.5}
+          emissive="#ffffff"
+          emissiveMap={texture}
+          emissiveIntensity={0.12}
+        />
+      </mesh>
+      <mesh position={[0, 0, -0.0605]} rotation-y={Math.PI}>
+        <planeGeometry args={[planeW, planeH]} />
+        <meshStandardMaterial
+          map={texture}
+          roughnessMap={rough}
+          roughness={1}
+          metalness={0}
+          alphaTest={0.5}
+          emissive="#ffffff"
+          emissiveMap={texture}
+          emissiveIntensity={0.12}
+        />
+      </mesh>
+      {/* ribbon loop + small bow at the top of the cookie */}
+      <mesh position={[0, topY + 0.035, 0]}>
+        <torusGeometry args={[0.034, 0.011, 10, 26]} />
+        <meshStandardMaterial color="#d92d3f" roughness={0.4} metalness={0.15} />
+      </mesh>
+      <mesh position={[0, topY + 0.002, 0]}>
+        <cylinderGeometry args={[0.028, 0.034, 0.035, 14]} />
+        <meshStandardMaterial color="#d92d3f" roughness={0.4} metalness={0.15} />
+      </mesh>
+      <mesh position={[0.055, topY + 0.002, 0.01]} rotation-z={-0.5} scale={[1, 0.62, 0.35]}>
+        <sphereGeometry args={[0.052, 14, 10]} />
+        <meshStandardMaterial color="#d92d3f" roughness={0.4} />
+      </mesh>
+      <mesh position={[-0.055, topY + 0.002, 0.01]} rotation-z={0.5} scale={[1, 0.62, 0.35]}>
+        <sphereGeometry args={[0.052, 14, 10]} />
+        <meshStandardMaterial color="#d92d3f" roughness={0.4} />
+      </mesh>
     </group>
   );
 }
 
 interface OrnamentProps {
   wish: PublicWish;
+  rankIndex: number;
   hovered: boolean;
   selected: boolean;
   onHoverStart: (wish: PublicWish, event: ThreeEvent<PointerEvent>) => void;
@@ -1452,6 +1238,7 @@ interface OrnamentProps {
 
 function WishOrnament({
   wish,
+  rankIndex,
   hovered,
   selected,
   onHoverStart,
@@ -1459,7 +1246,10 @@ function WishOrnament({
   onHoverEnd,
   onSelect,
 }: OrnamentProps) {
-  const placement = useMemo(() => ornamentPlacement(wish.slot), [wish.slot]);
+  const placement = useMemo(
+    () => ornamentPlacement(wish.slot, wish.rank, rankIndex),
+    [wish.slot, wish.rank, rankIndex],
+  );
   const [starGeometry] = useState(() => makeStarGeometry(0.275, 0.12, 0.09));
   const groupRef = useRef<THREE.Group>(null);
   const glowRef = useRef<THREE.SpriteMaterial>(null);
@@ -1515,7 +1305,7 @@ function WishOrnament({
     if (faceRef.current && hasBadge) {
       faceRef.current.quaternion.copy(camera.quaternion);
       if (isFigurine) {
-        faceRef.current.rotateY(Math.sin(clock.elapsedTime * 0.72 + wish.slot * 1.1) * 0.24);
+        faceRef.current.rotateY(Math.sin(clock.elapsedTime * 0.72 + wish.slot * 1.1) * 0.18);
       }
       faceRef.current.rotateZ(Math.sin(clock.elapsedTime * 0.85 + wish.slot * 1.3) * 0.08);
     }
@@ -1525,8 +1315,8 @@ function WishOrnament({
 
   return (
     <group position={[placement.x, placement.y, placement.z]}>
-      <mesh position={[0, isFigurine ? 0.67 : hasBadge ? 0.46 : 0.31, 0]}>
-        <cylinderGeometry args={[0.0045, 0.0045, isFigurine ? 0.34 : hasBadge ? 0.28 : 0.32, 6]} />
+      <mesh position={[0, isFigurine ? 0.55 : hasBadge ? 0.46 : 0.31, 0]}>
+        <cylinderGeometry args={[0.0045, 0.0045, isFigurine ? 0.3 : hasBadge ? 0.28 : 0.32, 6]} />
         <meshBasicMaterial color="#e7d5a4" transparent opacity={0.55} />
       </mesh>
       <group ref={groupRef} rotation-y={orientY}>
@@ -1615,8 +1405,8 @@ function WishOrnament({
             {badgeKind === 'orb' ? (
               <ClanOrb badge={wish.badge} />
             ) : (
-              <group scale={1.22}>
-                <ClanFigurine badge={wish.badge} />
+              <group scale={1.12}>
+                <ClanCookie badge={wish.badge} />
               </group>
             )}
           </group>
@@ -1641,7 +1431,7 @@ function WishOrnament({
             onSelect(wish);
           }}
         >
-          <sphereGeometry args={[isFigurine ? 0.68 : 0.55, 16, 16]} />
+          <sphereGeometry args={[isFigurine ? 0.6 : 0.55, 16, 16]} />
           <meshBasicMaterial transparent opacity={0} depthWrite={false} />
         </mesh>
       </group>
@@ -1666,12 +1456,24 @@ function WishOrnaments({
   onHoverEnd: (wish: PublicWish) => void;
   onSelect: (wish: PublicWish) => void;
 }) {
+  const rankIndexMap = useMemo(() => {
+    const counters = new Map<string, number>();
+    const map = new Map<number, number>();
+    for (const wish of [...wishes].sort((a, b) => a.slot - b.slot)) {
+      const idx = counters.get(wish.rank) ?? 0;
+      map.set(wish.id, idx);
+      counters.set(wish.rank, idx + 1);
+    }
+    return map;
+  }, [wishes]);
+
   return (
     <group>
       {wishes.map((wish) => (
         <WishOrnament
           key={wish.id}
           wish={wish}
+          rankIndex={rankIndexMap.get(wish.id) ?? 0}
           hovered={hoveredWishId === wish.id}
           selected={selectedId === wish.id}
           onHoverStart={onHoverStart}

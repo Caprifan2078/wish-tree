@@ -39,12 +39,12 @@ export const CLAN_BADGES = [
   {
     id: 'elephant',
     label: 'Слон',
-    image: '/clan/elephant.webp',
+    image: '/clan/gingerbread-elephant.webp',
     orb: null,
     kind: 'figurine',
   },
-  { id: 'horse', label: 'Конь', image: '/clan/horse.webp', orb: null, kind: 'figurine' },
-  { id: 'boar', label: 'Кабан', image: '/clan/boar.webp', orb: null, kind: 'figurine' },
+  { id: 'horse', label: 'Конь', image: '/clan/gingerbread-horse.webp', orb: null, kind: 'figurine' },
+  { id: 'boar', label: 'Кабан', image: '/clan/gingerbread-boar.webp', orb: null, kind: 'figurine' },
 ] as const;
 
 export type BadgeId = (typeof CLAN_BADGES)[number]['id'];
@@ -57,12 +57,36 @@ export function badgeInfo(id: string | null | undefined) {
 
 export const WISH_MAX = 1000;
 
+/** Clan ranks ordered from the lowest (bottom of the tree) to the highest (crown). */
+export const RANKS = [
+  { id: 'recruit', label: 'Рекрут', color: '#a8b6c8' },
+  { id: 'militia', label: 'Ополчение', color: '#c9b28a' },
+  { id: 'guard', label: 'Гвардия', color: '#8ec5f0' },
+  { id: 'senior_guard', label: 'Старшая гвардия', color: '#7fe0bd' },
+  { id: 'elite_guard', label: 'Элитная гвардия', color: '#f6c453' },
+  { id: 'chieftain', label: 'Чифтейн', color: '#f0a060' },
+  { id: 'tsar', label: 'Царь', color: '#ff6b6b' },
+] as const;
+
+export type RankId = (typeof RANKS)[number]['id'];
+export const RANK_IDS: readonly string[] = RANKS.map((r) => r.id);
+
+export function rankInfo(id: string | null | undefined) {
+  return RANKS.find((r) => r.id === id) ?? RANKS[0];
+}
+
+export function rankLevel(id: string | null | undefined): number {
+  const idx = RANKS.findIndex((r) => r.id === id);
+  return idx < 0 ? 0 : idx;
+}
+
 export interface PublicWish {
   id: number;
   text: string;
   color: string;
   shape: Shape;
   badge: BadgeId;
+  rank: RankId;
   slot: number;
   nickname: string;
   avatarUrl: string | null;
@@ -76,6 +100,7 @@ export interface SessionUser {
   nickname: string;
   username: string;
   avatarUrl: string | null;
+  rank: RankId;
   isAdmin: boolean;
   banned: boolean;
   banReason: string | null;
@@ -102,6 +127,7 @@ export interface AdminWish {
   color: string;
   shape: Shape;
   badge: BadgeId;
+  rank: RankId;
   slot: number;
   hidden: boolean;
   nickname: string;
@@ -119,6 +145,7 @@ export interface AdminUser {
   nickname: string;
   username: string;
   avatarUrl: string | null;
+  rank: RankId;
   isAdmin: boolean;
   banned: boolean;
   banReason: string | null;

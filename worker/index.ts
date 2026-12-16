@@ -1,5 +1,8 @@
 import {
   PALETTE_HEX,
+  RANKS,
+  RANK_IDS,
+  rankInfo,
   WISH_MAX,
   type AdminOverview,
   type AdminUser,
@@ -8,6 +11,7 @@ import {
   type BadgeId,
   type PublicSettings,
   type PublicWish,
+  type RankId,
   type SessionUser,
   type Shape,
 } from '../shared/types';
@@ -22,6 +26,8 @@ export interface Env {
   DISCORD_ROLE_ID?: string;
   ADMIN_DISCORD_IDS?: string;
   ADMIN_ROLE_ID?: string;
+  /** Rank → Discord role ID mapping: "tsar:123,chieftain:456,elite_guard:789,..." or JSON. */
+  DISCORD_RANK_ROLES?: string;
   DEV_AUTH?: string;
 }
 
@@ -37,6 +43,7 @@ interface UserRow {
   username: string;
   display_name: string;
   avatar: string | null;
+  rank: string;
   is_admin: number;
   banned_at: string | null;
   ban_reason: string | null;
@@ -51,6 +58,7 @@ interface WishRow {
   color: string;
   shape: string;
   badge: string;
+  rank: string;
   slot: number;
   hidden: number;
   created_at: string;
@@ -140,6 +148,37 @@ function avatarUrl(discordId: string, avatar: string | null): string | null {
   return `https://cdn.discordapp.com/avatars/${discordId}/${avatar}.${ext}?size=128`;
 }
 
+function asRank(value: unknown): RankId {
+  return typeof value === 'string' && RANK_IDS.includes(value) ? (value as RankId) : 'recruit';
+}
+
+/** Resolve the clan rank from Discord role IDs using the DISCORD_RANK_ROLES env mapping. */
+function resolveRankFromRoles(roles: string[], env: Env): RankId {
+  const raw = env.DISCORD_RANK_ROLES?.trim();
+  if (!raw) return 'recruit';
+  const map = new Map<string, string>();
+  if (raw.startsWith('{')) {
+    try {
+      const parsed = JSON.parse(raw) as Record<string, unknown>;
+      for (const [key, value] of Object.entries(parsed)) {
+        if (typeof value === 'string' && value.trim()) map.set(key.toLowerCase(), value.trim());
+      }
+    } catch {
+      return 'recruit';
+    }
+  } else {
+    for (const part of raw.split(/[,\s;]+/)) {
+      const match = part.match(/^([a-z_]+)[:=](.+)$/i);
+      if (match) map.set(match[1].toLowerCase(), match[2].trim());
+    }
+  }
+  for (const rank of [...RANKS].reverse()) {
+    const roleId = map.get(rank.id);
+    if (roleId && roles.includes(roleId)) return rank.id;
+  }
+  return 'recruit';
+}
+
 function sessionUser(row: UserRow): SessionUser {
   return {
     id: row.id,
@@ -147,6 +186,7 @@ function sessionUser(row: UserRow): SessionUser {
     nickname: row.display_name,
     username: row.username,
     avatarUrl: avatarUrl(row.discord_id, row.avatar),
+    rank: asRank(row.rank),
     isAdmin: row.is_admin === 1,
     banned: row.banned_at !== null,
     banReason: row.ban_reason,
@@ -160,6 +200,7 @@ function publicWish(row: WishRow): PublicWish {
     color: row.color,
     shape: row.shape as Shape,
     badge: (row.badge ?? 'none') as BadgeId,
+    rank: asRank(row.rank),
     slot: row.slot,
     nickname: row.display_name,
     avatarUrl: avatarUrl(row.discord_id, row.avatar),
@@ -275,7 +316,7 @@ function cleanText(value: string, max: number): string {
 function publicWishSelect(): string {
   return `SELECT w.id, w.user_id, w.text, w.color, w.shape, w.badge, w.slot, w.hidden,
                  w.created_at, w.updated_at,
-                 u.display_name, u.username, u.avatar, u.discord_id, u.banned_at
+                 u.display_name, u.username, u.avatar, u.discord_id, u.rank, u.banned_at
           FROM wishes w JOIN users u ON u.id = w.user_id`;
 }
 
@@ -341,17 +382,19 @@ async function upsertUser(
     username: string;
     displayName: string;
     avatar: string | null;
+    rank: RankId;
     isAdmin: boolean;
   },
 ): Promise<UserRow> {
   const now = new Date().toISOString();
   await env.DB.prepare(
-    `INSERT INTO users (discord_id, username, display_name, avatar, is_admin, last_login_at)
-     VALUES (?, ?, ?, ?, ?, ?)
+    `INSERT INTO users (discord_id, username, display_name, avatar, rank, is_admin, last_login_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT(discord_id) DO UPDATE SET
        username = excluded.username,
        display_name = excluded.display_name,
        avatar = excluded.avatar,
+       rank = excluded.rank,
        is_admin = excluded.is_admin,
        last_login_at = excluded.last_login_at`,
   )
@@ -360,6 +403,7 @@ async function upsertUser(
       profile.username,
       profile.displayName,
       profile.avatar,
+      profile.rank,
       profile.isAdmin ? 1 : 0,
       now,
     )
@@ -445,6 +489,7 @@ async function handleCallback(request: Request, env: Env): Promise<Response> {
       username: profile.username,
       displayName: profile.global_name || profile.username,
       avatar: profile.avatar ?? null,
+      rank: resolveRankFromRoles(roles, env),
       isAdmin,
     });
     const sessionCookie = await createSession(request, env, row.id);
@@ -458,14 +503,44 @@ async function handleCallback(request: Request, env: Env): Promise<Response> {
 async function handleDevLogin(request: Request, env: Env): Promise<Response> {
   if (env.DEV_AUTH !== '1') return json({ error: 'Not found' }, 404);
   const url = new URL(request.url);
-  const asAdmin = url.searchParams.get('as') === 'admin';
-  const row = await upsertUser(env, {
-    discordId: asAdmin ? 'dev-admin' : 'dev-user',
-    username: asAdmin ? 'admin' : 'guest',
-    displayName: asAdmin ? 'Админ' : 'Гость',
-    avatar: null,
-    isAdmin: asAdmin,
-  });
+  const asParam = (url.searchParams.get('as') || 'user').trim().toLowerCase();
+  let profile: {
+    discordId: string;
+    username: string;
+    displayName: string;
+    avatar: null;
+    rank: RankId;
+    isAdmin: boolean;
+  };
+  if (asParam === 'admin') {
+    profile = {
+      discordId: 'dev-admin',
+      username: 'admin',
+      displayName: 'Админ',
+      avatar: null,
+      rank: 'tsar',
+      isAdmin: true,
+    };
+  } else if (RANK_IDS.includes(asParam)) {
+    profile = {
+      discordId: `dev-${asParam}`,
+      username: `demo_${asParam}`,
+      displayName: `Демо · ${rankInfo(asParam).label}`,
+      avatar: null,
+      rank: asParam as RankId,
+      isAdmin: false,
+    };
+  } else {
+    profile = {
+      discordId: 'dev-user',
+      username: 'guest',
+      displayName: 'Гость',
+      avatar: null,
+      rank: 'guard',
+      isAdmin: false,
+    };
+  }
+  const row = await upsertUser(env, profile);
   const cookie = await createSession(request, env, row.id);
   const next = url.searchParams.get('next');
   const safeNext = next && next.startsWith('/') && !next.startsWith('//') ? next : '/';
@@ -551,6 +626,7 @@ async function handleAdminOverview(env: Env): Promise<Response> {
     color: row.color,
     shape: row.shape as Shape,
     badge: (row.badge ?? 'none') as BadgeId,
+    rank: asRank(row.rank),
     slot: row.slot,
     hidden: row.hidden === 1,
     nickname: row.display_name,
@@ -568,6 +644,7 @@ async function handleAdminOverview(env: Env): Promise<Response> {
     nickname: row.display_name,
     username: row.username,
     avatarUrl: avatarUrl(row.discord_id, row.avatar),
+    rank: asRank(row.rank),
     isAdmin: row.is_admin === 1,
     banned: row.banned_at !== null,
     banReason: row.ban_reason,
