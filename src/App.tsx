@@ -55,6 +55,13 @@ function HomePage() {
       return '3d';
     }
   });
+  const [background, setBackground] = useState<'house' | 'square'>(() => {
+    try {
+      return window.localStorage.getItem('wish-tree-bg') === 'square' ? 'square' : 'house';
+    } catch {
+      return 'house';
+    }
+  });
 
   const switchMode = useCallback((next: '3d' | '2d') => {
     setMode(next);
@@ -62,6 +69,17 @@ function HomePage() {
     setHover(null);
     try {
       window.localStorage.setItem('wish-tree-mode', next);
+    } catch {
+      /* localStorage may be unavailable */
+    }
+  }, []);
+
+  const switchBackground = useCallback((next: 'house' | 'square') => {
+    setBackground(next);
+    setSelectedId(null);
+    setHover(null);
+    try {
+      window.localStorage.setItem('wish-tree-bg', next);
     } catch {
       /* localStorage may be unavailable */
     }
@@ -204,6 +222,7 @@ function HomePage() {
               wishes={data.wishes}
               snow={snow}
               autoRotate={autoRotate && !selectedWish && !modalOpen}
+              scene={background}
               selectedId={selectedId}
               onHoverChange={setHover}
               onSelect={(wish) => {
@@ -294,6 +313,31 @@ function HomePage() {
           2D ёлка
         </button>
       </div>
+
+      {mode === '3d' && (
+        <div className="bg-switch" role="tablist" aria-label="Фон 3D-сцены">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={background === 'house'}
+            className={`bg-switch-btn ${background === 'house' ? 'active' : ''}`}
+            onClick={() => switchBackground('house')}
+          >
+            <span className="bg-swatch bg-swatch-house" aria-hidden="true" />
+            Каминный зал
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={background === 'square'}
+            className={`bg-switch-btn ${background === 'square' ? 'active' : ''}`}
+            onClick={() => switchBackground('square')}
+          >
+            <span className="bg-swatch bg-swatch-square" aria-hidden="true" />
+            Средневековая площадь
+          </button>
+        </div>
+      )}
 
       {settings.announcement && (
         <div className="announcement" role="status">

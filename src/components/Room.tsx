@@ -2,14 +2,7 @@ import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { useTexture } from '@react-three/drei';
 import * as THREE from 'three';
-import {
-  DetailedTree,
-  FairyLights,
-  TreeTrunk,
-  glowTexture,
-  makeStarGeometry,
-  treeSurfaceRadius,
-} from './TreeScene';
+import { glowTexture } from './TreeScene';
 
 function makeCanvasTexture(
   width: number,
@@ -207,6 +200,43 @@ function makeWindowTexture(): THREE.CanvasTexture {
   });
 }
 
+let cachedFlameTex: THREE.CanvasTexture | null = null;
+
+function flameTexture(): THREE.CanvasTexture {
+  if (cachedFlameTex) return cachedFlameTex;
+  cachedFlameTex = makeCanvasTexture(128, 192, (ctx, w, h) => {
+    ctx.clearRect(0, 0, w, h);
+    const grad = ctx.createLinearGradient(0, h, 0, 0);
+    grad.addColorStop(0, 'rgba(255, 235, 150, 1)');
+    grad.addColorStop(0.32, 'rgba(255, 168, 54, 0.96)');
+    grad.addColorStop(0.72, 'rgba(255, 96, 24, 0.78)');
+    grad.addColorStop(1, 'rgba(255, 55, 10, 0)');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.moveTo(w * 0.5, h * 0.03);
+    ctx.bezierCurveTo(w * 0.64, h * 0.24, w * 0.88, h * 0.42, w * 0.83, h * 0.7);
+    ctx.bezierCurveTo(w * 0.8, h * 0.92, w * 0.63, h * 0.98, w * 0.5, h * 0.98);
+    ctx.bezierCurveTo(w * 0.36, h * 0.98, w * 0.16, h * 0.9, w * 0.18, h * 0.66);
+    ctx.bezierCurveTo(w * 0.2, h * 0.45, w * 0.4, h * 0.3, w * 0.5, h * 0.03);
+    ctx.closePath();
+    ctx.fill();
+    const core = ctx.createLinearGradient(0, h * 0.9, 0, h * 0.32);
+    core.addColorStop(0, 'rgba(255, 250, 220, 0.95)');
+    core.addColorStop(0.6, 'rgba(255, 210, 105, 0.55)');
+    core.addColorStop(1, 'rgba(255, 165, 45, 0)');
+    ctx.fillStyle = core;
+    ctx.beginPath();
+    ctx.moveTo(w * 0.5, h * 0.34);
+    ctx.bezierCurveTo(w * 0.62, h * 0.57, w * 0.71, h * 0.72, w * 0.68, h * 0.86);
+    ctx.bezierCurveTo(w * 0.66, h * 0.94, w * 0.56, h * 0.96, w * 0.5, h * 0.96);
+    ctx.bezierCurveTo(w * 0.42, h * 0.96, w * 0.33, h * 0.92, w * 0.32, h * 0.82);
+    ctx.bezierCurveTo(w * 0.32, h * 0.68, w * 0.42, h * 0.52, w * 0.5, h * 0.34);
+    ctx.closePath();
+    ctx.fill();
+  });
+  return cachedFlameTex;
+}
+
 /* ------------------------------------------------------------------ */
 /* Fireplace                                                           */
 /* ------------------------------------------------------------------ */
@@ -243,6 +273,7 @@ function Fireplace() {
   const fireLight = useRef<THREE.PointLight>(null);
   const flames = useRef<THREE.Group>(null);
   const glowRef = useRef<THREE.SpriteMaterial>(null);
+  const sparksRef = useRef<THREE.Group>(null);
 
   useFrame(({ clock }) => {
     const t = clock.elapsedTime;
@@ -252,19 +283,40 @@ function Fireplace() {
     if (glowRef.current) glowRef.current.opacity = 0.55 + Math.sin(t * 8.1) * 0.08;
     if (flames.current) {
       flames.current.children.forEach((child, i) => {
-        const k = 0.82 + 0.28 * Math.sin(t * (6 + i * 1.1) + i * 2.3);
-        child.scale.y = k;
-        child.rotation.z = Math.sin(t * 3.1 + i * 1.7) * 0.08;
+        const sprite = child as THREE.Sprite;
+        const data = sprite.userData as { sx?: number; sy?: number; bx?: number; phase?: number };
+        const sx = data.sx ?? 0.5;
+        const sy = data.sy ?? 0.9;
+        const phase = data.phase ?? i * 1.7;
+        sprite.scale.set(
+          sx * (1 + 0.06 * Math.sin(t * 5.1 + phase)),
+          sy * (0.82 + 0.27 * Math.sin(t * (6.4 + i * 1.2) + phase)),
+          1,
+        );
+        sprite.position.x = (data.bx ?? 0) + Math.sin(t * 2.9 + phase) * 0.018;
+        const mat = sprite.material as THREE.SpriteMaterial;
+        mat.opacity = 0.78 + 0.18 * Math.sin(t * 7.7 + phase * 2);
+      });
+    }
+    if (sparksRef.current) {
+      sparksRef.current.children.forEach((child, i) => {
+        const cyc = (t * (0.32 + (i % 4) * 0.06) + i * 0.37) % 1;
+        child.position.y = 0.6 + cyc * 1.3;
+        child.position.x = [-0.28, -0.1, 0.08, 0.25, 0.0, -0.2, 0.16, 0.3][i % 8] + Math.sin(t * 4 + i) * 0.06;
+        child.position.z = 0.62 + Math.cos(t * 3.1 + i * 1.7) * 0.05;
+        const sc = Math.sin(Math.PI * Math.min(1, cyc * 1.05));
+        child.scale.setScalar(Math.max(0.001, sc * 14));
       });
     }
   });
 
-  const flamePositions: Array<[number, number, number, number, string]> = [
-    [-0.28, 0.62, 0.54, 0.5, '#ff8f2e'],
-    [0.02, 0.66, 0.55, 0.68, '#ff9d32'],
-    [0.3, 0.62, 0.54, 0.48, '#ff8126'],
-    [-0.1, 0.58, 0.58, 0.42, '#ffd56a'],
-    [0.2, 0.58, 0.58, 0.38, '#ffdf83'],
+  const flameDefs: Array<{ x: number; y: number; z: number; sx: number; sy: number; phase: number; tint: string }> = [
+    { x: -0.3, y: 0.72, z: 0.66, sx: 0.62, sy: 1.05, phase: 0.4, tint: '#ff9c3a' },
+    { x: -0.06, y: 0.82, z: 0.69, sx: 0.84, sy: 1.42, phase: 2.1, tint: '#ffac45' },
+    { x: 0.2, y: 0.78, z: 0.68, sx: 0.72, sy: 1.22, phase: 3.7, tint: '#ff9433' },
+    { x: 0.38, y: 0.66, z: 0.64, sx: 0.46, sy: 0.82, phase: 5.0, tint: '#ff8c2b' },
+    { x: 0.02, y: 0.62, z: 0.73, sx: 0.44, sy: 0.64, phase: 1.3, tint: '#ffe08a' },
+    { x: -0.18, y: 0.6, z: 0.74, sx: 0.34, sy: 0.52, phase: 4.2, tint: '#ffd873' },
   ];
 
   return (
@@ -320,6 +372,97 @@ function Fireplace() {
           <meshBasicMaterial color={i % 2 === 0 ? '#ff9a3c' : '#ffcf6a'} toneMapped={false} />
         </mesh>
       ))}
+      {/* decorative tile border around the firebox */}
+      {Array.from({ length: 8 }, (_, i) => {
+        const colors = ['#b6383e', '#efd9b0', '#7c2b28', '#f0dfbd'];
+        return [-0.69, 0.69].map((x) => (
+          <mesh key={`${x}-${i}`} position={[x, 0.3 + i * 0.285, 0.655]}>
+            <boxGeometry args={[0.14, 0.27, 0.055]} />
+            <meshStandardMaterial color={colors[(i + (x > 0 ? 1 : 0)) % colors.length]} roughness={0.45} metalness={0.08} />
+          </mesh>
+        ));
+      })}
+      {[-0.45, -0.15, 0.15, 0.45].map((x, i) => (
+        <mesh key={i} position={[x, 2.58, 0.655]}>
+          <boxGeometry args={[0.28, 0.18, 0.06]} />
+          <meshStandardMaterial color={i % 2 === 0 ? '#efd9b0' : '#b6383e'} roughness={0.45} />
+        </mesh>
+      ))}
+      {/* iron fire grate */}
+      {[-0.36, -0.12, 0.12, 0.36].map((x) => (
+        <mesh key={x} position={[x, 0.52, 0.76]}>
+          <cylinderGeometry args={[0.017, 0.017, 0.62, 8]} />
+          <meshStandardMaterial color="#1b1714" metalness={0.75} roughness={0.45} />
+        </mesh>
+      ))}
+      <mesh position={[0, 0.34, 0.76]}>
+        <boxGeometry args={[0.92, 0.045, 0.045]} />
+        <meshStandardMaterial color="#1b1714" metalness={0.75} roughness={0.45} />
+      </mesh>
+      {/* mantel clock */}
+      <group position={[0, 3.21, 0.36]}>
+        <mesh position={[0, 0.09, 0]}>
+          <boxGeometry args={[0.46, 0.14, 0.2]} />
+          <meshStandardMaterial color="#3a1f0f" roughness={0.55} metalness={0.15} />
+        </mesh>
+        <mesh position={[0, 0.36, 0]}>
+          <boxGeometry args={[0.36, 0.38, 0.16]} />
+          <meshStandardMaterial color="#4a2712" roughness={0.5} metalness={0.18} />
+        </mesh>
+        <mesh position={[0, 0.37, 0.09]} rotation-x={Math.PI / 2}>
+          <cylinderGeometry args={[0.13, 0.13, 0.025, 32]} />
+          <meshStandardMaterial color="#f4e7ca" roughness={0.55} />
+        </mesh>
+        <mesh position={[0, 0.37, 0.1]}>
+          <torusGeometry args={[0.135, 0.018, 10, 32]} />
+          <meshStandardMaterial color="#f0bf4e" metalness={0.85} roughness={0.25} />
+        </mesh>
+        <mesh position={[0, 0.41, 0.11]}>
+          <boxGeometry args={[0.014, 0.11, 0.01]} />
+          <meshStandardMaterial color="#2a1a10" roughness={0.5} />
+        </mesh>
+        <mesh position={[0.04, 0.36, 0.11]} rotation-z={-1.1}>
+          <boxGeometry args={[0.012, 0.085, 0.01]} />
+          <meshStandardMaterial color="#2a1a10" roughness={0.5} />
+        </mesh>
+        <mesh position={[0, 0.59, 0]}>
+          <sphereGeometry args={[0.055, 14, 12]} />
+          <meshStandardMaterial color="#f0bf4e" metalness={0.88} roughness={0.22} />
+        </mesh>
+        <mesh position={[-0.18, 0.56, 0]}>
+          <coneGeometry args={[0.035, 0.1, 10]} />
+          <meshStandardMaterial color="#f0bf4e" metalness={0.88} roughness={0.22} />
+        </mesh>
+        <mesh position={[0.18, 0.56, 0]}>
+          <coneGeometry args={[0.035, 0.1, 10]} />
+          <meshStandardMaterial color="#f0bf4e" metalness={0.88} roughness={0.22} />
+        </mesh>
+      </group>
+      {/* sparks */}
+      <group ref={sparksRef}>
+        {Array.from({ length: 8 }, (_, i) => (
+          <mesh key={i} position={[0, 0.7, 0.62]}>
+            <sphereGeometry args={[0.035, 8, 8]} />
+            <meshBasicMaterial color={i % 2 === 0 ? '#ffb347' : '#ffe08a'} toneMapped={false} />
+          </mesh>
+        ))}
+      </group>
+      {/* spare firewood */}
+      <group position={[-1.95, 0, 0.35]}>
+        {[
+          [0, 0.12, 0],
+          [0.19, 0.12, 0.02],
+          [-0.17, 0.12, -0.02],
+          [0.09, 0.31, 0],
+          [-0.08, 0.31, 0.02],
+          [0.01, 0.5, 0],
+        ].map(([x, y, z], i) => (
+          <mesh key={i} position={[x, y, z]} rotation-z={Math.PI / 2} rotation-y={0.15 * (i % 3)}>
+            <cylinderGeometry args={[0.085, 0.085, 0.52, 12]} />
+            <meshStandardMaterial color={i % 2 === 0 ? '#5a3a22' : '#6b482b'} roughness={0.9} />
+          </mesh>
+        ))}
+      </group>
       {/* glow + flames */}
       <sprite position={[0, 1.0, 0.75]} scale={[2.7, 2.7, 1]}>
         <spriteMaterial
@@ -334,11 +477,23 @@ function Fireplace() {
         />
       </sprite>
       <group ref={flames}>
-        {flamePositions.map(([x, y, z, s, color], i) => (
-          <mesh key={i} position={[x, y, z]} scale={[1, 1, 1]}>
-            <coneGeometry args={[0.13 * (s + 0.4) * 0.55, s, 9]} />
-            <meshBasicMaterial color={color} transparent opacity={0.9} toneMapped={false} depthWrite={false} />
-          </mesh>
+        {flameDefs.map((f, i) => (
+          <sprite
+            key={i}
+            position={[f.x, f.y, f.z]}
+            scale={[f.sx, f.sy, 1]}
+            userData={{ sx: f.sx, sy: f.sy, bx: f.x, phase: f.phase }}
+          >
+            <spriteMaterial
+              map={flameTexture()}
+              color={f.tint}
+              transparent
+              opacity={0.85}
+              blending={THREE.AdditiveBlending}
+              depthWrite={false}
+              toneMapped={false}
+            />
+          </sprite>
         ))}
       </group>
       <pointLight
@@ -691,42 +846,6 @@ function SideShelf() {
   );
 }
 
-function MiniStar({ position }: { position: [number, number, number] }) {
-  const ref = useRef<THREE.Mesh>(null);
-  const geometry = useMemo(() => makeStarGeometry(0.52, 0.22, 0.16), []);
-  useFrame(({ clock, camera }) => {
-    if (!ref.current) return;
-    ref.current.quaternion.copy(camera.quaternion);
-    ref.current.rotateZ(Math.sin(clock.elapsedTime * 0.9) * 0.14);
-  });
-  return (
-    <group position={position} scale={0.62}>
-      <pointLight color="#ffd27a" intensity={12} distance={8} decay={2} />
-      <sprite scale={[3.4, 3.4, 1]}>
-        <spriteMaterial
-          map={glowTexture()}
-          color="#ffc56b"
-          transparent
-          opacity={0.45}
-          blending={THREE.AdditiveBlending}
-          depthWrite={false}
-          toneMapped={false}
-        />
-      </sprite>
-      <mesh ref={ref} geometry={geometry}>
-        <meshStandardMaterial
-          color="#ffe39b"
-          emissive="#ffb347"
-          emissiveIntensity={2.1}
-          metalness={0.55}
-          roughness={0.22}
-          toneMapped={false}
-        />
-      </mesh>
-    </group>
-  );
-}
-
 function MiniGift({
   position,
   size,
@@ -755,47 +874,6 @@ function MiniGift({
         <boxGeometry args={[w + 0.012, h + 0.012, d * 0.18]} />
         <meshStandardMaterial color={ribbon} roughness={0.3} metalness={0.7} />
       </mesh>
-    </group>
-  );
-}
-
-function MiniTreeScene() {
-  const decor = useMemo(() => {
-    const colors = ['#f6c453', '#e7575d', '#8fd8ff', '#3ddc97', '#ff9ee0', '#f6c453'];
-    return Array.from({ length: 22 }, (_, i) => {
-      const k = i + 1;
-      const frac = (k * 0.6180339887498949) % 1;
-      const angle = k * 2.399963229728653;
-      const y = 1.55 + frac * 4.6;
-      const r = treeSurfaceRadius(y) + 0.25;
-      return {
-        pos: [Math.cos(angle) * r, y, Math.sin(angle) * r] as [number, number, number],
-        color: colors[i % colors.length],
-        size: 0.13 + (i % 3) * 0.025,
-      };
-    });
-  }, []);
-
-  return (
-    <group position={[-5.15, 0, -4.25]} scale={0.54}>
-      <DetailedTree withNeedles={false} />
-      <TreeTrunk />
-      <FairyLights />
-      <MiniStar position={[0, 7.55, 0]} />
-      {decor.map((d, i) => (
-        <group key={i} position={d.pos}>
-          <mesh>
-            <sphereGeometry args={[d.size, 16, 14]} />
-            <meshStandardMaterial
-              color={d.color}
-              roughness={0.2}
-              metalness={0.4}
-              emissive={d.color}
-              emissiveIntensity={0.3}
-            />
-          </mesh>
-        </group>
-      ))}
     </group>
   );
 }
@@ -989,37 +1067,287 @@ function BackShelf() {
 function FloorToys() {
   return (
     <group>
+      <ToyTrain position={[-2.95, 0.08, 1.35]} rotationY={0.85} />
+      <ToyDoll position={[-2.35, 0.1, 2.05]} color="#c73d49" />
+      <ToyDoll position={[-1.95, 0.1, 2.2]} color="#1f6a4b" />
       <MiniGift
-        position={[-5.35, 0.22, -3.35]}
-        size={[0.5, 0.44, 0.5]}
-        color="#b9313f"
-        ribbon="#f6c453"
-        rotationY={0.3}
-      />
-      <MiniGift
-        position={[-4.55, 0.17, -3.45]}
-        size={[0.42, 0.34, 0.42]}
-        color="#1f7a5a"
-        ribbon="#f3d9a4"
-        rotationY={-0.5}
-      />
-      <MiniGift
-        position={[-5.75, 0.15, -3.9]}
-        size={[0.36, 0.3, 0.36]}
+        position={[-4.15, 0.18, -1.35]}
+        size={[0.42, 0.36, 0.42]}
         color="#5b4aa8"
         ribbon="#f6c453"
-        rotationY={0.5}
+        rotationY={0.4}
       />
       <MiniGift
-        position={[-3.85, 0.14, -4.3]}
-        size={[0.34, 0.28, 0.34]}
-        color="#d7a13a"
-        ribbon="#a52d3b"
-        rotationY={0.1}
+        position={[-3.72, 0.14, -0.75]}
+        size={[0.32, 0.28, 0.32]}
+        color="#b9313f"
+        ribbon="#f3d9a4"
+        rotationY={-0.35}
       />
-      <ToyTrain position={[-3.15, 0.08, 1.15]} rotationY={0.75} />
-      <ToyDoll position={[-2.35, 0.1, 2.15]} color="#c73d49" />
-      <ToyDoll position={[2.35, 0.1, 1.25]} color="#1f6a4b" />
+    </group>
+  );
+}
+
+function Bookcase() {
+  const books = useMemo(() => {
+    const rnd = (() => {
+      let seed = 1977;
+      return () => {
+        seed = (seed * 16807) % 2147483647;
+        return (seed - 1) / 2147483646;
+      };
+    })();
+    const colors = ['#8f2430', '#1f5a46', '#b8863b', '#2f4a78', '#6a3f7a', '#c9b28a', '#7a2d1f', '#356b6b'];
+    const shelves = [0.56, 1.62, 2.68, 3.74, 4.8];
+    const rows: Array<{ x: number; y: number; w: number; h: number; d: number; color: string; rot: number }> = [];
+    shelves.forEach((sy, si) => {
+      let x = -0.82;
+      while (x < 0.75) {
+        if (si === 2 && x > -0.2 && x < 0.32) {
+          x += 0.5;
+          continue;
+        }
+        const w = 0.07 + rnd() * 0.06;
+        const h = 0.36 + rnd() * 0.16;
+        rows.push({
+          x: x + w / 2,
+          y: sy + h / 2,
+          w,
+          h,
+          d: 0.24 + rnd() * 0.06,
+          color: colors[Math.floor(rnd() * colors.length)],
+          rot: rnd() < 0.15 ? (rnd() - 0.5) * 0.2 : 0,
+        });
+        x += w + 0.012;
+      }
+    });
+    return rows;
+  }, []);
+
+  return (
+    <group position={[-7.42, 0, -6.62]}>
+      <mesh position={[0, 2.75, -0.16]}>
+        <boxGeometry args={[1.94, 5.35, 0.08]} />
+        <meshStandardMaterial color="#2f1a0d" roughness={0.8} />
+      </mesh>
+      {[-0.97, 0.97].map((x) => (
+        <mesh key={x} position={[x, 2.75, 0.04]}>
+          <boxGeometry args={[0.14, 5.5, 0.52]} />
+          <meshStandardMaterial color="#3f2311" roughness={0.7} />
+        </mesh>
+      ))}
+      {[0.3, 1.36, 2.42, 3.48, 4.54, 5.42].map((y) => (
+        <mesh key={y} position={[0, y, 0.04]}>
+          <boxGeometry args={[2.08, 0.13, 0.55]} />
+          <meshStandardMaterial color="#4a2b16" roughness={0.62} />
+        </mesh>
+      ))}
+      <mesh position={[0, 5.56, 0.02]}>
+        <boxGeometry args={[2.22, 0.18, 0.62]} />
+        <meshStandardMaterial color="#321b0d" roughness={0.65} />
+      </mesh>
+      {books.map((b, i) => (
+        <mesh key={i} position={[b.x, b.y, 0.06]} rotation-z={b.rot}>
+          <boxGeometry args={[b.w, b.h, b.d]} />
+          <meshStandardMaterial color={b.color} roughness={0.75} />
+        </mesh>
+      ))}
+      {/* toy / keepsake in the middle shelf */}
+      <MiniGift
+        position={[0.05, 2.68, 0.07]}
+        size={[0.34, 0.3, 0.3]}
+        color="#b9313f"
+        ribbon="#f6c453"
+        rotationY={0.2}
+      />
+      <ToyDoll position={[0.28, 2.58, 0.08]} color="#e2b04a" />
+      <mesh position={[-0.62, 5.08, 0.08]}>
+        <sphereGeometry args={[0.18, 16, 14]} />
+        <meshStandardMaterial color="#2f6f8f" roughness={0.5} />
+      </mesh>
+      <mesh position={[0.6, 5.06, 0.08]}>
+        <cylinderGeometry args={[0.13, 0.13, 0.18, 16]} />
+        <meshStandardMaterial color="#d7a13a" roughness={0.45} metalness={0.2} />
+      </mesh>
+      <pointLight position={[0, 2.8, 0.8]} color="#ffcf8f" intensity={6} distance={6} decay={2} />
+    </group>
+  );
+}
+
+function Armchair() {
+  return (
+    <group position={[-4.45, 0, -1.75]} rotation-y={0.55}>
+      {/* legs */}
+      {[
+        [-0.44, 0.16, 0.32],
+        [0.44, 0.16, 0.32],
+        [-0.44, 0.16, -0.32],
+        [0.44, 0.16, -0.32],
+      ].map(([x, y, z], i) => (
+        <mesh key={i} position={[x, y, z]}>
+          <cylinderGeometry args={[0.055, 0.045, 0.32, 12]} />
+          <meshStandardMaterial color="#2b170b" roughness={0.6} />
+        </mesh>
+      ))}
+      {/* base + seat */}
+      <mesh position={[0, 0.38, 0]}>
+        <boxGeometry args={[1.08, 0.3, 0.95]} />
+        <meshStandardMaterial color="#6f1925" roughness={0.82} />
+      </mesh>
+      <mesh position={[0, 0.57, 0.05]} rotation-x={-0.04}>
+        <boxGeometry args={[0.78, 0.17, 0.72]} />
+        <meshStandardMaterial color="#8a2332" roughness={0.86} />
+      </mesh>
+      {/* backrest */}
+      <mesh position={[0, 1.06, -0.38]}>
+        <boxGeometry args={[1.02, 1.18, 0.24]} />
+        <meshStandardMaterial color="#6f1925" roughness={0.84} />
+      </mesh>
+      <mesh position={[0, 1.66, -0.38]} rotation-x={Math.PI / 2}>
+        <cylinderGeometry args={[0.14, 0.14, 1.04, 20]} />
+        <meshStandardMaterial color="#7a1d2a" roughness={0.82} />
+      </mesh>
+      {/* tufted buttons */}
+      {[-0.28, 0, 0.28].map((x) =>
+        [0.92, 1.22].map((y) => (
+          <mesh key={`${x}-${y}`} position={[x, y, -0.25]}>
+            <sphereGeometry args={[0.032, 10, 8]} />
+            <meshStandardMaterial color="#54111b" roughness={0.65} />
+          </mesh>
+        )),
+      )}
+      {/* armrests */}
+      {[-0.58, 0.58].map((x) => (
+        <group key={x}>
+          <mesh position={[x, 0.76, 0]}>
+            <boxGeometry args={[0.2, 0.5, 0.88]} />
+            <meshStandardMaterial color="#75202c" roughness={0.84} />
+          </mesh>
+          <mesh position={[x, 1.0, 0]} rotation-x={Math.PI / 2}>
+            <cylinderGeometry args={[0.135, 0.135, 0.92, 18]} />
+            <meshStandardMaterial color="#842332" roughness={0.82} />
+          </mesh>
+          <mesh position={[x, 0.97, 0.46]}>
+            <sphereGeometry args={[0.135, 14, 12]} />
+            <meshStandardMaterial color="#842332" roughness={0.82} />
+          </mesh>
+        </group>
+      ))}
+      {/* gold pillow */}
+      <mesh position={[0.18, 0.84, -0.05]} rotation-z={0.35} rotation-x={-0.2}>
+        <boxGeometry args={[0.42, 0.42, 0.14]} />
+        <meshStandardMaterial color="#d7a13a" roughness={0.52} metalness={0.15} />
+      </mesh>
+      {/* folded plaid on armrest */}
+      <mesh position={[-0.58, 1.12, 0.08]} rotation-x={Math.PI / 2}>
+        <boxGeometry args={[0.4, 0.72, 0.05]} />
+        <meshStandardMaterial color="#e9dfc8" roughness={0.88} />
+      </mesh>
+    </group>
+  );
+}
+
+function SideTable() {
+  return (
+    <group position={[-3.15, 0, -1.7]}>
+      <mesh position={[0, 0.64, 0]}>
+        <cylinderGeometry args={[0.44, 0.44, 0.07, 28]} />
+        <meshStandardMaterial color="#4a2b16" roughness={0.55} />
+      </mesh>
+      <mesh position={[0, 0.34, 0]}>
+        <cylinderGeometry args={[0.075, 0.1, 0.56, 16]} />
+        <meshStandardMaterial color="#3d2210" roughness={0.65} />
+      </mesh>
+      <mesh position={[0, 0.06, 0]}>
+        <cylinderGeometry args={[0.28, 0.32, 0.09, 20]} />
+        <meshStandardMaterial color="#3d2210" roughness={0.65} />
+      </mesh>
+      {/* cocoa mug */}
+      <group position={[-0.12, 0.68, 0.05]}>
+        <mesh position={[0, 0.08, 0]}>
+          <cylinderGeometry args={[0.075, 0.065, 0.17, 20]} />
+          <meshStandardMaterial color="#f0e6d2" roughness={0.4} />
+        </mesh>
+        <mesh position={[0, 0.15, 0]}>
+          <cylinderGeometry args={[0.062, 0.062, 0.025, 18]} />
+          <meshStandardMaterial color="#6b3a1e" roughness={0.5} />
+        </mesh>
+        <mesh position={[0.09, 0.08, 0]}>
+          <torusGeometry args={[0.055, 0.02, 10, 20, Math.PI]} />
+          <meshStandardMaterial color="#f0e6d2" roughness={0.4} />
+        </mesh>
+        {[
+          [0.03, 0.25, 0],
+          [0.08, 0.32, 0],
+          [0.04, 0.39, 0],
+        ].map(([x, y, z], i) => (
+          <mesh key={i} position={[x, y, z]}>
+            <sphereGeometry args={[0.035 + i * 0.014, 10, 8]} />
+            <meshBasicMaterial color="#f4efe6" transparent opacity={0.22} depthWrite={false} />
+          </mesh>
+        ))}
+      </group>
+      {/* cookies plate */}
+      <group position={[0.16, 0.68, -0.08]}>
+        <mesh>
+          <cylinderGeometry args={[0.18, 0.16, 0.022, 24]} />
+          <meshStandardMaterial color="#e6e0d4" roughness={0.3} />
+        </mesh>
+        {[
+          [-0.07, 0.035, 0.02],
+          [0.05, 0.035, 0.05],
+          [0.02, 0.035, -0.08],
+          [0.08, 0.06, -0.01],
+        ].map(([x, y, z], i) => (
+          <mesh key={i} position={[x, y, z]}>
+            <cylinderGeometry args={[0.06, 0.06, 0.035, 14]} />
+            <meshStandardMaterial color="#b98245" roughness={0.8} />
+          </mesh>
+        ))}
+      </group>
+      <pointLight position={[0, 1.1, 0.3]} color="#ffcf8a" intensity={5} distance={4} decay={2} />
+    </group>
+  );
+}
+
+function FloorLamp() {
+  const lightRef = useRef<THREE.PointLight>(null);
+  return (
+    <group position={[-5.75, 0, -0.55]}>
+      <mesh position={[0, 0.06, 0]}>
+        <cylinderGeometry args={[0.28, 0.34, 0.12, 24]} />
+        <meshStandardMaterial color="#3a220f" roughness={0.55} metalness={0.25} />
+      </mesh>
+      <mesh position={[0, 0.85, 0]}>
+        <cylinderGeometry args={[0.028, 0.04, 1.6, 12]} />
+        <meshStandardMaterial color="#b9863a" roughness={0.35} metalness={0.75} />
+      </mesh>
+      <mesh position={[0, 1.95, 0]}>
+        <cylinderGeometry args={[0.2, 0.34, 0.42, 28, 1, true]} />
+        <meshStandardMaterial
+          color="#f2dfb8"
+          roughness={0.85}
+          side={THREE.DoubleSide}
+          emissive="#ffbf66"
+          emissiveIntensity={0.55}
+        />
+      </mesh>
+      <mesh position={[0, 1.78, 0]}>
+        <sphereGeometry args={[0.11, 16, 12]} />
+        <meshBasicMaterial color="#ffe0a0" toneMapped={false} />
+      </mesh>
+      <sprite position={[0, 1.9, 0]} scale={[1.9, 1.9, 1]}>
+        <spriteMaterial
+          map={glowTexture()}
+          color="#ffc16f"
+          transparent
+          opacity={0.4}
+          blending={THREE.AdditiveBlending}
+          depthWrite={false}
+          toneMapped={false}
+        />
+      </sprite>
+      <pointLight ref={lightRef} position={[0, 1.95, 0.1]} color="#ffc57c" intensity={11} distance={8} decay={2} />
     </group>
   );
 }
@@ -1027,7 +1355,7 @@ function FloorToys() {
 function WarmLighting() {
   return (
     <group>
-      <pointLight position={[-5.0, 4.6, -3.0]} color="#ffd7a0" intensity={10} distance={10} decay={2} />
+      <pointLight position={[-5.2, 3.6, -2.2]} color="#ffd7a0" intensity={10} distance={10} decay={2} />
       <pointLight position={[6.6, 4.2, -3.0]} color="#ffd2a0" intensity={12} distance={11} decay={2} />
       <pointLight position={[0, 7.3, 1.2]} color="#ffd9a8" intensity={18} distance={16} decay={2} />
       <pointLight position={[0, 3.3, -6.2]} color="#7aa7e8" intensity={8} distance={10} decay={2} />
@@ -1041,7 +1369,10 @@ export default function CozyRoom() {
       <FloorAndWalls />
       <WindowView />
       <Fireplace />
-      <MiniTreeScene />
+      <Bookcase />
+      <Armchair />
+      <SideTable />
+      <FloorLamp />
       <SideShelf />
       <BackShelf />
       <Wreath />
