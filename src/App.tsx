@@ -47,6 +47,8 @@ function HomePage() {
   const [snow, setSnow] = useState(true);
   const [autoRotate, setAutoRotate] = useState(true);
   const [toast, setToast] = useState<string | null>(null);
+  const [sceneReady, setSceneReady] = useState(false);
+  const [transitionTick, setTransitionTick] = useState(0);
   const [busyLogout, setBusyLogout] = useState(false);
   const [mode, setMode] = useState<'3d' | '2d'>(() => {
     try {
@@ -67,6 +69,8 @@ function HomePage() {
     setMode(next);
     setSelectedId(null);
     setHover(null);
+    setSceneReady(false);
+    setTransitionTick((t) => t + 1);
     try {
       window.localStorage.setItem('wish-tree-mode', next);
     } catch {
@@ -78,6 +82,8 @@ function HomePage() {
     setBackground(next);
     setSelectedId(null);
     setHover(null);
+    setSceneReady(false);
+    setTransitionTick((t) => t + 1);
     try {
       window.localStorage.setItem('wish-tree-bg', next);
     } catch {
@@ -160,6 +166,19 @@ function HomePage() {
     }
   };
 
+  const handleTreeReady = useCallback(() => {
+    setSceneReady(true);
+  }, []);
+
+  const handleSelectWish = useCallback((wish: PublicWish) => {
+    setSelectedId(wish.id);
+    setHover(null);
+  }, []);
+
+  const handleClearSelection = useCallback(() => {
+    setSelectedId(null);
+  }, []);
+
   if (!data) {
     return (
       <div className="home loading-screen">
@@ -215,6 +234,17 @@ function HomePage() {
 
   return (
     <div className={`home mode-${mode}`}>
+      <div
+        className={`scene-loader ${sceneReady || mode !== '3d' ? 'is-hidden' : ''}`}
+        aria-hidden={sceneReady || mode !== '3d'}
+      >
+        <div className="scene-loader-inner">
+          <span className="scene-loader-star">✦</span>
+          <span className="scene-loader-text">Наряжаем ёлку…</span>
+          <span className="scene-loader-sub">зажигаем гирлянды и вешаем игрушки</span>
+        </div>
+      </div>
+      {transitionTick > 0 && <div key={transitionTick} className="scene-transition" aria-hidden="true" />}
       {mode === '3d' ? (
         <>
           <div className={`scene-wrap ${hover ? 'is-hovering' : ''}`}>
@@ -225,11 +255,9 @@ function HomePage() {
               scene={background}
               selectedId={selectedId}
               onHoverChange={setHover}
-              onSelect={(wish) => {
-                setSelectedId(wish.id);
-                setHover(null);
-              }}
-              onClearSelection={() => setSelectedId(null)}
+              onSelect={handleSelectWish}
+              onClearSelection={handleClearSelection}
+              onReady={handleTreeReady}
             />
           </div>
           <div className="vignette" aria-hidden="true" />
@@ -239,10 +267,7 @@ function HomePage() {
           wishes={data.wishes}
           selectedId={selectedId}
           onHoverChange={setHover}
-          onSelect={(wish) => {
-            setSelectedId(wish.id);
-            setHover(null);
-          }}
+          onSelect={handleSelectWish}
         />
       )}
 

@@ -1,6 +1,6 @@
 import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber';
 import { OrbitControls, useTexture } from '@react-three/drei';
-import { Suspense, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import { Suspense, memo, useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { badgeInfo, type BadgeId, type PublicWish, type RankId } from '../../shared/types';
@@ -56,7 +56,7 @@ export function ornamentPlacement(
   } else {
     angle = k * 2.399963229728653;
   }
-  const r = treeSurfaceRadius(y) + 0.34;
+  const r = treeSurfaceRadius(y) + 0.19;
   return {
     x: Math.cos(angle) * r,
     y,
@@ -1257,16 +1257,35 @@ function WishOrnament({
   const crystalRef = useRef<THREE.Mesh>(null);
   const starRef = useRef<THREE.Mesh>(null);
   const faceRef = useRef<THREE.Group>(null);
-  const bornAt = useRef<number>(performance.now());
+  const bornAt = useRef<number>(performance.now() + Math.min(18, Math.max(0, wish.slot)) * 45);
   const currentScale = useRef(0.05);
   const active = hovered || selected;
   const hasBadge = wish.badge !== 'none';
   const badgeKind = hasBadge ? badgeInfo(wish.badge).kind : 'none';
   const isFigurine = badgeKind === 'figurine';
+  const ornamentTop = isFigurine ? 0.36 : hasBadge ? 0.38 : 0.27;
+
+  const hanger = useMemo(() => {
+    const anchorY = Math.min(7.46, placement.y + 0.52);
+    const anchorR = treeSurfaceRadius(anchorY) + 0.06;
+    const ax = Math.cos(placement.angle) * anchorR - placement.x;
+    const ay = anchorY - placement.y;
+    const az = Math.sin(placement.angle) * anchorR - placement.z;
+    const from = new THREE.Vector3(0, ornamentTop, 0);
+    const to = new THREE.Vector3(ax, ay, az);
+    const dir = to.clone().sub(from);
+    const len = dir.length();
+    const mid = from.clone().add(to).multiplyScalar(0.5);
+    const quat = new THREE.Quaternion().setFromUnitVectors(
+      new THREE.Vector3(0, 1, 0),
+      dir.clone().normalize(),
+    );
+    return { mid, quat, len, anchor: to };
+  }, [placement.x, placement.y, placement.z, placement.angle, ornamentTop]);
 
   useFrame(({ clock, camera }, delta) => {
     const now = performance.now();
-    const p = Math.min(1, (now - bornAt.current) / 850);
+    const p = Math.max(0, Math.min(1, (now - bornAt.current) / 850));
     const c1 = 1.70158;
     const c3 = c1 + 1;
     const ease = 1 + c3 * Math.pow(p - 1, 3) + c1 * Math.pow(p - 1, 2);
@@ -1279,8 +1298,11 @@ function WishOrnament({
     );
     if (groupRef.current) {
       groupRef.current.scale.setScalar(appear * currentScale.current);
+      const drop = p < 1 ? (1 - p) * 0.65 : 0;
       groupRef.current.position.y =
-        Math.sin(clock.elapsedTime * 1.5 + wish.slot * 1.7) * 0.022;
+        drop + Math.sin(clock.elapsedTime * 1.5 + wish.slot * 1.7) * 0.02;
+      groupRef.current.rotation.z = Math.sin(clock.elapsedTime * 1.15 + wish.slot * 1.9) * 0.04;
+      groupRef.current.rotation.x = Math.sin(clock.elapsedTime * 0.9 + wish.slot * 2.3) * 0.022;
     }
     if (glowRef.current) {
       glowRef.current.opacity = THREE.MathUtils.lerp(
@@ -1315,10 +1337,39 @@ function WishOrnament({
 
   return (
     <group position={[placement.x, placement.y, placement.z]}>
-      <mesh position={[0, isFigurine ? 0.55 : hasBadge ? 0.46 : 0.31, 0]}>
-        <cylinderGeometry args={[0.0045, 0.0045, isFigurine ? 0.3 : hasBadge ? 0.28 : 0.32, 6]} />
-        <meshBasicMaterial color="#e7d5a4" transparent opacity={0.55} />
+      {/* golden twine from the toy loop up to a real branch anchor */}
+      <mesh position={hanger.mid} quaternion={hanger.quat}>
+        <cylinderGeometry args={[0.0075, 0.0075, hanger.len, 6]} />
+        <meshStandardMaterial color="#e3bd72" roughness={0.42} metalness={0.4} />
       </mesh>
+      {/* fir sprig and small bow where the twine meets the branch */}
+      <group position={hanger.anchor}>
+        {[0, 1, 2, 3].map((i) => (
+          <mesh
+            key={i}
+            position={[Math.cos(i * 1.7) * 0.05, -0.03 - (i % 2) * 0.04, Math.sin(i * 1.7) * 0.05]}
+            rotation-z={Math.cos(i * 1.7) * 0.8}
+            rotation-x={Math.sin(i * 1.7) * 0.6}
+          >
+            <coneGeometry args={[0.035, 0.22, 5]} />
+            <meshStandardMaterial color={i % 2 === 0 ? '#1a5a3f' : '#236f50'} roughness={0.8} />
+          </mesh>
+        ))}
+        <group position={[0, 0.02, 0.05]}>
+          <mesh position={[-0.035, 0.02, 0]} rotation-z={0.55} scale={[1, 0.5, 0.35]}>
+            <sphereGeometry args={[0.04, 10, 8]} />
+            <meshStandardMaterial color="#cf2939" roughness={0.5} />
+          </mesh>
+          <mesh position={[0.035, 0.02, 0]} rotation-z={-0.55} scale={[1, 0.5, 0.35]}>
+            <sphereGeometry args={[0.04, 10, 8]} />
+            <meshStandardMaterial color="#cf2939" roughness={0.5} />
+          </mesh>
+          <mesh>
+            <sphereGeometry args={[0.022, 8, 8]} />
+            <meshStandardMaterial color="#e02f43" roughness={0.45} />
+          </mesh>
+        </group>
+      </group>
       <group ref={groupRef} rotation-y={orientY}>
         <sprite scale={hasBadge ? (isFigurine ? [0.78, 0.78, 1] : [1.02, 1.02, 1]) : [0.9, 0.9, 1]}>
           <spriteMaterial
@@ -1363,6 +1414,13 @@ function WishOrnament({
               />
             </mesh>
           </group>
+        )}
+
+        {!hasBadge && (
+          <mesh position={[0, ornamentTop - 0.005, 0]}>
+            <torusGeometry args={[0.03, 0.01, 8, 20]} />
+            <meshStandardMaterial color="#f6c453" metalness={0.9} roughness={0.25} />
+          </mesh>
         )}
 
         {!hasBadge && wish.shape === 'star' && (
@@ -1470,7 +1528,7 @@ function WishOrnaments({
   return (
     <group>
       {wishes.map((wish) => (
-        <WishOrnament
+        <WishOrnamentMemo
           key={wish.id}
           wish={wish}
           rankIndex={rankIndexMap.get(wish.id) ?? 0}
@@ -1507,6 +1565,7 @@ interface TreeSceneProps {
   onHoverChange: (info: HoverInfo | null) => void;
   onSelect: (wish: PublicWish) => void;
   onClearSelection: () => void;
+  onReady?: () => void;
 }
 
 function CameraDirector({
@@ -1613,6 +1672,20 @@ function CameraDirector({
   return null;
 }
 
+const CozyRoomMemo = memo(CozyRoom);
+const MedievalSquareMemo = memo(MedievalSquare);
+const TreeTrunkMemo = memo(TreeTrunk);
+const DetailedTreeMemo = memo(DetailedTree);
+const FrostDustMemo = memo(FrostDust);
+const FairyLightsMemo = memo(FairyLights);
+const LightHalosMemo = memo(LightHalos);
+const TreeStarMemo = memo(TreeStar);
+const GiftsMemo = memo(Gifts);
+const StaticDecorationsMemo = memo(StaticDecorations);
+const SnowfallMemo = memo(Snowfall);
+const WishOrnamentsMemo = memo(WishOrnaments);
+const WishOrnamentMemo = memo(WishOrnament);
+
 function SceneContent({
   wishes,
   snow,
@@ -1622,6 +1695,7 @@ function SceneContent({
   onHoverChange,
   onSelect,
   onClearSelection,
+  onReady,
 }: TreeSceneProps) {
   const [hoveredId, setHoveredId] = useState<number | null>(null);
   const interactRef = useRef(0);
@@ -1656,27 +1730,49 @@ function SceneContent({
     }
   });
 
-  const handleHoverStart = (wish: PublicWish, event: ThreeEvent<PointerEvent>) => {
+  const callbacksRef = useRef({ onHoverChange, onSelect, onClearSelection, onReady });
+  callbacksRef.current = { onHoverChange, onSelect, onClearSelection, onReady };
+
+  useEffect(() => {
+    let raf2 = 0;
+    const raf1 = requestAnimationFrame(() => {
+      raf2 = requestAnimationFrame(() => callbacksRef.current.onReady?.());
+    });
+    return () => {
+      cancelAnimationFrame(raf1);
+      cancelAnimationFrame(raf2);
+    };
+  }, []);
+
+  const handleHoverStart = useCallback((wish: PublicWish, event: ThreeEvent<PointerEvent>) => {
     setHoveredId(wish.id);
-    onHoverChange({ wish, x: event.nativeEvent.clientX, y: event.nativeEvent.clientY });
-  };
-  const handleHoverMove = (wish: PublicWish, event: ThreeEvent<PointerEvent>) => {
-    onHoverChange({ wish, x: event.nativeEvent.clientX, y: event.nativeEvent.clientY });
-  };
-  const handleHoverEnd = (wish: PublicWish) => {
+    callbacksRef.current.onHoverChange({
+      wish,
+      x: event.nativeEvent.clientX,
+      y: event.nativeEvent.clientY,
+    });
+  }, []);
+  const handleHoverMove = useCallback((wish: PublicWish, event: ThreeEvent<PointerEvent>) => {
+    callbacksRef.current.onHoverChange({
+      wish,
+      x: event.nativeEvent.clientX,
+      y: event.nativeEvent.clientY,
+    });
+  }, []);
+  const handleHoverEnd = useCallback((wish: PublicWish) => {
     setHoveredId((prev) => (prev === wish.id ? null : prev));
-    onHoverChange(null);
-  };
-  const handleSelect = (wish: PublicWish) => {
-    onSelect(wish);
-  };
+    callbacksRef.current.onHoverChange(null);
+  }, []);
+  const handleSelect = useCallback((wish: PublicWish) => {
+    callbacksRef.current.onSelect(wish);
+  }, []);
 
   useEffect(() => {
     if (hoveredId !== null && !wishes.some((w) => w.id === hoveredId)) {
       setHoveredId(null);
-      onHoverChange(null);
+      callbacksRef.current.onHoverChange(null);
     }
-  }, [wishes, hoveredId, onHoverChange]);
+  }, [wishes, hoveredId]);
 
   const isHouse = scene === 'house';
   return (
@@ -1698,7 +1794,7 @@ function SceneContent({
           <directionalLight position={[5, 8, 7]} intensity={1.15} color="#ffcf9f" />
           <pointLight position={[0, 3.4, 5]} intensity={22} distance={16} decay={2} color="#ffd9a0" />
           <pointLight position={[0, 2.2, 4.5]} intensity={7} distance={11} decay={2} color="#ffd0a0" />
-          <CozyRoom />
+          <CozyRoomMemo />
         </>
       ) : (
         <>
@@ -1707,19 +1803,19 @@ function SceneContent({
           <pointLight position={[0, 3.4, 6]} intensity={20} distance={18} decay={2} color="#ffd9a0" />
           <pointLight position={[0, 7.5, 0.8]} intensity={22} distance={12} decay={2} color="#ffcf8a" />
           <pointLight position={[0, 2.2, 4.5]} intensity={6} distance={11} decay={2} color="#ffd0a0" />
-          <MedievalSquare />
+          <MedievalSquareMemo />
         </>
       )}
       <group ref={treeRef}>
-        <TreeTrunk />
-        <DetailedTree />
-        <FrostDust />
-        <FairyLights />
-        <LightHalos />
-        <TreeStar />
-        <Gifts />
-        <StaticDecorations />
-        <WishOrnaments
+        <TreeTrunkMemo />
+        <DetailedTreeMemo />
+        <FrostDustMemo />
+        <FairyLightsMemo />
+        <LightHalosMemo />
+        <TreeStarMemo />
+        <GiftsMemo />
+        <StaticDecorationsMemo />
+        <WishOrnamentsMemo
           wishes={wishes}
           hoveredWishId={hoveredId}
           selectedId={selectedId}
@@ -1729,7 +1825,7 @@ function SceneContent({
           onSelect={handleSelect}
         />
       </group>
-      <Snowfall enabled={snow} />
+      <SnowfallMemo enabled={snow} />
 
       <OrbitControls
         makeDefault
@@ -1772,6 +1868,8 @@ function SceneContent({
   );
 }
 
+const SceneContentMemo = memo(SceneContent);
+
 export default function TreeScene(props: TreeSceneProps) {
   const camera = useMemo(() => initialCameraPosition(), []);
   return (
@@ -1795,7 +1893,7 @@ export default function TreeScene(props: TreeSceneProps) {
       onPointerMissed={() => props.onClearSelection()}
     >
       <Suspense fallback={null}>
-        <SceneContent {...props} />
+        <SceneContentMemo key={props.scene} {...props} />
       </Suspense>
     </Canvas>
   );

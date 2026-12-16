@@ -1341,11 +1341,13 @@ function DedMorozChieftain() {
   const RED = { color: '#b02231', roughness: 0.62, metalness: 0.03, clearcoat: 0.25, clearcoatRoughness: 0.4 } as const;
   const RED_DARK = { color: '#8b1825', roughness: 0.7, metalness: 0.02 } as const;
   const FUR = { color: '#f6f1e6', roughness: 0.92, metalness: 0 } as const;
-  const SKIN = { color: '#eec3a2', roughness: 0.58 } as const;
+  const SKIN = { color: '#f0c7a5', roughness: 0.58 } as const;
   const ROSE = { color: '#da8a7c', roughness: 0.7 } as const;
-  const BEARD = { color: '#8f3917', roughness: 0.82 } as const;
-  const BEARD_LIGHT = { color: '#b2562a', roughness: 0.82 } as const;
-  const FROST = { color: '#f0e2d6', roughness: 0.86 } as const;
+  const BEARD = { color: '#b84512', roughness: 0.84 } as const;
+  const BEARD_LIGHT = { color: '#dd6a22', roughness: 0.82 } as const;
+  const FROST = { color: '#f3d9c4', roughness: 0.86 } as const;
+  const STEEL = { color: '#adb8c6', roughness: 0.32, metalness: 0.82, clearcoat: 0.35, clearcoatRoughness: 0.22 } as const;
+  const STEEL_DARK = { color: '#6b7788', roughness: 0.42, metalness: 0.74 } as const;
   const DARK = { color: '#251810', roughness: 0.7 } as const;
   const BOOT = { color: '#2c1c13', roughness: 0.66 } as const;
   const GOLD = { color: '#f0bf4e', roughness: 0.25, metalness: 0.85, emissive: '#7a4a10', emissiveIntensity: 0.25 } as const;
@@ -1441,6 +1443,23 @@ function DedMorozChieftain() {
           </group>
         );
       })}
+      {/* steel chieftain pauldrons with gold rim over the Ded Moroz coat */}
+      {[-0.35, 0.35].map((x) => (
+        <group key={x}>
+          <mesh position={[x, 1.3, -0.04]} scale={[1.2, 0.78, 1.08]}>
+            <sphereGeometry args={[0.16, 18, 14]} />
+            <meshPhysicalMaterial {...STEEL} />
+          </mesh>
+          <mesh position={[x * 1.08, 1.19, -0.03]} scale={[1.08, 0.5, 1.05]}>
+            <sphereGeometry args={[0.15, 16, 12]} />
+            <meshPhysicalMaterial {...STEEL_DARK} />
+          </mesh>
+          <mesh position={[x, 1.255, -0.04]} rotation-x={Math.PI / 2}>
+            <torusGeometry args={[0.138, 0.02, 8, 26]} />
+            <meshPhysicalMaterial {...GOLD} />
+          </mesh>
+        </group>
+      ))}
       {/* wish letter */}
       <group ref={letterGroup} position={[0, 1.06, 0.36]} rotation-x={-0.5}>
         <mesh>
@@ -1454,16 +1473,22 @@ function DedMorozChieftain() {
       </group>
       {/* head with ginger beard, round glasses and Ded Moroz hat */}
       <group ref={headRef} position={[0, 1.67, -0.06]} rotation-x={0.13}>
-        {/* ginger hair back & sides */}
-        <mesh position={[0, 0.01, -0.09]} scale={[1, 0.95, 0.62]}>
+        {/* bright ginger hair back & shoulder-length side locks */}
+        <mesh position={[0, 0.01, -0.09]} scale={[1.05, 1.0, 0.66]}>
           <sphereGeometry args={[0.2, 22, 18]} />
           <meshStandardMaterial {...BEARD} />
         </mesh>
-        {[-0.16, 0.16].map((x) => (
-          <mesh key={x} position={[x, -0.05, -0.02]} scale={[0.6, 1.25, 0.75]}>
-            <sphereGeometry args={[0.11, 16, 14]} />
-            <meshStandardMaterial {...BEARD} />
-          </mesh>
+        {[-0.165, 0.165].map((x) => (
+          <group key={x}>
+            <mesh position={[x, -0.04, -0.02]} scale={[0.65, 1.3, 0.8]}>
+              <sphereGeometry args={[0.11, 16, 14]} />
+              <meshStandardMaterial {...BEARD} />
+            </mesh>
+            <mesh position={[x * 1.08, -0.18, -0.01]} scale={[0.55, 1.25, 0.65]}>
+              <sphereGeometry args={[0.095, 14, 12]} />
+              <meshStandardMaterial {...BEARD_LIGHT} />
+            </mesh>
+          </group>
         ))}
         {/* face */}
         <mesh position={[0, 0.04, 0.015]} scale={[1, 1.06, 0.98]}>
@@ -1517,31 +1542,37 @@ function DedMorozChieftain() {
             <meshStandardMaterial {...BEARD_LIGHT} />
           </mesh>
         ))}
-        {/* full ginger beard with frosted strands */}
-        <mesh position={[0, -0.18, 0.09]} scale={[1.05, 1.3, 0.72]}>
+        {/* big bright ginger beard with frosted locks */}
+        <mesh position={[0, -0.19, 0.1]} scale={[1.18, 1.42, 0.8]}>
           <sphereGeometry args={[0.18, 24, 20]} />
           <meshStandardMaterial {...BEARD} />
         </mesh>
-        {[-0.11, 0.11].map((x) => (
-          <mesh key={x} position={[x, -0.16, 0.09]} scale={[0.75, 1.15, 0.7]}>
-            <sphereGeometry args={[0.11, 16, 14]} />
+        {[-0.125, 0.125].map((x) => (
+          <mesh key={x} position={[x, -0.17, 0.1]} scale={[0.85, 1.3, 0.78]}>
+            <sphereGeometry args={[0.12, 18, 14]} />
             <meshStandardMaterial {...BEARD} />
           </mesh>
         ))}
-        <mesh position={[0, -0.35, 0.08]} scale={[0.6, 1.25, 0.55]}>
-          <sphereGeometry args={[0.12, 18, 14]} />
+        {[-0.06, 0.06].map((x) => (
+          <mesh key={x} position={[x, -0.31, 0.155]} scale={[0.55, 1.25, 0.5]}>
+            <sphereGeometry args={[0.11, 16, 14]} />
+            <meshStandardMaterial {...BEARD_LIGHT} />
+          </mesh>
+        ))}
+        <mesh position={[0, -0.39, 0.08]} scale={[0.7, 1.4, 0.6]}>
+          <sphereGeometry args={[0.13, 18, 14]} />
           <meshStandardMaterial {...BEARD} />
         </mesh>
-        {[-0.07, 0.0, 0.07].map((x, i) => (
-          <mesh key={i} position={[x, -0.26 - (i === 1 ? 0.07 : 0), 0.165]} scale={[0.35, 1.2, 0.35]}>
-            <sphereGeometry args={[0.055, 12, 10]} />
+        {[-0.09, -0.03, 0.03, 0.09].map((x, i) => (
+          <mesh key={i} position={[x, -0.27 - (i === 1 || i === 2 ? 0.08 : 0), 0.18]} scale={[0.38, 1.35, 0.35]}>
+            <sphereGeometry args={[0.06, 12, 10]} />
             <meshStandardMaterial {...(i === 1 ? FROST : BEARD_LIGHT)} />
           </mesh>
         ))}
         {/* moustache */}
-        {[-0.055, 0.055].map((x) => (
-          <mesh key={x} position={[x, -0.035, 0.19]} rotation-z={x > 0 ? -0.28 : 0.28} scale={[1.15, 0.5, 0.55]}>
-            <sphereGeometry args={[0.06, 14, 12]} />
+        {[-0.06, 0.06].map((x) => (
+          <mesh key={x} position={[x, -0.035, 0.195]} rotation-z={x > 0 ? -0.3 : 0.3} scale={[1.3, 0.58, 0.6]}>
+            <sphereGeometry args={[0.062, 14, 12]} />
             <meshStandardMaterial {...BEARD_LIGHT} />
           </mesh>
         ))}
@@ -1592,27 +1623,27 @@ function Armchair() {
       {/* base + seat */}
       <mesh position={[0, 0.38, 0]}>
         <boxGeometry args={[1.08, 0.3, 0.95]} />
-        <meshStandardMaterial color="#6f1925" roughness={0.82} />
+        <meshStandardMaterial color="#15543b" roughness={0.82} />
       </mesh>
       <mesh position={[0, 0.57, 0.05]} rotation-x={-0.04}>
         <boxGeometry args={[0.78, 0.17, 0.72]} />
-        <meshStandardMaterial color="#8a2332" roughness={0.86} />
+        <meshStandardMaterial color="#1d6748" roughness={0.86} />
       </mesh>
       {/* backrest */}
       <mesh position={[0, 1.06, -0.38]}>
         <boxGeometry args={[1.02, 1.18, 0.24]} />
-        <meshStandardMaterial color="#6f1925" roughness={0.84} />
+        <meshStandardMaterial color="#15543b" roughness={0.84} />
       </mesh>
       <mesh position={[0, 1.66, -0.38]} rotation-x={Math.PI / 2}>
         <cylinderGeometry args={[0.14, 0.14, 1.04, 20]} />
-        <meshStandardMaterial color="#7a1d2a" roughness={0.82} />
+        <meshStandardMaterial color="#113f2d" roughness={0.82} />
       </mesh>
       {/* tufted buttons */}
       {[-0.28, 0, 0.28].map((x) =>
         [0.92, 1.22].map((y) => (
           <mesh key={`${x}-${y}`} position={[x, y, -0.25]}>
             <sphereGeometry args={[0.032, 10, 8]} />
-            <meshStandardMaterial color="#54111b" roughness={0.65} />
+            <meshStandardMaterial color="#0b2e20" roughness={0.65} />
           </mesh>
         )),
       )}
@@ -1621,17 +1652,40 @@ function Armchair() {
         <group key={x}>
           <mesh position={[x, 0.76, 0]}>
             <boxGeometry args={[0.2, 0.5, 0.88]} />
-            <meshStandardMaterial color="#75202c" roughness={0.84} />
+            <meshStandardMaterial color="#17503a" roughness={0.84} />
           </mesh>
           <mesh position={[x, 1.0, 0]} rotation-x={Math.PI / 2}>
             <cylinderGeometry args={[0.135, 0.135, 0.92, 18]} />
-            <meshStandardMaterial color="#842332" roughness={0.82} />
+            <meshStandardMaterial color="#1e6a4b" roughness={0.82} />
           </mesh>
           <mesh position={[x, 0.97, 0.46]}>
             <sphereGeometry args={[0.135, 14, 12]} />
-            <meshStandardMaterial color="#842332" roughness={0.82} />
+            <meshStandardMaterial color="#1e6a4b" roughness={0.82} />
           </mesh>
         </group>
+      ))}
+      {/* gilt trim on the green armchair */}
+      <mesh position={[0, 1.58, -0.255]}>
+        <boxGeometry args={[0.98, 0.028, 0.035]} />
+        <meshPhysicalMaterial color="#e2b04a" metalness={0.85} roughness={0.28} emissive="#6b3f07" emissiveIntensity={0.25} />
+      </mesh>
+      {[-0.58, 0.58].map((x) => (
+        <group key={x}>
+          <mesh position={[x, 0.87, 0.465]}>
+            <sphereGeometry args={[0.05, 12, 10]} />
+            <meshPhysicalMaterial color="#e2b04a" metalness={0.85} roughness={0.28} />
+          </mesh>
+          <mesh position={[x, 0.74, 0.445]}>
+            <sphereGeometry args={[0.036, 10, 8]} />
+            <meshPhysicalMaterial color="#e2b04a" metalness={0.85} roughness={0.28} />
+          </mesh>
+        </group>
+      ))}
+      {[-0.3, 0, 0.3].map((x) => (
+        <mesh key={x} position={[x, 0.65, 0.45]}>
+          <sphereGeometry args={[0.028, 10, 8]} />
+          <meshPhysicalMaterial color="#e2b04a" metalness={0.85} roughness={0.28} />
+        </mesh>
       ))}
       <DedMorozChieftain />
     </group>
@@ -1769,6 +1823,126 @@ function WarmLighting() {
   );
 }
 
+function FestiveChieftainWeapon() {
+  const bladeGeo = useMemo(() => {
+    const shape = new THREE.Shape();
+    shape.moveTo(0.02, 0.19);
+    shape.lineTo(0.36, 0.34);
+    shape.quadraticCurveTo(0.54, 0.12, 0.46, -0.04);
+    shape.quadraticCurveTo(0.42, -0.24, 0.25, -0.2);
+    shape.lineTo(0.02, -0.1);
+    shape.lineTo(0.02, 0.19);
+    const geo = new THREE.ExtrudeGeometry(shape, {
+      depth: 0.045,
+      bevelEnabled: true,
+      bevelThickness: 0.012,
+      bevelSize: 0.012,
+      bevelSegments: 2,
+    });
+    geo.translate(0, 0, -0.0225);
+    return geo;
+  }, []);
+  useEffect(() => () => bladeGeo.dispose(), [bladeGeo]);
+  return (
+    <group position={[-6.15, 0, -6.32]} rotation-y={0.28} rotation-x={-0.17} rotation-z={0.06}>
+      {/* long festive green shaft with red ribbon wraps */}
+      <mesh position={[0, 1.28, 0]}>
+        <cylinderGeometry args={[0.032, 0.04, 2.56, 14]} />
+        <meshStandardMaterial color="#1d5c3c" roughness={0.6} metalness={0.08} />
+      </mesh>
+      {[0.22, 0.55, 0.92, 1.4, 1.78, 2.12].map((y, i) => (
+        <mesh key={y} position={[0, y, 0]} rotation-z={i % 2 === 0 ? 0.35 : -0.35}>
+          <cylinderGeometry args={[0.044, 0.044, 0.08, 12]} />
+          <meshStandardMaterial color="#c02534" roughness={0.56} />
+        </mesh>
+      ))}
+      {[0.3, 1.02, 2.32].map((y) => (
+        <mesh key={y} position={[0, y, 0]}>
+          <cylinderGeometry args={[0.042, 0.042, 0.06, 14]} />
+          <meshPhysicalMaterial color="#e2b04a" metalness={0.85} roughness={0.28} emissive="#6b3f07" emissiveIntensity={0.25} />
+        </mesh>
+      ))}
+      {/* butt spike */}
+      <mesh position={[0, 0.02, 0]} rotation-x={Math.PI}>
+        <coneGeometry args={[0.045, 0.16, 10]} />
+        <meshPhysicalMaterial color="#c7d1de" roughness={0.25} metalness={0.86} />
+      </mesh>
+      {/* emerald halberd blade with gold edge and red ribbon */}
+      <group position={[0, 2.25, 0]}>
+        <mesh geometry={bladeGeo}>
+          <meshPhysicalMaterial
+            color="#1f7a53"
+            roughness={0.3}
+            metalness={0.55}
+            clearcoat={0.6}
+            clearcoatRoughness={0.2}
+            emissive="#0b3a25"
+            emissiveIntensity={0.35}
+          />
+        </mesh>
+        <mesh position={[0, 0.03, 0]} rotation-x={Math.PI / 2}>
+          <torusGeometry args={[0.075, 0.022, 8, 22]} />
+          <meshPhysicalMaterial color="#e2b04a" metalness={0.86} roughness={0.26} emissive="#6b3f07" emissiveIntensity={0.3} />
+        </mesh>
+        <mesh position={[0, 0.32, 0]}>
+          <coneGeometry args={[0.05, 0.34, 10]} />
+          <meshPhysicalMaterial color="#c8d2df" roughness={0.24} metalness={0.88} />
+        </mesh>
+        <mesh position={[-0.16, 0.04, 0]} rotation-z={Math.PI / 2}>
+          <coneGeometry args={[0.04, 0.22, 8]} />
+          <meshPhysicalMaterial color="#e2b04a" metalness={0.86} roughness={0.26} />
+        </mesh>
+        {/* red ribbon bow */}
+        <mesh position={[0.09, -0.14, 0.04]} rotation-z={-0.45} scale={[1, 0.6, 0.4]}>
+          <sphereGeometry args={[0.075, 14, 10]} />
+          <meshStandardMaterial color="#cf2939" roughness={0.5} />
+        </mesh>
+        <mesh position={[-0.09, -0.14, 0.04]} rotation-z={0.45} scale={[1, 0.6, 0.4]}>
+          <sphereGeometry args={[0.075, 14, 10]} />
+          <meshStandardMaterial color="#cf2939" roughness={0.5} />
+        </mesh>
+        <mesh position={[0, -0.14, 0.05]}>
+          <sphereGeometry args={[0.038, 12, 10]} />
+          <meshStandardMaterial color="#e02f43" roughness={0.45} />
+        </mesh>
+        {/* holly leaves & berries */}
+        <mesh position={[0.16, -0.02, 0.06]} rotation-z={0.5} scale={[1, 0.5, 0.5]}>
+          <sphereGeometry args={[0.055, 12, 10]} />
+          <meshStandardMaterial color="#1e6b47" roughness={0.7} />
+        </mesh>
+        <mesh position={[0.21, 0.02, 0.06]}>
+          <sphereGeometry args={[0.022, 10, 8]} />
+          <meshStandardMaterial color="#d72c3b" roughness={0.4} />
+        </mesh>
+        <mesh position={[0.18, 0.06, 0.06]}>
+          <sphereGeometry args={[0.018, 10, 8]} />
+          <meshStandardMaterial color="#d72c3b" roughness={0.4} />
+        </mesh>
+      </group>
+      {/* little Christmas lights wrapped on the shaft */}
+      {[0.75, 1.25, 1.65, 1.95].map((y, i) => (
+        <group key={i} position={[0.42 * Math.sin(i * 2.1), y, 0.42 * Math.cos(i * 2.1)]}>
+          <mesh>
+            <sphereGeometry args={[0.026, 10, 8]} />
+            <meshBasicMaterial color={['#ffd35a', '#ff6a5e', '#7fe6a8', '#ffd35a'][i]} toneMapped={false} />
+          </mesh>
+          <sprite scale={[0.35, 0.35, 1]}>
+            <spriteMaterial
+              map={glowTexture()}
+              color={['#ffd35a', '#ff6a5e', '#7fe6a8', '#ffd35a'][i]}
+              transparent
+              opacity={0.5}
+              blending={THREE.AdditiveBlending}
+              depthWrite={false}
+              toneMapped={false}
+            />
+          </sprite>
+        </group>
+      ))}
+    </group>
+  );
+}
+
 export default function CozyRoom() {
   return (
     <group>
@@ -1777,6 +1951,7 @@ export default function CozyRoom() {
       <Fireplace />
       <Bookcase />
       <Armchair />
+      <FestiveChieftainWeapon />
       <SideTable />
       <FloorLamp />
       <SideShelf />
