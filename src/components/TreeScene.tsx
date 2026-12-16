@@ -1,36 +1,21 @@
 import { Canvas, useFrame, type ThreeEvent } from '@react-three/fiber';
-import { OrbitControls } from '@react-three/drei';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { OrbitControls, useTexture } from '@react-three/drei';
+import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
-import type { PublicWish } from '../../shared/types';
+import { badgeInfo, type BadgeId, type PublicWish } from '../../shared/types';
 
 /* ------------------------------------------------------------------ */
 /* Geometry & shared helpers                                           */
 /* ------------------------------------------------------------------ */
 
-interface TierDef {
-  baseY: number;
-  height: number;
-  radius: number;
-}
+const TREE_BASE_Y = 0.95;
+const TREE_TOP_Y = 7.6;
+const TREE_BOTTOM_RADIUS = 2.55;
 
-const TIERS: TierDef[] = [
-  { baseY: 0.55, height: 2.55, radius: 2.58 },
-  { baseY: 1.7, height: 2.35, radius: 2.12 },
-  { baseY: 2.85, height: 2.15, radius: 1.64 },
-  { baseY: 3.98, height: 1.98, radius: 1.16 },
-  { baseY: 5.05, height: 2.3, radius: 0.68 },
-];
-
+/** Approximate outer silhouette of the branchy tree, used to hang ornaments and lights. */
 export function treeSurfaceRadius(y: number): number {
-  let best = 0;
-  for (const tier of TIERS) {
-    if (y >= tier.baseY && y <= tier.baseY + tier.height) {
-      const t = (y - tier.baseY) / tier.height;
-      best = Math.max(best, tier.radius * (1 - t));
-    }
-  }
-  return best;
+  const t = Math.max(0, Math.min(1, (y - TREE_BASE_Y) / (TREE_TOP_Y - TREE_BASE_Y)));
+  return 0.2 + TREE_BOTTOM_RADIUS * Math.pow(1 - t, 0.88);
 }
 
 export interface OrnamentPlacement {
@@ -40,13 +25,13 @@ export interface OrnamentPlacement {
   angle: number;
 }
 
-/** Deterministic sun-flower placement of a wish on the conical surface. */
+/** Deterministic sun-flower placement of a wish on the tree silhouette. */
 export function ornamentPlacement(slot: number): OrnamentPlacement {
   const k = Math.max(0, Math.floor(slot)) + 1;
   const frac = (k * 0.6180339887498949) % 1;
   const angle = k * 2.399963229728653;
-  const y = 1.08 + frac * 5.35;
-  const r = treeSurfaceRadius(y) + 0.16;
+  const y = 1.12 + frac * 5.2;
+  const r = treeSurfaceRadius(y) + 0.26;
   return { x: Math.cos(angle) * r, y, z: Math.sin(angle) * r, angle };
 }
 
@@ -123,8 +108,11 @@ function seededRandom(seed: number): () => number {
 function initialCameraPosition(): [number, number, number] {
   const aspect =
     typeof window !== 'undefined' ? window.innerWidth / Math.max(1, window.innerHeight) : 1.6;
-  const distance = aspect < 0.75 ? 21 : aspect < 1.15 ? 17.5 : 15;
-  return [0, aspect < 0.75 ? 5.2 : 4.3, distance];
+  let distance = 16.6;
+  if (aspect < 0.8) distance = 19.5;
+  else if (aspect < 1.2) distance = 17.6;
+  else if (aspect > 1.95) distance = 15.6;
+  return [0, aspect < 0.8 ? 5.0 : 4.6, distance];
 }
 
 /* ------------------------------------------------------------------ */
@@ -145,7 +133,7 @@ function SnowGround() {
   return (
     <group>
       <mesh rotation-x={-Math.PI / 2} position={[0, 0, 0]}>
-        <circleGeometry args={[30, 64]} />
+        <circleGeometry args={[85, 64]} />
         <meshStandardMaterial color="#5c79a8" roughness={0.92} metalness={0.02} />
       </mesh>
       {mounds.map((m, i) => (
@@ -158,65 +146,14 @@ function SnowGround() {
   );
 }
 
-function BranchTips() {
-  const tips = useMemo(() => {
-    const list: Array<{
-      pos: [number, number, number];
-      rotY: number;
-      length: number;
-      radius: number;
-      color: string;
-    }> = [];
-    TIERS.forEach((tier, tierIndex) => {
-      const count = 14;
-      const scale = Math.pow(tier.radius / 2.58, 0.55);
-      for (let i = 0; i < count; i++) {
-        const angle = (i / count) * Math.PI * 2 + tierIndex * 0.42;
-        const rimR = tier.radius * (0.9 + 0.04 * Math.sin(i * 2.3 + tierIndex));
-        list.push({
-          pos: [
-            Math.cos(angle) * rimR,
-            tier.baseY + 0.16 + 0.06 * Math.cos(i * 1.7),
-            Math.sin(angle) * rimR,
-          ],
-          rotY: -angle,
-          length: (0.58 + 0.2 * Math.abs(Math.sin(i * 3.1 + tierIndex))) * scale + 0.22,
-          radius: 0.2 * scale + 0.08,
-          color: i % 3 === 0 ? '#1b6442' : i % 3 === 1 ? '#14523a' : '#0d3f2c',
-        });
-      }
-    });
-    return list;
-  }, []);
-
-  return (
-    <group>
-      {tips.map((tip, i) => (
-        <group key={i} position={tip.pos} rotation-y={tip.rotY}>
-          <mesh rotation-z={-Math.PI / 2 - 0.36} position={[0.06, -0.08, 0]}>
-            <coneGeometry args={[tip.radius, tip.length, 9]} />
-            <meshStandardMaterial
-              color={tip.color}
-              roughness={0.82}
-              metalness={0.04}
-              emissive="#041c13"
-              emissiveIntensity={0.5}
-            />
-          </mesh>
-        </group>
-      ))}
-    </group>
-  );
-}
-
 function DistantPines() {
   const pines = useMemo(() => {
     const rnd = seededRandom(9871);
     const list: Array<{ pos: [number, number, number]; scale: number; tint: string }> = [];
-    for (let i = 0; i < 12; i++) {
-      const angle = (i / 12) * Math.PI * 2 + rnd() * 0.35;
-      const radius = 12.5 + rnd() * 7;
-      const scale = 0.65 + rnd() * 0.75;
+    for (let i = 0; i < 14; i++) {
+      const angle = (i / 14) * Math.PI * 2 + rnd() * 0.3;
+      const radius = 34 + rnd() * 15;
+      const scale = 1.8 + rnd() * 1.5;
       list.push({
         pos: [Math.cos(angle) * radius, 0, Math.sin(angle) * radius],
         scale,
@@ -255,48 +192,244 @@ function DistantPines() {
   );
 }
 
-function TierCone({ tier }: { tier: TierDef }) {
-  const geometry = useMemo(() => {
-    const geo = new THREE.ConeGeometry(tier.radius, tier.height, 56, 10, false);
-    const positions = geo.attributes.position;
-    const colors = new Float32Array(positions.count * 3);
-    const low = new THREE.Color('#062018');
-    const high = new THREE.Color('#1c6b45');
-    const c = new THREE.Color();
-    for (let i = 0; i < positions.count; i++) {
-      const t = (positions.getY(i) + tier.height / 2) / tier.height;
-      c.copy(low).lerp(high, Math.pow(Math.max(0, Math.min(1, t)), 0.75));
-      colors[i * 3] = c.r;
-      colors[i * 3 + 1] = c.g;
-      colors[i * 3 + 2] = c.b;
+interface NeedleInstance {
+  matrix: THREE.Matrix4;
+  color: THREE.Color;
+}
+
+interface SnowClump {
+  position: THREE.Vector3;
+  scale: number;
+}
+
+interface PineData {
+  needles: NeedleInstance[];
+  clumps: SnowClump[];
+}
+
+/** Builds a detailed procedural pine: spiralling branches, forked twigs and ~20k instanced needles. */
+function buildPine(): PineData {
+  const rnd = seededRandom(20261217);
+  const dummy = new THREE.Object3D();
+  const up = new THREE.Vector3(0, 1, 0);
+  const needles: NeedleInstance[] = [];
+  const clumps: SnowClump[] = [];
+  const greens = ['#0d3d29', '#125038', '#176043', '#1c6f4c', '#10462f', '#217a55'].map(
+    (c) => new THREE.Color(c),
+  );
+  const frost = new THREE.Color('#d5e7e0');
+
+  const addCurve = (
+    p0: THREE.Vector3,
+    p1: THREE.Vector3,
+    p2: THREE.Vector3,
+    density: number,
+    isSub: boolean,
+  ) => {
+    const approxLen = p0.distanceTo(p1) + p1.distanceTo(p2);
+    const steps = Math.max(4, Math.round(approxLen * density));
+    const tmpA = new THREE.Vector3();
+    const tmpB = new THREE.Vector3();
+    for (let i = 0; i <= steps; i++) {
+      const s = 0.05 + (i / steps) * 0.95;
+      const oneMinus = 1 - s;
+      const p = new THREE.Vector3()
+        .copy(p0)
+        .multiplyScalar(oneMinus * oneMinus)
+        .addScaledVector(p1, 2 * oneMinus * s)
+        .addScaledVector(p2, s * s);
+      const tangent = tmpA
+        .copy(p1)
+        .sub(p0)
+        .multiplyScalar(2 * oneMinus)
+        .addScaledVector(tmpB.copy(p2).sub(p1), 2 * s)
+        .normalize()
+        .clone();
+      const side = new THREE.Vector3().crossVectors(tangent, up);
+      if (side.lengthSq() < 0.0004) side.set(1, 0, 0);
+      side.normalize();
+      const normal2 = new THREE.Vector3().crossVectors(side, tangent).normalize();
+      const count = i === steps ? 6 : isSub ? 3 : 4;
+      for (let n = 0; n < count; n++) {
+        const angle = rnd() * Math.PI * 2;
+        const spread = 0.5 + rnd() * 0.55;
+        const dir = new THREE.Vector3()
+          .copy(tangent)
+          .multiplyScalar(0.28)
+          .addScaledVector(side, Math.cos(angle) * spread)
+          .addScaledVector(normal2, Math.sin(angle) * spread)
+          .addScaledVector(up, (rnd() - 0.15) * 0.5)
+          .normalize();
+        const len = (0.14 + rnd() * 0.15) * (0.7 + s * 0.4);
+        dummy.position
+          .copy(p)
+          .addScaledVector(dir, len * 0.44)
+          .addScaledVector(side, (rnd() - 0.5) * 0.035);
+        dummy.quaternion.setFromUnitVectors(up, dir);
+        const thickness = 0.8 + rnd() * 0.45;
+        dummy.scale.set(thickness, len / 0.22, thickness);
+        dummy.updateMatrix();
+        const frosty = rnd() < (i > steps * 0.7 ? 0.085 : 0.03);
+        needles.push({
+          matrix: dummy.matrix.clone(),
+          color: frosty ? frost : greens[Math.floor(rnd() * greens.length)],
+        });
+      }
+      if (rnd() < 0.0065) {
+        clumps.push({
+          position: p.clone().add(new THREE.Vector3(0, 0.07 + rnd() * 0.04, 0)),
+          scale: 0.035 + rnd() * 0.035,
+        });
+      }
     }
-    geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-    return geo;
-  }, [tier]);
+  };
+
+  const tiers = 10;
+  for (let k = 0; k < tiers; k++) {
+    const u = k / (tiers - 1);
+    const tierY = 1.02 + Math.pow(u, 1.04) * 5.72;
+    const branches = Math.round(9 - u * 2);
+    const tierRadius = treeSurfaceRadius(tierY + 0.12) * (0.84 + 0.05 * rnd());
+    for (let j = 0; j < branches; j++) {
+      const angle = (j / branches) * Math.PI * 2 + k * 0.41 + (rnd() - 0.5) * 0.16;
+      const outward = new THREE.Vector3(Math.cos(angle), 0, Math.sin(angle));
+      const r0 = 0.13 * (1 - u * 0.5);
+      const length = Math.max(0.42, tierRadius * (0.84 + rnd() * 0.22));
+      const droop = (0.3 + rnd() * 0.16) * (1 - u * 0.55);
+      const p0 = new THREE.Vector3(outward.x * r0, tierY + (rnd() - 0.5) * 0.1, outward.z * r0);
+      const p1 = new THREE.Vector3(
+        outward.x * (r0 + length * 0.52),
+        tierY + 0.12 - droop * 0.16,
+        outward.z * (r0 + length * 0.52),
+      );
+      const p2 = new THREE.Vector3(
+        outward.x * (r0 + length),
+        tierY - droop * 0.55,
+        outward.z * (r0 + length),
+      );
+      addCurve(p0, p1, p2, 21 + (1 - u) * 5, false);
+
+      const starts = [0.36 + rnd() * 0.1, 0.62 + rnd() * 0.1];
+      for (let si = 0; si < starts.length; si++) {
+        const s = starts[si];
+        const oneMinus = 1 - s;
+        const base = new THREE.Vector3()
+          .copy(p0)
+          .multiplyScalar(oneMinus * oneMinus)
+          .addScaledVector(p1, 2 * oneMinus * s)
+          .addScaledVector(p2, s * s);
+        const subAngle = angle + (si === 0 ? 1 : -1) * (0.55 + rnd() * 0.35);
+        const subOut = new THREE.Vector3(Math.cos(subAngle), 0, Math.sin(subAngle));
+        const subLen = length * (0.4 + rnd() * 0.18) * (1 - s * 0.3);
+        const subP1 = base
+          .clone()
+          .addScaledVector(subOut, subLen * 0.5)
+          .add(new THREE.Vector3(0, 0.03, 0));
+        const subP2 = base
+          .clone()
+          .addScaledVector(subOut, subLen)
+          .add(new THREE.Vector3(0, -0.12 - droop * 0.1, 0));
+        addCurve(base, subP1, subP2, 23, true);
+      }
+    }
+  }
+
+  // Crown tuft near the top so the tip stays full.
+  for (let i = 0; i < 190; i++) {
+    const angle = rnd() * Math.PI * 2;
+    const y = 6.45 + rnd() * 1.0;
+    const r = Math.max(0.02, treeSurfaceRadius(y) * (0.3 + rnd() * 0.52));
+    const p = new THREE.Vector3(Math.cos(angle) * r, y, Math.sin(angle) * r);
+    const dir = new THREE.Vector3(Math.cos(angle) * 0.55, -0.6, Math.sin(angle) * 0.55)
+      .normalize();
+    const len = 0.14 + rnd() * 0.14;
+    dummy.position.copy(p).addScaledVector(dir, len * 0.44);
+    dummy.quaternion.setFromUnitVectors(up, dir);
+    dummy.scale.set(0.9, len / 0.22, 0.9);
+    dummy.updateMatrix();
+    needles.push({
+      matrix: dummy.matrix.clone(),
+      color: rnd() < 0.12 ? frost : greens[Math.floor(rnd() * greens.length)],
+    });
+  }
+
+  return { needles, clumps };
+}
+
+function DetailedTree() {
+  const { needles, clumps } = useMemo(buildPine, []);
+  const needlesRef = useRef<THREE.InstancedMesh>(null);
+  const clumpsRef = useRef<THREE.InstancedMesh>(null);
+  const dummy = useMemo(() => new THREE.Object3D(), []);
+
+  useEffect(() => {
+    const mesh = needlesRef.current;
+    if (!mesh) return;
+    needles.forEach((needle, i) => {
+      mesh.setMatrixAt(i, needle.matrix);
+      mesh.setColorAt(i, needle.color);
+    });
+    mesh.instanceMatrix.needsUpdate = true;
+    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+  }, [needles]);
+
+  useEffect(() => {
+    const mesh = clumpsRef.current;
+    if (!mesh) return;
+    clumps.forEach((clump, i) => {
+      dummy.position.copy(clump.position);
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.set(clump.scale * 1.7, clump.scale * 0.55, clump.scale * 1.4);
+      dummy.updateMatrix();
+      mesh.setMatrixAt(i, dummy.matrix);
+    });
+    mesh.instanceMatrix.needsUpdate = true;
+  }, [clumps, dummy]);
 
   return (
-    <mesh geometry={geometry} position={[0, tier.baseY + tier.height / 2, 0]}>
-      <meshStandardMaterial
-        vertexColors
-        roughness={0.78}
-        metalness={0.06}
-        emissive="#052418"
-        emissiveIntensity={0.55}
-      />
-    </mesh>
+    <group>
+      <instancedMesh
+        ref={needlesRef}
+        args={[undefined, undefined, needles.length]}
+        frustumCulled={false}
+      >
+        <coneGeometry args={[0.013, 0.22, 4, 1]} />
+        <meshStandardMaterial
+          color="#ffffff"
+          roughness={0.72}
+          metalness={0.02}
+          emissive="#03190f"
+          emissiveIntensity={0.3}
+        />
+      </instancedMesh>
+      <instancedMesh
+        ref={clumpsRef}
+        args={[undefined, undefined, clumps.length]}
+        frustumCulled={false}
+      >
+        <icosahedronGeometry args={[1, 1]} />
+        <meshStandardMaterial
+          color="#c2d4ee"
+          roughness={0.9}
+          metalness={0.02}
+          emissive="#3f5988"
+          emissiveIntensity={0.08}
+        />
+      </instancedMesh>
+    </group>
   );
 }
 
 function TreeTrunk() {
   return (
     <group>
-      <mesh position={[0, 0.45, 0]}>
-        <cylinderGeometry args={[0.28, 0.38, 1.1, 24]} />
+      <mesh position={[0, 0.6, 0]}>
+        <cylinderGeometry args={[0.24, 0.38, 1.5, 24]} />
         <meshStandardMaterial color="#3d2a1c" roughness={0.95} />
       </mesh>
       <mesh position={[0, 0.22, 0]} rotation-x={-Math.PI / 2}>
-        <ringGeometry args={[2.25, 3.1, 48]} />
-        <meshBasicMaterial color="#dfeaff" transparent opacity={0.28} depthWrite={false} />
+        <ringGeometry args={[2.2, 3.1, 48]} />
+        <meshBasicMaterial color="#dfeaff" transparent opacity={0.24} depthWrite={false} />
       </mesh>
     </group>
   );
@@ -312,7 +445,7 @@ function TreeStar() {
     ref.current.rotateZ(Math.sin(clock.elapsedTime * 0.9) * 0.14);
   });
   return (
-    <group position={[0, 7.62, 0]}>
+    <group position={[0, 7.68, 0]}>
       <pointLight color="#ffd27a" intensity={45} distance={13} decay={2} />
       <sprite scale={[4.6, 4.6, 1]}>
         <spriteMaterial
@@ -436,6 +569,49 @@ function StarField() {
   );
 }
 
+function AuroraGlow() {
+  return (
+    <group>
+      <sprite position={[-16, 15, -38]} scale={[44, 13, 1]}>
+        <spriteMaterial
+          map={glowTexture()}
+          color="#3fe0a2"
+          transparent
+          opacity={0.11}
+          blending={THREE.AdditiveBlending}
+          depthWrite={false}
+          toneMapped={false}
+          fog={false}
+        />
+      </sprite>
+      <sprite position={[15, 18, -42]} scale={[38, 11, 1]}>
+        <spriteMaterial
+          map={glowTexture()}
+          color="#7a6bff"
+          transparent
+          opacity={0.1}
+          blending={THREE.AdditiveBlending}
+          depthWrite={false}
+          toneMapped={false}
+          fog={false}
+        />
+      </sprite>
+      <sprite position={[2, 19, -45]} scale={[26, 9, 1]}>
+        <spriteMaterial
+          map={glowTexture()}
+          color="#45b6ff"
+          transparent
+          opacity={0.08}
+          blending={THREE.AdditiveBlending}
+          depthWrite={false}
+          toneMapped={false}
+          fog={false}
+        />
+      </sprite>
+    </group>
+  );
+}
+
 function MoonGlow() {
   const dir = useMemo(() => new THREE.Vector3(14, 14, -28), []);
   return (
@@ -498,7 +674,7 @@ function FrostDust() {
 /* Fairy lights                                                        */
 /* ------------------------------------------------------------------ */
 
-const LIGHT_COUNT = 150;
+const LIGHT_COUNT = 175;
 const LIGHT_COLORS = ['#ffd27a', '#ff7a7a', '#7fe7ff', '#a8ff9e', '#ff9ee0', '#fff2c4'];
 
 function useLightData() {
@@ -507,9 +683,9 @@ function useLightData() {
     const items: Array<{ matrix: THREE.Matrix4; color: THREE.Color; phase: number; pos: [number, number, number] }> = [];
     for (let i = 0; i < LIGHT_COUNT; i++) {
       const t = i / (LIGHT_COUNT - 1);
-      const y = 0.82 + Math.pow(t, 0.92) * 5.62;
-      const angle = t * Math.PI * 2 * 8.5 + 0.35;
-      const r = treeSurfaceRadius(y) + 0.055;
+      const y = 0.85 + Math.pow(t, 0.9) * 5.65;
+      const angle = t * Math.PI * 2 * 10 + 0.35;
+      const r = treeSurfaceRadius(y) * 0.94 + 0.08;
       const pos: [number, number, number] = [Math.cos(angle) * r, y, Math.sin(angle) * r];
       dummy.position.set(pos[0], pos[1], pos[2]);
       dummy.updateMatrix();
@@ -669,7 +845,7 @@ function StaticDecorations() {
   return (
     <group>
       {DECOR_ORNAMENTS.map((d, i) => {
-        const r = treeSurfaceRadius(d.y) + 0.09;
+        const r = treeSurfaceRadius(d.y) + 0.15;
         return (
           <group key={i} position={[Math.cos(d.angle) * r, d.y, Math.sin(d.angle) * r]}>
             <mesh>
@@ -689,6 +865,42 @@ function StaticDecorations() {
           </group>
         );
       })}
+    </group>
+  );
+}
+
+function BadgeTag({ badge }: { badge: BadgeId }) {
+  const info = badgeInfo(badge);
+  const texture = useTexture(info.image!);
+  useEffect(() => {
+    texture.colorSpace = THREE.SRGBColorSpace;
+  }, [texture]);
+  const size = useMemo(() => {
+    const image = texture.image as { width?: number; height?: number } | undefined;
+    const w = image?.width ?? 1;
+    const h = image?.height ?? 1;
+    const aspect = w / Math.max(1, h);
+    const maxSide = 0.45;
+    return aspect >= 1
+      ? { w: maxSide, h: maxSide / aspect }
+      : { w: maxSide * aspect, h: maxSide };
+  }, [texture]);
+  return (
+    <group>
+      <sprite position={[0, -0.4, 0]} scale={[size.w + 0.05, size.h + 0.05, 1]}>
+        <spriteMaterial
+          map={glowTexture()}
+          color="#f6c453"
+          transparent
+          opacity={0.38}
+          blending={THREE.AdditiveBlending}
+          depthWrite={false}
+          toneMapped={false}
+        />
+      </sprite>
+      <sprite position={[0, -0.4, 0.01]} scale={[size.w, size.h, 1]}>
+        <spriteMaterial map={texture} transparent depthWrite={false} toneMapped={false} />
+      </sprite>
     </group>
   );
 }
@@ -852,7 +1064,10 @@ function WishOrnament({
           </group>
         )}
 
+        {wish.badge !== 'none' && <BadgeTag badge={wish.badge} />}
+
         <mesh
+          position={[0, -0.08, 0]}
           onPointerOver={(e) => {
             e.stopPropagation();
             onHoverStart(wish, e);
@@ -870,7 +1085,7 @@ function WishOrnament({
             onSelect(wish);
           }}
         >
-          <sphereGeometry args={[0.36, 16, 16]} />
+          <sphereGeometry args={[0.48, 16, 16]} />
           <meshBasicMaterial transparent opacity={0} depthWrite={false} />
         </mesh>
       </group>
@@ -969,23 +1184,21 @@ function SceneContent({
   return (
     <>
       <color attach="background" args={['#050a18']} />
-      <fog attach="fog" args={['#050a18', 16, 46]} />
+      <fog attach="fog" args={['#050a18', 24, 82]} />
 
-      <ambientLight intensity={0.42} color="#8fa8d8" />
-      <hemisphereLight args={['#cfe0ff', '#0a1c2e', 0.42]} />
-      <directionalLight position={[-7, 11, 8]} intensity={1.9} color="#cfe0ff" />
+      <ambientLight intensity={0.46} color="#8fa8d8" />
+      <hemisphereLight args={['#cfe0ff', '#0a1c2e', 0.46]} />
+      <directionalLight position={[-7, 11, 8]} intensity={2.05} color="#cfe0ff" />
       <directionalLight position={[6, 5, -5]} intensity={1.0} color="#ff9f6b" />
-      <pointLight position={[0, 3.4, 5]} intensity={20} distance={16} decay={2} color="#ffd9a0" />
+      <pointLight position={[0, 3.4, 5]} intensity={24} distance={16} decay={2} color="#ffd9a0" />
 
       <StarField />
       <MoonGlow />
+      <AuroraGlow />
       <DistantPines />
       <SnowGround />
       <TreeTrunk />
-      {TIERS.map((tier, i) => (
-        <TierCone key={i} tier={tier} />
-      ))}
-      <BranchTips />
+      <DetailedTree />
       <FrostDust />
       <FairyLights />
       <LightHalos />
@@ -1008,9 +1221,9 @@ function SceneContent({
         enablePan={false}
         enableDamping
         dampingFactor={0.06}
-        target={[0, 3.45, 0]}
+        target={[0, 3.65, 0]}
         minDistance={8}
-        maxDistance={24}
+        maxDistance={22}
         minPolarAngle={Math.PI * 0.24}
         maxPolarAngle={Math.PI * 0.54}
         autoRotate={autoRotate && hoveredId === null}
@@ -1045,7 +1258,9 @@ export default function TreeScene(props: TreeSceneProps) {
       }}
       onPointerMissed={() => props.onClearSelection()}
     >
-      <SceneContent {...props} />
+      <Suspense fallback={null}>
+        <SceneContent {...props} />
+      </Suspense>
     </Canvas>
   );
 }

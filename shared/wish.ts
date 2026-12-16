@@ -1,9 +1,10 @@
-import { PALETTE_HEX, SHAPES, WISH_MAX, type Shape } from './types';
+import { BADGE_IDS, PALETTE_HEX, SHAPES, WISH_MAX, type BadgeId, type Shape } from './types';
 
 export interface WishInput {
   text: string;
   color: string;
   shape: Shape;
+  badge: BadgeId;
 }
 
 export type WishValidation =
@@ -27,6 +28,7 @@ export function validateWishInput(input: {
   text?: unknown;
   color?: unknown;
   shape?: unknown;
+  badge?: unknown;
 }): WishValidation {
   if (typeof input.text !== 'string') {
     return { ok: false, error: 'Текст пожелания обязателен' };
@@ -47,5 +49,12 @@ export function validateWishInput(input: {
   if (!(SHAPES as readonly string[]).includes(shape)) {
     return { ok: false, error: 'Выбери форму игрушки' };
   }
-  return { ok: true, value: { text, color, shape: shape as Shape } };
+  const badge = input.badge === undefined ? 'none' : input.badge;
+  if (typeof badge !== 'string' || !BADGE_IDS.includes(badge)) {
+    return { ok: false, error: 'Неизвестный символ клана' };
+  }
+  return {
+    ok: true,
+    value: { text, color, shape: shape as Shape, badge: badge as BadgeId },
+  };
 }

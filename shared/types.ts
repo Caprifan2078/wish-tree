@@ -20,6 +20,22 @@ export const SHAPE_LABELS: Record<Shape, string> = {
   crystal: 'Кристалл',
 };
 
+export const CLAN_BADGES = [
+  { id: 'none', label: 'Без символа', image: null },
+  { id: 'crest', label: 'Герб клана', image: '/clan/crest.webp' },
+  { id: 'festive', label: 'Зимний герб', image: '/clan/crest-festive.webp' },
+  { id: 'elephant', label: 'Слон', image: '/clan/elephant.webp' },
+  { id: 'horse', label: 'Конь', image: '/clan/horse.webp' },
+  { id: 'boar', label: 'Кабан', image: '/clan/boar.webp' },
+] as const;
+
+export type BadgeId = (typeof CLAN_BADGES)[number]['id'];
+export const BADGE_IDS: readonly string[] = CLAN_BADGES.map((b) => b.id);
+
+export function badgeInfo(id: string | null | undefined) {
+  return CLAN_BADGES.find((b) => b.id === id) ?? CLAN_BADGES[0];
+}
+
 export const WISH_MAX = 1000;
 
 export interface PublicWish {
@@ -27,6 +43,7 @@ export interface PublicWish {
   text: string;
   color: string;
   shape: Shape;
+  badge: BadgeId;
   slot: number;
   nickname: string;
   avatarUrl: string | null;
@@ -65,6 +82,7 @@ export interface AdminWish {
   text: string;
   color: string;
   shape: Shape;
+  badge: BadgeId;
   slot: number;
   hidden: boolean;
   nickname: string;

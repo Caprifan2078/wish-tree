@@ -5,6 +5,7 @@ import {
   type AdminUser,
   type AdminWish,
   type AuditEntry,
+  type BadgeId,
   type PublicSettings,
   type PublicWish,
   type SessionUser,
@@ -48,6 +49,7 @@ interface WishRow {
   text: string;
   color: string;
   shape: string;
+  badge: string;
   slot: number;
   hidden: number;
   created_at: string;
@@ -156,6 +158,7 @@ function publicWish(row: WishRow): PublicWish {
     text: row.text,
     color: row.color,
     shape: row.shape as Shape,
+    badge: (row.badge ?? 'none') as BadgeId,
     slot: row.slot,
     nickname: row.display_name,
     avatarUrl: avatarUrl(row.discord_id, row.avatar),
@@ -269,7 +272,7 @@ function cleanText(value: string, max: number): string {
 }
 
 function publicWishSelect(): string {
-  return `SELECT w.id, w.user_id, w.text, w.color, w.shape, w.slot, w.hidden,
+  return `SELECT w.id, w.user_id, w.text, w.color, w.shape, w.badge, w.slot, w.hidden,
                  w.created_at, w.updated_at,
                  u.display_name, u.username, u.avatar, u.discord_id, u.banned_at
           FROM wishes w JOIN users u ON u.id = w.user_id`;
@@ -462,9 +465,14 @@ async function handleDevLogin(request: Request, env: Env): Promise<Response> {
 async function handleSaveWish(request: Request, env: Env, auth: { user: UserRow }): Promise<Response> {
   const body = await readJson(request);
   if (!body) return json({ error: 'Некорректный запрос' }, 400);
-  const validation = validateWishInput({ text: body.text, color: body.color, shape: body.shape });
+  const validation = validateWishInput({
+    text: body.text,
+    color: body.color,
+    shape: body.shape,
+    badge: body.badge,
+  });
   if (!validation.ok) return json({ error: validation.error }, 400);
-  const { text, color, shape } = validation.value;
+  const { text, color, shape, badge } = validation.value;
   const user = auth.user;
   if (user.banned_at) {
     return json({ error: 'Твой аккаунт заблокирован администратором' }, 403);
@@ -479,21 +487,25 @@ async function handleSaveWish(request: Request, env: Env, auth: { user: UserRow 
     .first<{ id: number }>();
   if (existing) {
     await env.DB.prepare(
-      `UPDATE wishes SET text = ?, color = ?, shape = ?, updated_at = datetime('now') WHERE id = ?`,
+      `UPDATE wishes SET text = ?, color = ?, shape = ?, badge = ?, updated_at = datetime('now') WHERE id = ?`,
     )
-      .bind(text, color, shape, existing.id)
+      .bind(text, color, shape, badge, existing.id)
       .run();
   } else {
     await env.DB.prepare(
-      `INSERT INTO wishes (user_id, text, color, shape, slot)
-       VALUES (?, ?, ?, ?, (SELECT COALESCE(MAX(slot), -1) + 1 FROM wishes))`,
+      `INSERT INTO wishes (user_id, text, color, shape, badge, slot)
+       VALUES (?, ?, ?, ?, ?, (SELECT COALESCE(MAX(slot), -1) + 1 FROM wishes))`,
     )
-      .bind(user.id, text, color, shape)
+      .bind(user.id, text, color, shape, badge)
       .run();
   }
   const row = await getOwnWishRow(env, user.id);
   if (!row) return json({ error: 'Не удалось сохранить пожелание' }, 500);
-  return json({ wish: { ...publicWish(row), hidden: row.hidden === 1 }, paletteSize: PALETTE_HEX.length, max: WISH_MAX });
+  return json({
+    wish: { ...publicWish(row), hidden: row.hidden === 1 },
+    paletteSize: PALETTE_HEX.length,
+    max: WISH_MAX,
+  });
 }
 
 async function handleDeleteOwnWish(env: Env, auth: { user: UserRow }): Promise<Response> {
@@ -528,6 +540,7 @@ async function handleAdminOverview(env: Env): Promise<Response> {
     text: row.text,
     color: row.color,
     shape: row.shape as Shape,
+    badge: (row.badge ?? 'none') as BadgeId,
     slot: row.slot,
     hidden: row.hidden === 1,
     nickname: row.display_name,

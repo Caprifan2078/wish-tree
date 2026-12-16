@@ -30,6 +30,16 @@ describe('wish validation', () => {
     expect(validateWishInput({ ...base, text: 'привет', shape: 'bell' }).ok).toBe(false);
   });
 
+  it('defaults the clan badge to none and validates known badges', () => {
+    const withoutBadge = validateWishInput({ ...base, text: 'привет' });
+    expect(withoutBadge.ok).toBe(true);
+    if (withoutBadge.ok) expect(withoutBadge.value.badge).toBe('none');
+    const withCrest = validateWishInput({ ...base, text: 'привет', badge: 'crest' });
+    expect(withCrest.ok).toBe(true);
+    if (withCrest.ok) expect(withCrest.value.badge).toBe('crest');
+    expect(validateWishInput({ ...base, text: 'привет', badge: 'dragon' }).ok).toBe(false);
+  });
+
   it('normalizes line endings and strips control characters', () => {
     const cleaned = cleanWishText('строка1\r\nстрока2\u0000\u0007\n\n\n\nстрока3');
     expect(cleaned).toBe('строка1\nстрока2\n\nстрока3');

@@ -56,10 +56,24 @@ assert(res.data.user?.nickname === 'Гость' && res.data.user.isAdmin === fal
 
 res = await guest.request('/api/wishes/me', {
   method: 'PUT',
-  body: JSON.stringify({ text: '  Пусть сбудется! 🎄  ', color: '#7fd8ff', shape: 'star' }),
+  body: JSON.stringify({
+    text: '  Пусть сбудется! 🎄  ',
+    color: '#7fd8ff',
+    shape: 'star',
+    badge: 'crest',
+  }),
 });
-assert(res.status === 200 && res.data.wish.text === 'Пусть сбудется! 🎄', 'create wish');
+assert(
+  res.status === 200 && res.data.wish.text === 'Пусть сбудется! 🎄' && res.data.wish.badge === 'crest',
+  'create wish with clan badge',
+);
 const myWishId = res.data.wish.id;
+
+res = await guest.request('/api/wishes/me', {
+  method: 'PUT',
+  body: JSON.stringify({ text: 'hack', color: '#7fd8ff', shape: 'star', badge: 'dragon' }),
+});
+assert(res.status === 400, 'rejects unknown clan badge');
 
 res = await guest.request('/api/wishes/me', {
   method: 'PUT',

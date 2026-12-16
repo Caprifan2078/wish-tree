@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  CLAN_BADGES,
   PALETTE,
   SHAPES,
   SHAPE_LABELS,
   WISH_MAX,
+  type BadgeId,
   type PublicWish,
   type Shape,
 } from '../../shared/types';
@@ -22,6 +24,7 @@ export default function WishModal({ myWish, isAdmin, onClose, onSaved, onDeleted
   const [text, setText] = useState(myWish?.text ?? '');
   const [color, setColor] = useState(myWish?.color ?? PALETTE[0].hex);
   const [shape, setShape] = useState<Shape>(myWish?.shape ?? 'ball');
+  const [badge, setBadge] = useState<BadgeId>(myWish?.badge ?? 'none');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -45,7 +48,7 @@ export default function WishModal({ myWish, isAdmin, onClose, onSaved, onDeleted
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
-    const validation = validateWishInput({ text, color, shape });
+    const validation = validateWishInput({ text, color, shape, badge });
     if (!validation.ok) {
       setError(validation.error);
       return;
@@ -155,6 +158,36 @@ export default function WishModal({ myWish, isAdmin, onClose, onSaved, onDeleted
               {SHAPE_LABELS[s]}
             </button>
           ))}
+        </div>
+
+        <div className="field-label">Символ клана</div>
+        <div className="badge-options" role="radiogroup" aria-label="Символ клана">
+          {CLAN_BADGES.map((b) => (
+            <button
+              key={b.id}
+              type="button"
+              role="radio"
+              aria-checked={badge === b.id}
+              aria-label={b.label}
+              title={b.label}
+              className={`badge-option ${badge === b.id ? 'selected' : ''} ${
+                b.image ? '' : 'badge-option-none'
+              }`}
+              onClick={() => setBadge(b.id)}
+            >
+              {b.image ? (
+                <img src={b.image} alt="" loading="lazy" />
+              ) : (
+                <span className="badge-none-glyph">✕</span>
+              )}
+              <span className="badge-option-label">{b.label}</span>
+            </button>
+          ))}
+        </div>
+        <div className="field-meta">
+          <span className="hint">
+            Значок появится на игрушке и в карточке пожелания — как герб на ёлке клана.
+          </span>
         </div>
 
         {error && <div className="form-error">{error}</div>}

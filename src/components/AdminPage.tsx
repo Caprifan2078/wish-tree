@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import type {
-  AdminOverview,
-  AdminUser,
-  AdminWish,
-  AuditEntry,
-  Bootstrap,
+import {
+  badgeInfo,
+  type AdminOverview,
+  type AdminUser,
+  type AdminWish,
+  type AuditEntry,
+  type Bootstrap,
 } from '../../shared/types';
 import { api, ApiError } from '../lib/api';
 import Avatar from './Avatar';
@@ -384,12 +385,22 @@ export default function AdminPage() {
                         </td>
                         <td>
                           <div className="admin-wish-text">{wish.text}</div>
-                          <div className="cell-sub">
+                          <div className="cell-sub admin-wish-meta">
                             <span
                               className="ornament-dot small"
                               style={{ background: wish.color }}
                             />
-                            #{wish.slot} · {wish.shape}
+                            {badgeInfo(wish.badge).image && (
+                              <img
+                                className="admin-badge-mini"
+                                src={badgeInfo(wish.badge).image!}
+                                alt={badgeInfo(wish.badge).label}
+                              />
+                            )}
+                            #{wish.slot} ·{' '}
+                            {badgeInfo(wish.badge).image
+                              ? badgeInfo(wish.badge).label
+                              : wish.shape}
                           </div>
                         </td>
                         <td>
