@@ -186,7 +186,7 @@ export default function WishModal({ myWish, isAdmin, onClose, onSaved, onDeleted
         </div>
         <div className="field-meta">
           <span className="hint">
-            Символ клана превращает пожелание в новогодний медальон. Цвет остаётся для свечения.
+            Гербы становятся 3D-шарами, маскоты — фигурными ёлочными игрушками. Цвет — для свечения.
           </span>
         </div>
 

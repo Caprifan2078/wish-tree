@@ -1936,7 +1936,22 @@ button:disabled {
   height: 100%;
   object-fit: contain;
   display: block;
-  border-radius: 50%;
+  border-radius: 0;
+  filter: drop-shadow(0 0 5px rgba(246, 196, 83, 0.8)) drop-shadow(0 3px 6px rgba(0, 0, 0, 0.5));
+}
+
+.flat-badge-visual.is-figurine {
+  width: 56px;
+  height: 56px;
+}
+
+.flat-badge-visual.is-figurine::after {
+  display: none;
+}
+
+.flat-badge-visual.is-figurine.large {
+  width: 60px;
+  height: 60px;
 }
 
 .flat-ball-visual.large {
@@ -2183,9 +2198,9 @@ button:disabled {
 }
 
 .detail-panel-badge {
-  width: 124px;
-  height: 124px;
-  border-radius: 50%;
+  width: 128px;
+  height: 128px;
+  border-radius: 0;
   padding: 0;
 }
 
@@ -2240,7 +2255,8 @@ button:disabled {
   object-fit: contain;
   background: transparent;
   display: block;
-  filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.4));
+  border-radius: 0;
+  filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.45)) drop-shadow(0 0 5px rgba(246, 196, 83, 0.35));
 }
 
 .badge-none-glyph {
@@ -2254,32 +2270,32 @@ button:disabled {
 }
 
 .tip-badge {
-  width: 44px;
-  height: 44px;
+  width: 46px;
+  height: 46px;
   object-fit: contain;
-  border-radius: 50%;
+  border-radius: 0;
   background: transparent;
   flex: 0 0 auto;
-  filter: drop-shadow(0 0 8px rgba(246, 196, 83, 0.45));
+  filter: drop-shadow(0 0 6px rgba(246, 196, 83, 0.55)) drop-shadow(0 2px 4px rgba(0, 0, 0, 0.45));
 }
 
 .panel-badge {
   align-self: flex-start;
-  width: 112px;
-  height: 112px;
+  width: 116px;
+  height: 116px;
   object-fit: contain;
-  border-radius: 50%;
+  border-radius: 0;
   background: transparent;
   padding: 0;
   margin-top: 16px;
-  filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.45)) drop-shadow(0 0 12px rgba(246, 196, 83, 0.25));
+  filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.45)) drop-shadow(0 0 12px rgba(246, 196, 83, 0.3));
 }
 
 .admin-badge-mini {
-  width: 22px;
-  height: 22px;
+  width: 24px;
+  height: 24px;
   object-fit: contain;
-  border-radius: 50%;
+  border-radius: 0;
   background: transparent;
   vertical-align: middle;
 }

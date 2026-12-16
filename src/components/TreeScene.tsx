@@ -1,8 +1,10 @@
-import { Canvas, useFrame, type ThreeEvent } from '@react-three/fiber';
+import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber';
 import { OrbitControls, useTexture } from '@react-three/drei';
 import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { badgeInfo, type BadgeId, type PublicWish } from '../../shared/types';
+import clanShapesJson from '../data/clanShapes.json';
+import CozyRoom from './Room';
 
 /* ------------------------------------------------------------------ */
 /* Geometry & shared helpers                                           */
@@ -36,7 +38,7 @@ export function ornamentPlacement(slot: number): OrnamentPlacement {
 }
 
 let cachedGlow: THREE.Texture | null = null;
-function glowTexture(): THREE.Texture {
+export function glowTexture(): THREE.Texture {
   if (cachedGlow) return cachedGlow;
   const size = 128;
   const canvas = document.createElement('canvas');
@@ -74,7 +76,7 @@ function dotTexture(): THREE.Texture {
   return cachedDot;
 }
 
-function makeStarGeometry(outer: number, inner: number, depth: number): THREE.ExtrudeGeometry {
+export function makeStarGeometry(outer: number, inner: number, depth: number): THREE.ExtrudeGeometry {
   const shape = new THREE.Shape();
   for (let i = 0; i < 10; i++) {
     const radius = i % 2 === 0 ? outer : inner;
@@ -108,11 +110,19 @@ function seededRandom(seed: number): () => number {
 function initialCameraPosition(): [number, number, number] {
   const aspect =
     typeof window !== 'undefined' ? window.innerWidth / Math.max(1, window.innerHeight) : 1.6;
-  let distance = 16.6;
-  if (aspect < 0.8) distance = 19.5;
-  else if (aspect < 1.2) distance = 17.6;
-  else if (aspect > 1.95) distance = 15.6;
-  return [0, aspect < 0.8 ? 5.0 : 4.6, distance];
+  let distance = 15.4;
+  let height = 4.55;
+  if (aspect < 0.8) {
+    distance = 19.4;
+    height = 5.0;
+  } else if (aspect < 1.2) {
+    distance = 17.3;
+    height = 4.9;
+  } else if (aspect > 1.95) {
+    distance = 14.5;
+    height = 4.4;
+  }
+  return [0, height, distance];
 }
 
 /* ------------------------------------------------------------------ */
@@ -204,6 +214,7 @@ interface SnowClump {
 
 interface TreeCardData {
   variants: CardInstance[][];
+  needles: CardInstance[];
   clumps: SnowClump[];
 }
 
@@ -215,10 +226,15 @@ function buildBranchCards(): TreeCardData {
   const dummy = new THREE.Object3D();
   const up = new THREE.Vector3(0, 1, 0);
   const variants: CardInstance[][] = Array.from({ length: TWIG_VARIANTS }, () => []);
+  const needles: CardInstance[] = [];
   const clumps: SnowClump[] = [];
   const tints = ['#ffffff', '#e8f2e6', '#d9ebdb', '#f4f7e8', '#d2e8d8', '#f0efe0'].map(
     (c) => new THREE.Color(c),
   );
+  const needleGreens = ['#0d3d29', '#125038', '#176043', '#1c6f4c', '#10462f', '#217a55'].map(
+    (c) => new THREE.Color(c),
+  );
+  const needleFrost = new THREE.Color('#d5e7e0');
   const qAlign = new THREE.Quaternion();
   const qRoll = new THREE.Quaternion();
 
@@ -284,6 +300,36 @@ function buildBranchCards(): TreeCardData {
           rnd() * Math.PI * 2,
           0.74 + rnd() * 0.28,
         );
+      }
+      const side = new THREE.Vector3().crossVectors(tangent, up);
+      if (side.lengthSq() < 0.0004) side.set(1, 0, 0);
+      side.normalize();
+      const normal2 = new THREE.Vector3().crossVectors(side, tangent).normalize();
+      const needleCount = isSub ? 9 : 15;
+      for (let n = 0; n < needleCount; n++) {
+        const a = rnd() * Math.PI * 2;
+        const spread = 0.45 + rnd() * 0.55;
+        const dir = new THREE.Vector3()
+          .copy(tangent)
+          .multiplyScalar(0.32)
+          .addScaledVector(side, Math.cos(a) * spread)
+          .addScaledVector(normal2, Math.sin(a) * spread)
+          .addScaledVector(up, (rnd() - 0.2) * 0.55)
+          .normalize();
+        const len = 0.13 + rnd() * 0.15;
+        dummy.position
+          .copy(point)
+          .addScaledVector(dir, len * 0.45)
+          .addScaledVector(side, (rnd() - 0.5) * 0.045);
+        dummy.quaternion.setFromUnitVectors(up, dir);
+        const thickness = 0.8 + rnd() * 0.45;
+        dummy.scale.set(thickness, len / 0.2, thickness);
+        dummy.updateMatrix();
+        const color =
+          rnd() < 0.035
+            ? needleFrost.clone()
+            : needleGreens[Math.floor(rnd() * needleGreens.length)].clone().multiplyScalar(0.72 + rnd() * 0.28);
+        needles.push({ matrix: dummy.matrix.clone(), color });
       }
       if (s > 0.35 && rnd() < 0.02) {
         clumps.push({
@@ -363,7 +409,7 @@ function buildBranchCards(): TreeCardData {
     addCard(point, dir, 0.62 + rnd() * 0.18, rnd() * Math.PI * 2, 0.88 + rnd() * 0.12);
   }
 
-  return { variants, clumps };
+  return { variants, needles, clumps };
 }
 
 function CardVariantMesh({ texture, items }: { texture: THREE.Texture; items: CardInstance[] }) {
@@ -413,7 +459,7 @@ function TreeCore() {
   );
 }
 
-function DetailedTree() {
+export function DetailedTree({ withNeedles = true }: { withNeedles?: boolean }) {
   const data = useMemo(buildBranchCards, []);
   const urls = useMemo(
     () => Array.from({ length: TWIG_VARIANTS }, (_, i) => `/tree/twig-${i + 1}.webp`),
@@ -428,7 +474,18 @@ function DetailedTree() {
   }, [textures]);
 
   const clumpsRef = useRef<THREE.InstancedMesh>(null);
+  const needlesRef = useRef<THREE.InstancedMesh>(null);
   const dummy = useMemo(() => new THREE.Object3D(), []);
+  useEffect(() => {
+    const mesh = needlesRef.current;
+    if (!mesh) return;
+    data.needles.forEach((needle, i) => {
+      mesh.setMatrixAt(i, needle.matrix);
+      mesh.setColorAt(i, needle.color);
+    });
+    mesh.instanceMatrix.needsUpdate = true;
+    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+  }, [data]);
   useEffect(() => {
     const mesh = clumpsRef.current;
     if (!mesh) return;
@@ -448,6 +505,22 @@ function DetailedTree() {
       {textures.map((texture, i) => (
         <CardVariantMesh key={i} texture={texture} items={data.variants[i]} />
       ))}
+      {withNeedles && (
+        <instancedMesh
+          ref={needlesRef}
+          args={[undefined, undefined, data.needles.length]}
+          frustumCulled={false}
+        >
+          <coneGeometry args={[0.016, 0.2, 4, 1]} />
+          <meshStandardMaterial
+            color="#ffffff"
+            roughness={0.78}
+            metalness={0.02}
+            emissive="#031810"
+            emissiveIntensity={0.26}
+          />
+        </instancedMesh>
+      )}
       <instancedMesh
         ref={clumpsRef}
         args={[undefined, undefined, data.clumps.length]}
@@ -466,7 +539,7 @@ function DetailedTree() {
   );
 }
 
-function TreeTrunk() {
+export function TreeTrunk() {
   const [diff, normal, arm] = useTexture([
     '/tree/bark-diff.webp',
     '/tree/bark-nor.webp',
@@ -516,7 +589,7 @@ function TreeTrunk() {
   );
 }
 
-function TreeStar() {
+export function TreeStar() {
   const geometry = useMemo(() => makeStarGeometry(0.52, 0.22, 0.16), []);
   const ref = useRef<THREE.Group>(null);
   useFrame(({ clock, camera }) => {
@@ -781,7 +854,7 @@ function useLightData() {
   }, []);
 }
 
-function FairyLights() {
+export function FairyLights() {
   const data = useLightData();
   const meshRef = useRef<THREE.InstancedMesh>(null);
   const scratch = useMemo(() => new THREE.Color(), []);
@@ -818,7 +891,7 @@ function FairyLights() {
   );
 }
 
-function LightHalos() {
+export function LightHalos() {
   const data = useLightData();
   const halos = useMemo(() => data.filter((_, i) => i % 4 === 0), [data]);
   return (
@@ -950,84 +1023,178 @@ function StaticDecorations() {
   );
 }
 
-function ClanMedallion({ badge }: { badge: BadgeId }) {
+interface ClanShapeData {
+  width: number;
+  height: number;
+  polygons: number[][][];
+}
+const CLAN_SHAPES = clanShapesJson as Record<string, ClanShapeData>;
+
+/** 3D glossy Christmas orb for the two clan crests: high-poly textured sphere + gold cap and bow. */
+function ClanOrb({ badge }: { badge: BadgeId }) {
   const info = badgeInfo(badge);
-  const texture = useTexture(info.image!);
+  const texture = useTexture(info.orb!);
   useEffect(() => {
     texture.colorSpace = THREE.SRGBColorSpace;
-    texture.anisotropy = 4;
+    texture.anisotropy = 8;
   }, [texture]);
   return (
     <group>
-      <mesh rotation-x={Math.PI / 2}>
-        <cylinderGeometry args={[0.285, 0.285, 0.075, 56]} />
-        <meshStandardMaterial
-          color="#d9a441"
-          metalness={0.85}
-          roughness={0.28}
-          emissive="#8a5a12"
-          emissiveIntensity={0.25}
-        />
-      </mesh>
-      <mesh position={[0, 0, 0.039]}>
-        <circleGeometry args={[0.275, 56]} />
-        <meshStandardMaterial
+      <mesh rotation-y={-Math.PI / 2}>
+        <sphereGeometry args={[0.255, 72, 56]} />
+        <meshPhysicalMaterial
           map={texture}
-          alphaTest={0.4}
-          roughness={0.42}
-          metalness={0.12}
+          roughness={0.16}
+          metalness={0.22}
+          clearcoat={1}
+          clearcoatRoughness={0.08}
           emissive="#ffffff"
           emissiveMap={texture}
-          emissiveIntensity={0.42}
+          emissiveIntensity={0.16}
         />
       </mesh>
-      <mesh position={[0, 0, -0.039]} rotation-y={Math.PI}>
-        <circleGeometry args={[0.275, 56]} />
-        <meshStandardMaterial
-          map={texture}
-          alphaTest={0.4}
-          roughness={0.42}
-          metalness={0.12}
-          emissive="#ffffff"
-          emissiveMap={texture}
-          emissiveIntensity={0.42}
+      <sprite position={[-0.095, 0.11, 0.21]} scale={[0.26, 0.26, 1]}>
+        <spriteMaterial
+          map={glowTexture()}
+          color="#ffffff"
+          transparent
+          opacity={0.32}
+          blending={THREE.AdditiveBlending}
+          depthWrite={false}
+          toneMapped={false}
         />
-      </mesh>
-      <mesh>
-        <torusGeometry args={[0.285, 0.024, 16, 72]} />
-        <meshStandardMaterial
-          color="#f6c453"
-          metalness={0.9}
-          roughness={0.22}
-          emissive="#7a4a10"
-          emissiveIntensity={0.45}
-        />
-      </mesh>
-      <mesh position={[0, 0.3, 0]}>
-        <cylinderGeometry args={[0.05, 0.062, 0.07, 16]} />
+      </sprite>
+      <mesh position={[0, 0.27, 0]}>
+        <torusGeometry args={[0.082, 0.014, 10, 40]} />
         <meshStandardMaterial
           color="#f6c453"
-          metalness={0.9}
-          roughness={0.22}
+          metalness={0.92}
+          roughness={0.2}
           emissive="#7a4a10"
           emissiveIntensity={0.4}
         />
       </mesh>
-      <mesh position={[0, 0.355, 0]}>
-        <torusGeometry args={[0.032, 0.011, 8, 24]} />
-        <meshStandardMaterial color="#f6c453" metalness={0.9} roughness={0.22} />
+      <mesh position={[0, 0.312, 0]}>
+        <cylinderGeometry args={[0.052, 0.068, 0.075, 24]} />
+        <meshStandardMaterial
+          color="#f6c453"
+          metalness={0.92}
+          roughness={0.2}
+          emissive="#7a4a10"
+          emissiveIntensity={0.42}
+        />
       </mesh>
-      <mesh position={[0.055, 0.33, 0.02]} rotation-z={-0.55} scale={[1, 0.6, 0.35]}>
-        <sphereGeometry args={[0.055, 12, 10]} />
-        <meshStandardMaterial color="#c92635" roughness={0.5} />
+      <mesh position={[0, 0.365, 0]}>
+        <torusGeometry args={[0.033, 0.012, 10, 28]} />
+        <meshStandardMaterial color="#f6c453" metalness={0.92} roughness={0.2} />
       </mesh>
-      <mesh position={[-0.055, 0.33, 0.02]} rotation-z={0.55} scale={[1, 0.6, 0.35]}>
-        <sphereGeometry args={[0.055, 12, 10]} />
-        <meshStandardMaterial color="#c92635" roughness={0.5} />
+      <mesh position={[0.06, 0.335, 0.025]} rotation-z={-0.55} scale={[1, 0.6, 0.4]}>
+        <sphereGeometry args={[0.058, 14, 10]} />
+        <meshStandardMaterial color="#c92635" roughness={0.45} />
       </mesh>
-      <mesh position={[0, 0.33, 0.03]}>
-        <sphereGeometry args={[0.028, 10, 8]} />
-        <meshStandardMaterial color="#e53545" roughness={0.45} />
+      <mesh position={[-0.06, 0.335, 0.025]} rotation-z={0.55} scale={[1, 0.6, 0.4]}>
+        <sphereGeometry args={[0.058, 14, 10]} />
+        <meshStandardMaterial color="#c92635" roughness={0.45} />
+      </mesh>
+      <mesh position={[0, 0.335, 0.035]}>
+        <sphereGeometry args={[0.03, 12, 10]} />
+        <meshStandardMaterial color="#e53545" roughness={0.4} />
+      </mesh>
+    </group>
+  );
+}
+
+/** 3D shaped Christmas figurine (elephant, horse, boar): extruded golden body + textured front/back planes. */
+function ClanFigurine({ badge }: { badge: BadgeId }) {
+  const info = badgeInfo(badge);
+  const texture = useTexture(info.image!);
+  useEffect(() => {
+    texture.colorSpace = THREE.SRGBColorSpace;
+    texture.anisotropy = 8;
+  }, [texture]);
+  const data = CLAN_SHAPES[badge] ?? CLAN_SHAPES.elephant;
+  const scale = 0.56 / Math.max(data.width, data.height);
+  const bodyGeometry = useMemo(() => {
+    const shapes = data.polygons.map((poly) => {
+      const pts = poly.map(
+        ([px, py]) =>
+          new THREE.Vector2((px - data.width / 2) * scale, (data.height / 2 - py) * scale),
+      );
+      return new THREE.Shape(pts);
+    });
+    const geo = new THREE.ExtrudeGeometry(shapes, {
+      depth: 0.056,
+      bevelEnabled: true,
+      bevelThickness: 0.012,
+      bevelSize: 0.012,
+      bevelSegments: 2,
+      curveSegments: 1,
+    });
+    geo.translate(0, 0, -0.028);
+    return geo;
+  }, [data, scale]);
+  useEffect(() => () => bodyGeometry.dispose(), [bodyGeometry]);
+
+  const planeW = data.width * scale;
+  const planeH = data.height * scale;
+  const topY = planeH / 2;
+
+  return (
+    <group>
+      <mesh geometry={bodyGeometry}>
+        <meshPhysicalMaterial
+          color="#e8b64c"
+          metalness={0.85}
+          roughness={0.28}
+          clearcoat={0.6}
+          clearcoatRoughness={0.2}
+          emissive="#7a4a10"
+          emissiveIntensity={0.32}
+        />
+      </mesh>
+      <mesh position={[0, 0, 0.042]}>
+        <planeGeometry args={[planeW, planeH]} />
+        <meshStandardMaterial
+          map={texture}
+          alphaTest={0.12}
+          roughness={0.42}
+          metalness={0.08}
+          emissive="#ffffff"
+          emissiveMap={texture}
+          emissiveIntensity={0.22}
+        />
+      </mesh>
+      <mesh position={[0, 0, -0.042]} rotation-y={Math.PI}>
+        <planeGeometry args={[planeW, planeH]} />
+        <meshStandardMaterial
+          map={texture}
+          alphaTest={0.12}
+          roughness={0.42}
+          metalness={0.08}
+          emissive="#ffffff"
+          emissiveMap={texture}
+          emissiveIntensity={0.22}
+        />
+      </mesh>
+      <mesh position={[0, topY + 0.015, 0]}>
+        <torusGeometry args={[0.032, 0.012, 10, 28]} />
+        <meshStandardMaterial
+          color="#f6c453"
+          metalness={0.92}
+          roughness={0.2}
+          emissive="#7a4a10"
+          emissiveIntensity={0.35}
+        />
+      </mesh>
+      <mesh position={[0, topY - 0.03, 0]}>
+        <cylinderGeometry args={[0.046, 0.06, 0.065, 20]} />
+        <meshStandardMaterial
+          color="#f6c453"
+          metalness={0.92}
+          roughness={0.2}
+          emissive="#7a4a10"
+          emissiveIntensity={0.4}
+        />
       </mesh>
     </group>
   );
@@ -1200,7 +1367,11 @@ function WishOrnament({
 
         {hasBadge && (
           <group ref={faceRef}>
-            <ClanMedallion badge={wish.badge} />
+            {badgeInfo(wish.badge).kind === 'orb' ? (
+              <ClanOrb badge={wish.badge} />
+            ) : (
+              <ClanFigurine badge={wish.badge} />
+            )}
           </group>
         )}
 
@@ -1286,6 +1457,30 @@ interface TreeSceneProps {
   onClearSelection: () => void;
 }
 
+function CameraSway({
+  enabled,
+  interactRef,
+}: {
+  enabled: boolean;
+  interactRef: { current: number };
+}) {
+  const controls = useThree((state) => state.controls) as unknown as {
+    setAzimuthalAngle?: (angle: number) => void;
+    getAzimuthalAngle?: () => number;
+    update?: () => void;
+  } | null;
+  useFrame((state, delta) => {
+    if (!enabled || !controls?.setAzimuthalAngle) return;
+    if (performance.now() - interactRef.current < 2800) return;
+    const current = controls.getAzimuthalAngle?.() ?? 0;
+    const target = Math.sin(state.clock.elapsedTime * 0.32) * 0.34;
+    const next = current + (target - current) * Math.min(1, delta * 0.7);
+    controls.setAzimuthalAngle(next);
+    controls.update?.();
+  });
+  return null;
+}
+
 function SceneContent({
   wishes,
   snow,
@@ -1296,6 +1491,7 @@ function SceneContent({
   onClearSelection,
 }: TreeSceneProps) {
   const [hoveredId, setHoveredId] = useState<number | null>(null);
+  const interactRef = useRef(0);
 
   const handleHoverStart = (wish: PublicWish, event: ThreeEvent<PointerEvent>) => {
     setHoveredId(wish.id);
@@ -1321,20 +1517,16 @@ function SceneContent({
 
   return (
     <>
-      <color attach="background" args={['#050a18']} />
-      <fog attach="fog" args={['#050a18', 24, 82]} />
+      <color attach="background" args={['#070505']} />
+      <fog attach="fog" args={['#070505', 30, 95]} />
 
-      <ambientLight intensity={0.46} color="#8fa8d8" />
-      <hemisphereLight args={['#cfe0ff', '#0a1c2e', 0.46]} />
-      <directionalLight position={[-7, 11, 8]} intensity={2.05} color="#cfe0ff" />
-      <directionalLight position={[6, 5, -5]} intensity={1.0} color="#ff9f6b" />
-      <pointLight position={[0, 3.4, 5]} intensity={24} distance={16} decay={2} color="#ffd9a0" />
+      <ambientLight intensity={0.38} color="#ffd9ba" />
+      <hemisphereLight args={['#8ea6d8', '#3a1e0e', 0.34]} />
+      <directionalLight position={[-5, 8, -4]} intensity={0.55} color="#9fc4ff" />
+      <directionalLight position={[5, 8, 7]} intensity={1.15} color="#ffcf9f" />
+      <pointLight position={[0, 3.4, 5]} intensity={22} distance={16} decay={2} color="#ffd9a0" />
 
-      <StarField />
-      <MoonGlow />
-      <AuroraGlow />
-      <DistantPines />
-      <SnowGround />
+      <CozyRoom />
       <TreeTrunk />
       <DetailedTree />
       <FrostDust />
@@ -1359,16 +1551,23 @@ function SceneContent({
         enablePan={false}
         enableDamping
         dampingFactor={0.06}
-        target={[0, 3.65, 0]}
-        minDistance={8}
-        maxDistance={22}
-        minPolarAngle={Math.PI * 0.24}
+        target={[0, 3.85, 0]}
+        minDistance={9}
+        maxDistance={20}
+        minAzimuthAngle={-0.52}
+        maxAzimuthAngle={0.52}
+        minPolarAngle={Math.PI * 0.33}
         maxPolarAngle={Math.PI * 0.54}
-        autoRotate={autoRotate && hoveredId === null}
-        autoRotateSpeed={0.55}
-        rotateSpeed={0.65}
+        rotateSpeed={0.55}
         zoomSpeed={0.7}
+        onStart={() => {
+          interactRef.current = performance.now();
+        }}
+        onEnd={() => {
+          interactRef.current = performance.now();
+        }}
       />
+      <CameraSway enabled={autoRotate && hoveredId === null} interactRef={interactRef} />
 
       <mesh
         visible={false}

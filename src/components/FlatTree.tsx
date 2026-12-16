@@ -79,7 +79,7 @@ function OrnamentVisual({ wish, large = false }: { wish: PublicWish; large?: boo
   if (badge.image) {
     return (
       <span
-        className={`flat-badge-visual ${large ? 'large' : ''}`}
+        className={`flat-badge-visual is-${badge.kind} ${large ? 'large' : ''}`}
         style={style}
         data-badge={wish.badge}
       >

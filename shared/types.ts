@@ -21,15 +21,34 @@ export const SHAPE_LABELS: Record<Shape, string> = {
 };
 
 export const CLAN_BADGES = [
-  { id: 'none', label: 'Без символа', image: null },
-  { id: 'crest', label: 'Герб клана', image: '/clan/ornament-crest.webp' },
-  { id: 'festive', label: 'Зимний герб', image: '/clan/ornament-festive.webp' },
-  { id: 'elephant', label: 'Слон', image: '/clan/ornament-elephant.webp' },
-  { id: 'horse', label: 'Конь', image: '/clan/ornament-horse.webp' },
-  { id: 'boar', label: 'Кабан', image: '/clan/ornament-boar.webp' },
+  { id: 'none', label: 'Без символа', image: null, orb: null, kind: 'none' },
+  {
+    id: 'crest',
+    label: 'Герб клана',
+    image: '/clan/ornament-crest.webp',
+    orb: '/clan/orb-crest.webp',
+    kind: 'orb',
+  },
+  {
+    id: 'festive',
+    label: 'Зимний герб',
+    image: '/clan/ornament-festive.webp',
+    orb: '/clan/orb-festive.webp',
+    kind: 'orb',
+  },
+  {
+    id: 'elephant',
+    label: 'Слон',
+    image: '/clan/elephant.webp',
+    orb: null,
+    kind: 'figurine',
+  },
+  { id: 'horse', label: 'Конь', image: '/clan/horse.webp', orb: null, kind: 'figurine' },
+  { id: 'boar', label: 'Кабан', image: '/clan/boar.webp', orb: null, kind: 'figurine' },
 ] as const;
 
 export type BadgeId = (typeof CLAN_BADGES)[number]['id'];
+export type BadgeKind = (typeof CLAN_BADGES)[number]['kind'];
 export const BADGE_IDS: readonly string[] = CLAN_BADGES.map((b) => b.id);
 
 export function badgeInfo(id: string | null | undefined) {
