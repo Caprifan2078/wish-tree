@@ -1,4 +1,4 @@
-import { useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { useTexture } from '@react-three/drei';
 import * as THREE from 'three';
@@ -268,56 +268,142 @@ function Stocking({ x, color }: { x: number; color: string }) {
   );
 }
 
+function makeTeardropGeometry(stops: Array<[number, string]>): THREE.LatheGeometry {
+  const pts = [
+    new THREE.Vector2(0.0, 0.0),
+    new THREE.Vector2(0.13, 0.035),
+    new THREE.Vector2(0.19, 0.14),
+    new THREE.Vector2(0.185, 0.28),
+    new THREE.Vector2(0.15, 0.45),
+    new THREE.Vector2(0.1, 0.62),
+    new THREE.Vector2(0.048, 0.8),
+    new THREE.Vector2(0.0, 1.0),
+  ];
+  const geo = new THREE.LatheGeometry(pts, 14);
+  const pos = geo.attributes.position;
+  const colors = new Float32Array(pos.count * 3);
+  const c = new THREE.Color();
+  const tmp = new THREE.Color();
+  for (let i = 0; i < pos.count; i++) {
+    const t = THREE.MathUtils.clamp(pos.getY(i), 0, 1);
+    let k = 0;
+    while (k < stops.length - 2 && t > stops[k + 1][0]) k++;
+    const [t0, c0] = stops[k];
+    const [t1, c1] = stops[k + 1];
+    c.set(c0);
+    tmp.set(c1);
+    c.lerp(tmp, THREE.MathUtils.clamp((t - t0) / Math.max(0.0001, t1 - t0), 0, 1));
+    colors[i * 3] = c.r;
+    colors[i * 3 + 1] = c.g;
+    colors[i * 3 + 2] = c.b;
+  }
+  geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  return geo;
+}
+
+function FireFlames() {
+  const outerGeo = useMemo(
+    () =>
+      makeTeardropGeometry([
+        [0.0, '#ffd35a'],
+        [0.22, '#ff9a23'],
+        [0.6, '#ff5508'],
+        [1.0, '#d92505'],
+      ]),
+    [],
+  );
+  const innerGeo = useMemo(
+    () =>
+      makeTeardropGeometry([
+        [0.0, '#fffad4'],
+        [0.35, '#ffe680'],
+        [0.75, '#ffb133'],
+        [1.0, '#ff7412'],
+      ]),
+    [],
+  );
+  useEffect(
+    () => () => {
+      outerGeo.dispose();
+      innerGeo.dispose();
+    },
+    [outerGeo, innerGeo],
+  );
+  const ref = useRef<THREE.Group>(null);
+  const defs = useMemo(
+    () => [
+      { x: -0.37, z: 0.08, sx: 0.64, sy: 0.86, ry: -0.45, phase: 0.3, kind: 'o' },
+      { x: -0.18, z: 0.06, sx: 0.86, sy: 1.22, ry: -0.2, phase: 1.7, kind: 'o' },
+      { x: 0.02, z: 0.05, sx: 0.98, sy: 1.52, ry: 0.05, phase: 2.9, kind: 'o' },
+      { x: 0.22, z: 0.06, sx: 0.82, sy: 1.16, ry: 0.25, phase: 4.1, kind: 'o' },
+      { x: 0.4, z: 0.08, sx: 0.58, sy: 0.86, ry: 0.5, phase: 5.5, kind: 'o' },
+      { x: -0.26, z: 0.11, sx: 0.42, sy: 0.68, ry: -0.3, phase: 1.1, kind: 'i' },
+      { x: -0.06, z: 0.1, sx: 0.54, sy: 0.98, ry: -0.05, phase: 2.3, kind: 'i' },
+      { x: 0.14, z: 0.1, sx: 0.5, sy: 1.02, ry: 0.15, phase: 3.6, kind: 'i' },
+      { x: 0.3, z: 0.11, sx: 0.4, sy: 0.68, ry: 0.35, phase: 4.9, kind: 'i' },
+    ],
+    [],
+  );
+  useFrame(({ clock }) => {
+    if (!ref.current) return;
+    const t = clock.elapsedTime;
+    ref.current.children.forEach((child, i) => {
+      const d = defs[i];
+      const sway = 0.86 + 0.24 * Math.sin(t * (5.4 + i * 0.35) + d.phase);
+      child.scale.set(
+        d.sx * (1 + 0.06 * Math.sin(t * 4.3 + d.phase)),
+        d.sy * sway,
+        d.sx * (1 + 0.05 * Math.sin(t * 3.7 + d.phase)),
+      );
+      child.position.x = d.x + Math.sin(t * (2.6 + i * 0.17) + d.phase) * 0.035;
+      child.rotation.z = Math.sin(t * (3.1 + i * 0.2) + d.phase) * 0.14;
+      child.rotation.y += 0.004;
+    });
+  });
+  return (
+    <group ref={ref} position={[0, 0.36, 0.67]}>
+      {defs.map((d, i) => (
+        <mesh
+          key={i}
+          position={[d.x, 0, d.z]}
+          rotation-y={d.ry}
+          scale={[d.sx, d.sy, d.sx]}
+          geometry={d.kind === 'o' ? outerGeo : innerGeo}
+        >
+          <meshBasicMaterial
+            color={d.kind === 'o' ? '#ff5a08' : '#ffd35a'}
+            toneMapped={false}
+            side={THREE.DoubleSide}
+          />
+        </mesh>
+      ))}
+    </group>
+  );
+}
+
 function Fireplace() {
   const brick = useMemo(makeBrickTexture, []);
   const fireLight = useRef<THREE.PointLight>(null);
-  const flames = useRef<THREE.Group>(null);
   const glowRef = useRef<THREE.SpriteMaterial>(null);
   const sparksRef = useRef<THREE.Group>(null);
 
   useFrame(({ clock }) => {
     const t = clock.elapsedTime;
     if (fireLight.current) {
-      fireLight.current.intensity = 34 + Math.sin(t * 9.3) * 5 + Math.sin(t * 17.7) * 3;
+      fireLight.current.intensity = 22 + Math.sin(t * 9.3) * 4 + Math.sin(t * 17.7) * 2.5;
     }
-    if (glowRef.current) glowRef.current.opacity = 0.55 + Math.sin(t * 8.1) * 0.08;
-    if (flames.current) {
-      flames.current.children.forEach((child, i) => {
-        const sprite = child as THREE.Sprite;
-        const data = sprite.userData as { sx?: number; sy?: number; bx?: number; phase?: number };
-        const sx = data.sx ?? 0.5;
-        const sy = data.sy ?? 0.9;
-        const phase = data.phase ?? i * 1.7;
-        sprite.scale.set(
-          sx * (1 + 0.06 * Math.sin(t * 5.1 + phase)),
-          sy * (0.82 + 0.27 * Math.sin(t * (6.4 + i * 1.2) + phase)),
-          1,
-        );
-        sprite.position.x = (data.bx ?? 0) + Math.sin(t * 2.9 + phase) * 0.018;
-        const mat = sprite.material as THREE.SpriteMaterial;
-        mat.opacity = 0.78 + 0.18 * Math.sin(t * 7.7 + phase * 2);
-      });
-    }
+    if (glowRef.current) glowRef.current.opacity = 0.12 + Math.sin(t * 8.1) * 0.03;
     if (sparksRef.current) {
       sparksRef.current.children.forEach((child, i) => {
         const cyc = (t * (0.32 + (i % 4) * 0.06) + i * 0.37) % 1;
         child.position.y = 0.6 + cyc * 1.3;
-        child.position.x = [-0.28, -0.1, 0.08, 0.25, 0.0, -0.2, 0.16, 0.3][i % 8] + Math.sin(t * 4 + i) * 0.06;
+        child.position.x = [-0.28, -0.1, 0.08, 0.25, 0.0, -0.2, 0.16, 0.3, -0.16, 0.12][i % 10] + Math.sin(t * 4 + i) * 0.07;
         child.position.z = 0.62 + Math.cos(t * 3.1 + i * 1.7) * 0.05;
         const sc = Math.sin(Math.PI * Math.min(1, cyc * 1.05));
-        child.scale.setScalar(Math.max(0.001, sc * 14));
+        child.scale.setScalar(Math.max(0.001, sc * 1.6));
       });
     }
   });
-
-  const flameDefs: Array<{ x: number; y: number; z: number; sx: number; sy: number; phase: number; tint: string }> = [
-    { x: -0.3, y: 0.72, z: 0.66, sx: 0.62, sy: 1.05, phase: 0.4, tint: '#ff9c3a' },
-    { x: -0.06, y: 0.82, z: 0.69, sx: 0.84, sy: 1.42, phase: 2.1, tint: '#ffac45' },
-    { x: 0.2, y: 0.78, z: 0.68, sx: 0.72, sy: 1.22, phase: 3.7, tint: '#ff9433' },
-    { x: 0.38, y: 0.66, z: 0.64, sx: 0.46, sy: 0.82, phase: 5.0, tint: '#ff8c2b' },
-    { x: 0.02, y: 0.62, z: 0.73, sx: 0.44, sy: 0.64, phase: 1.3, tint: '#ffe08a' },
-    { x: -0.18, y: 0.6, z: 0.74, sx: 0.34, sy: 0.52, phase: 4.2, tint: '#ffd873' },
-  ];
 
   return (
     <group position={[4.75, 0, -6.95]}>
@@ -334,7 +420,7 @@ function Fireplace() {
       ))}
       <mesh position={[0, 1.45, 0.14]}>
         <boxGeometry args={[1.5, 2.5, 0.3]} />
-        <meshStandardMaterial color="#120b08" roughness={0.95} />
+        <meshBasicMaterial color="#0b0705" />
       </mesh>
       {/* mantel */}
       <mesh position={[0, 3.08, 0.48]}>
@@ -440,9 +526,9 @@ function Fireplace() {
       </group>
       {/* sparks */}
       <group ref={sparksRef}>
-        {Array.from({ length: 8 }, (_, i) => (
+        {Array.from({ length: 16 }, (_, i) => (
           <mesh key={i} position={[0, 0.7, 0.62]}>
-            <sphereGeometry args={[0.035, 8, 8]} />
+            <sphereGeometry args={[0.03, 8, 8]} />
             <meshBasicMaterial color={i % 2 === 0 ? '#ffb347' : '#ffe08a'} toneMapped={false} />
           </mesh>
         ))}
@@ -464,43 +550,24 @@ function Fireplace() {
         ))}
       </group>
       {/* glow + flames */}
-      <sprite position={[0, 1.0, 0.75]} scale={[2.7, 2.7, 1]}>
+      <sprite position={[0, 0.95, 0.75]} scale={[1.4, 1.4, 1]}>
         <spriteMaterial
           ref={glowRef}
           map={glowTexture()}
-          color="#ff8a35"
+          color="#ff7a2a"
           transparent
-          opacity={0.55}
+          opacity={0.12}
           blending={THREE.AdditiveBlending}
           depthWrite={false}
           toneMapped={false}
         />
       </sprite>
-      <group ref={flames}>
-        {flameDefs.map((f, i) => (
-          <sprite
-            key={i}
-            position={[f.x, f.y, f.z]}
-            scale={[f.sx, f.sy, 1]}
-            userData={{ sx: f.sx, sy: f.sy, bx: f.x, phase: f.phase }}
-          >
-            <spriteMaterial
-              map={flameTexture()}
-              color={f.tint}
-              transparent
-              opacity={0.85}
-              blending={THREE.AdditiveBlending}
-              depthWrite={false}
-              toneMapped={false}
-            />
-          </sprite>
-        ))}
-      </group>
+      <FireFlames />
       <pointLight
         ref={fireLight}
         position={[0, 1.15, 1.15]}
         color="#ff8f3c"
-        intensity={34}
+        intensity={22}
         distance={14}
         decay={2}
       />
@@ -1174,6 +1241,339 @@ function Bookcase() {
   );
 }
 
+function Limb({
+  a,
+  b,
+  r0,
+  r1,
+  children,
+}: {
+  a: [number, number, number];
+  b: [number, number, number];
+  r0: number;
+  r1: number;
+  children: ReactNode;
+}) {
+  const { pos, quat, len } = useMemo(() => {
+    const va = new THREE.Vector3(...a);
+    const vb = new THREE.Vector3(...b);
+    const dir = vb.clone().sub(va);
+    const len = dir.length();
+    const pos = va.clone().add(vb).multiplyScalar(0.5);
+    const quat = new THREE.Quaternion().setFromUnitVectors(
+      new THREE.Vector3(0, 1, 0),
+      dir.clone().normalize(),
+    );
+    return { pos, quat, len };
+  }, [a, b]);
+  return (
+    <mesh position={pos} quaternion={quat}>
+      <cylinderGeometry args={[r0, r1, len, 16]} />
+      {children}
+    </mesh>
+  );
+}
+
+let cachedLetterTex: THREE.CanvasTexture | null = null;
+function letterTexture(): THREE.CanvasTexture {
+  if (cachedLetterTex) return cachedLetterTex;
+  cachedLetterTex = makeCanvasTexture(512, 352, (ctx, w, h) => {
+    ctx.fillStyle = '#f3e4c2';
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = 'rgba(160,110,55,0.10)';
+    for (let i = 0; i < 14; i++) {
+      ctx.beginPath();
+      ctx.arc((i * 97) % w, (i * 173) % h, 12 + (i % 4) * 8, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.strokeStyle = '#c7a877';
+    ctx.lineWidth = 10;
+    ctx.strokeRect(14, 14, w - 28, h - 28);
+    ctx.strokeStyle = 'rgba(160,115,60,0.45)';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(24, 24, w - 48, h - 48);
+    ctx.fillStyle = '#3d2412';
+    ctx.textAlign = 'center';
+    ctx.font = 'bold 40px Georgia, serif';
+    ctx.fillText('Письмо Деду Морозу', w / 2, 76);
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#4b2d18';
+    ctx.font = '27px Georgia, serif';
+    const lines = [
+      'Здравствуй, Дедушка Мороз!',
+      'Пусть в новом году будет тепло,',
+      'здоровье и много радостных',
+      'встреч. А ещё — снега и чудес!',
+    ];
+    lines.forEach((line, i) => ctx.fillText(line, 52, 132 + i * 42));
+    ctx.textAlign = 'right';
+    ctx.font = 'italic 24px Georgia, serif';
+    ctx.fillText('твои друзья', w - 58, 308);
+    // red wax seal
+    ctx.fillStyle = '#a51f2b';
+    ctx.beginPath();
+    ctx.arc(w - 72, h - 70, 32, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#e2b04a';
+    ctx.beginPath();
+    ctx.arc(w - 72, h - 70, 13, 0, Math.PI * 2);
+    ctx.fill();
+  });
+  return cachedLetterTex;
+}
+
+/** Chieftain (red-bearded Chivalry 2 infantryman reference) in a Ded Moroz costume reading wish letters in the armchair. */
+function DedMorozChieftain() {
+  const headRef = useRef<THREE.Group>(null);
+  const letterGroup = useRef<THREE.Group>(null);
+  const tex = useMemo(letterTexture, []);
+  useFrame(({ clock }) => {
+    const t = clock.elapsedTime;
+    if (headRef.current) {
+      headRef.current.rotation.x = 0.13 + Math.sin(t * 0.85) * 0.032;
+      headRef.current.rotation.z = Math.sin(t * 0.5) * 0.02;
+    }
+    if (letterGroup.current) {
+      letterGroup.current.rotation.x = -0.5 + Math.sin(t * 0.7) * 0.04;
+    }
+  });
+
+  const RED = { color: '#b02231', roughness: 0.62, metalness: 0.03, clearcoat: 0.25, clearcoatRoughness: 0.4 } as const;
+  const RED_DARK = { color: '#8b1825', roughness: 0.7, metalness: 0.02 } as const;
+  const FUR = { color: '#f6f1e6', roughness: 0.92, metalness: 0 } as const;
+  const SKIN = { color: '#eec3a2', roughness: 0.58 } as const;
+  const ROSE = { color: '#da8a7c', roughness: 0.7 } as const;
+  const BEARD = { color: '#8f3917', roughness: 0.82 } as const;
+  const BEARD_LIGHT = { color: '#b2562a', roughness: 0.82 } as const;
+  const FROST = { color: '#f0e2d6', roughness: 0.86 } as const;
+  const DARK = { color: '#251810', roughness: 0.7 } as const;
+  const BOOT = { color: '#2c1c13', roughness: 0.66 } as const;
+  const GOLD = { color: '#f0bf4e', roughness: 0.25, metalness: 0.85, emissive: '#7a4a10', emissiveIntensity: 0.25 } as const;
+
+  return (
+    <group position={[0, 0, 0]}>
+      {/* coat body, belly, front fur strip, belt */}
+      <mesh position={[0, 1.08, -0.08]} scale={[0.4, 0.46, 0.32]}>
+        <sphereGeometry args={[1, 24, 20]} />
+        <meshPhysicalMaterial {...RED} />
+      </mesh>
+      <mesh position={[0, 1.05, 0.03]} scale={[0.36, 0.4, 0.3]}>
+        <sphereGeometry args={[1, 24, 20]} />
+        <meshPhysicalMaterial {...RED} />
+      </mesh>
+      <mesh position={[0, 1.12, 0.17]}>
+        <boxGeometry args={[0.13, 0.58, 0.08]} />
+        <meshPhysicalMaterial {...FUR} />
+      </mesh>
+      <mesh position={[0, 0.87, 0.04]}>
+        <cylinderGeometry args={[0.385, 0.41, 0.12, 24]} />
+        <meshStandardMaterial color="#2a1a10" roughness={0.6} />
+      </mesh>
+      <mesh position={[0, 0.87, 0.4]}>
+        <boxGeometry args={[0.16, 0.16, 0.06]} />
+        <meshPhysicalMaterial {...GOLD} />
+      </mesh>
+      {/* fur collar */}
+      <mesh position={[0, 1.43, -0.03]} rotation-x={Math.PI / 2}>
+        <torusGeometry args={[0.25, 0.085, 12, 32]} />
+        <meshPhysicalMaterial {...FUR} />
+      </mesh>
+      {/* red coat skirt draped over lap */}
+      <mesh position={[0, 0.72, 0.2]} scale={[0.34, 0.24, 0.44]}>
+        <sphereGeometry args={[1, 22, 18]} />
+        <meshPhysicalMaterial {...RED} />
+      </mesh>
+      <mesh position={[0, 0.66, 0.49]}>
+        <boxGeometry args={[0.64, 0.17, 0.1]} />
+        <meshPhysicalMaterial {...FUR} />
+      </mesh>
+      {[-0.24, 0, 0.24].map((x) => (
+        <mesh key={x} position={[x, 0.5, 0.45]}>
+          <coneGeometry args={[0.07, 0.22, 10]} />
+          <meshPhysicalMaterial {...FUR} />
+        </mesh>
+      ))}
+      {/* legs and boots */}
+      {[-0.17, 0.17].map((x) => (
+        <group key={x}>
+          <Limb a={[x, 0.7, 0.34]} b={[x, 0.38, 0.43]} r0={0.1} r1={0.085}>
+            <meshStandardMaterial color="#3a2418" roughness={0.82} />
+          </Limb>
+          <mesh position={[x, 0.25, 0.47]}>
+            <boxGeometry args={[0.2, 0.22, 0.34]} />
+            <meshStandardMaterial {...BOOT} />
+          </mesh>
+          <mesh position={[x, 0.35, 0.6]}>
+            <boxGeometry args={[0.2, 0.14, 0.18]} />
+            <meshStandardMaterial {...BOOT} />
+          </mesh>
+        </group>
+      ))}
+      {/* arms holding letter */}
+      {[-1, 1].map((side) => {
+        const sx = side * 0.33;
+        const ex = side * 0.4;
+        const hx = side * 0.2;
+        return (
+          <group key={side}>
+            <mesh position={[sx, 1.25, -0.03]}>
+              <sphereGeometry args={[0.155, 18, 14]} />
+              <meshPhysicalMaterial {...RED} />
+            </mesh>
+            <Limb a={[sx, 1.24, -0.03]} b={[ex, 1.02, 0.13]} r0={0.125} r1={0.105}>
+              <meshPhysicalMaterial {...RED} />
+            </Limb>
+            <mesh position={[ex, 1.02, 0.13]}>
+              <sphereGeometry args={[0.105, 16, 12]} />
+              <meshPhysicalMaterial {...RED_DARK} />
+            </mesh>
+            <Limb a={[ex, 1.02, 0.13]} b={[hx, 0.99, 0.29]} r0={0.105} r1={0.09}>
+              <meshPhysicalMaterial {...RED} />
+            </Limb>
+            <mesh position={[side * 0.255, 1.0, 0.245]} rotation-x={Math.PI / 2}>
+              <torusGeometry args={[0.095, 0.045, 10, 24]} />
+              <meshPhysicalMaterial {...FUR} />
+            </mesh>
+            <mesh position={[hx, 0.99, 0.31]}>
+              <sphereGeometry args={[0.068, 14, 12]} />
+              <meshStandardMaterial {...SKIN} />
+            </mesh>
+          </group>
+        );
+      })}
+      {/* wish letter */}
+      <group ref={letterGroup} position={[0, 1.06, 0.36]} rotation-x={-0.5}>
+        <mesh>
+          <boxGeometry args={[0.44, 0.3, 0.014]} />
+          <meshStandardMaterial map={tex} roughness={0.85} metalness={0} />
+        </mesh>
+        <mesh position={[0, 0, -0.011]}>
+          <boxGeometry args={[0.45, 0.31, 0.006]} />
+          <meshStandardMaterial color="#d9c49b" roughness={0.9} />
+        </mesh>
+      </group>
+      {/* head with ginger beard, round glasses and Ded Moroz hat */}
+      <group ref={headRef} position={[0, 1.67, -0.06]} rotation-x={0.13}>
+        {/* ginger hair back & sides */}
+        <mesh position={[0, 0.01, -0.09]} scale={[1, 0.95, 0.62]}>
+          <sphereGeometry args={[0.2, 22, 18]} />
+          <meshStandardMaterial {...BEARD} />
+        </mesh>
+        {[-0.16, 0.16].map((x) => (
+          <mesh key={x} position={[x, -0.05, -0.02]} scale={[0.6, 1.25, 0.75]}>
+            <sphereGeometry args={[0.11, 16, 14]} />
+            <meshStandardMaterial {...BEARD} />
+          </mesh>
+        ))}
+        {/* face */}
+        <mesh position={[0, 0.04, 0.015]} scale={[1, 1.06, 0.98]}>
+          <sphereGeometry args={[0.19, 28, 24]} />
+          <meshStandardMaterial {...SKIN} />
+        </mesh>
+        {[-0.18, 0.18].map((x) => (
+          <mesh key={x} position={[x, 0.04, 0]} scale={[0.5, 0.9, 0.75]}>
+            <sphereGeometry args={[0.06, 12, 10]} />
+            <meshStandardMaterial {...SKIN} />
+          </mesh>
+        ))}
+        {[-0.1, 0.1].map((x) => (
+          <mesh key={x} position={[x, -0.02, 0.155]} scale={[1, 0.72, 0.38]}>
+            <sphereGeometry args={[0.06, 12, 10]} />
+            <meshStandardMaterial {...ROSE} transparent opacity={0.55} />
+          </mesh>
+        ))}
+        <mesh position={[0, 0.02, 0.195]}>
+          <sphereGeometry args={[0.045, 14, 12]} />
+          <meshStandardMaterial {...ROSE} />
+        </mesh>
+        {/* eyes looking down */}
+        {[-0.07, 0.07].map((x) => (
+          <mesh key={x} position={[x, 0.065, 0.178]}>
+            <sphereGeometry args={[0.025, 12, 10]} />
+            <meshStandardMaterial color="#2a1a12" roughness={0.35} />
+          </mesh>
+        ))}
+        {/* reading glasses */}
+        {[-0.075, 0.075].map((x) => (
+          <mesh key={x} position={[x, 0.07, 0.195]}>
+            <torusGeometry args={[0.062, 0.011, 8, 26]} />
+            <meshPhysicalMaterial {...GOLD} />
+          </mesh>
+        ))}
+        <mesh position={[0, 0.075, 0.2]}>
+          <boxGeometry args={[0.07, 0.012, 0.02]} />
+          <meshPhysicalMaterial {...GOLD} />
+        </mesh>
+        {[-1, 1].map((side) => (
+          <mesh key={side} position={[side * 0.155, 0.075, 0.14]} rotation-y={side * 0.9}>
+            <boxGeometry args={[0.11, 0.012, 0.012]} />
+            <meshPhysicalMaterial {...GOLD} />
+          </mesh>
+        ))}
+        {/* ginger eyebrows */}
+        {[-0.075, 0.075].map((x) => (
+          <mesh key={x} position={[x, 0.125, 0.175]} rotation-z={x > 0 ? -0.18 : 0.18}>
+            <boxGeometry args={[0.075, 0.022, 0.025]} />
+            <meshStandardMaterial {...BEARD_LIGHT} />
+          </mesh>
+        ))}
+        {/* full ginger beard with frosted strands */}
+        <mesh position={[0, -0.18, 0.09]} scale={[1.05, 1.3, 0.72]}>
+          <sphereGeometry args={[0.18, 24, 20]} />
+          <meshStandardMaterial {...BEARD} />
+        </mesh>
+        {[-0.11, 0.11].map((x) => (
+          <mesh key={x} position={[x, -0.16, 0.09]} scale={[0.75, 1.15, 0.7]}>
+            <sphereGeometry args={[0.11, 16, 14]} />
+            <meshStandardMaterial {...BEARD} />
+          </mesh>
+        ))}
+        <mesh position={[0, -0.35, 0.08]} scale={[0.6, 1.25, 0.55]}>
+          <sphereGeometry args={[0.12, 18, 14]} />
+          <meshStandardMaterial {...BEARD} />
+        </mesh>
+        {[-0.07, 0.0, 0.07].map((x, i) => (
+          <mesh key={i} position={[x, -0.26 - (i === 1 ? 0.07 : 0), 0.165]} scale={[0.35, 1.2, 0.35]}>
+            <sphereGeometry args={[0.055, 12, 10]} />
+            <meshStandardMaterial {...(i === 1 ? FROST : BEARD_LIGHT)} />
+          </mesh>
+        ))}
+        {/* moustache */}
+        {[-0.055, 0.055].map((x) => (
+          <mesh key={x} position={[x, -0.035, 0.19]} rotation-z={x > 0 ? -0.28 : 0.28} scale={[1.15, 0.5, 0.55]}>
+            <sphereGeometry args={[0.06, 14, 12]} />
+            <meshStandardMaterial {...BEARD_LIGHT} />
+          </mesh>
+        ))}
+        {/* Ded Moroz hat */}
+        <group position={[0.02, 0.18, 0.015]} rotation-z={-0.1}>
+          <mesh rotation-x={Math.PI / 2}>
+            <torusGeometry args={[0.17, 0.055, 12, 32]} />
+            <meshPhysicalMaterial {...FUR} />
+          </mesh>
+          {Array.from({ length: 8 }, (_, i) => {
+            const a = (i / 8) * Math.PI * 2;
+            return (
+              <mesh key={i} position={[Math.cos(a) * 0.17, 0, Math.sin(a) * 0.17]}>
+                <sphereGeometry args={[0.065, 12, 10]} />
+                <meshPhysicalMaterial {...FUR} />
+              </mesh>
+            );
+          })}
+          <mesh position={[0.02, 0.2, 0]}>
+            <coneGeometry args={[0.16, 0.38, 24]} />
+            <meshPhysicalMaterial {...RED} />
+          </mesh>
+          <mesh position={[0.145, 0.385, 0]}>
+            <sphereGeometry args={[0.075, 16, 14]} />
+            <meshPhysicalMaterial {...FUR} />
+          </mesh>
+        </group>
+      </group>
+    </group>
+  );
+}
+
 function Armchair() {
   return (
     <group position={[-4.45, 0, -1.75]} rotation-y={0.55}>
@@ -1233,16 +1633,7 @@ function Armchair() {
           </mesh>
         </group>
       ))}
-      {/* gold pillow */}
-      <mesh position={[0.18, 0.84, -0.05]} rotation-z={0.35} rotation-x={-0.2}>
-        <boxGeometry args={[0.42, 0.42, 0.14]} />
-        <meshStandardMaterial color="#d7a13a" roughness={0.52} metalness={0.15} />
-      </mesh>
-      {/* folded plaid on armrest */}
-      <mesh position={[-0.58, 1.12, 0.08]} rotation-x={Math.PI / 2}>
-        <boxGeometry args={[0.4, 0.72, 0.05]} />
-        <meshStandardMaterial color="#e9dfc8" roughness={0.88} />
-      </mesh>
+      <DedMorozChieftain />
     </group>
   );
 }
@@ -1304,6 +1695,21 @@ function SideTable() {
             <meshStandardMaterial color="#b98245" roughness={0.8} />
           </mesh>
         ))}
+      </group>
+      {/* small stack of wish letters */}
+      <group position={[0.02, 0.7, 0.24]} rotation-y={-0.4}>
+        <mesh position={[0, 0.012, 0]}>
+          <boxGeometry args={[0.23, 0.02, 0.16]} />
+          <meshStandardMaterial color="#f1e2c4" roughness={0.85} />
+        </mesh>
+        <mesh position={[0.01, 0.032, 0.01]} rotation-y={0.25}>
+          <boxGeometry args={[0.23, 0.02, 0.16]} />
+          <meshStandardMaterial color="#e8d5ae" roughness={0.85} />
+        </mesh>
+        <mesh position={[0.01, 0.045, 0.01]}>
+          <cylinderGeometry args={[0.03, 0.03, 0.012, 16]} />
+          <meshStandardMaterial color="#a51f2b" roughness={0.45} />
+        </mesh>
       </group>
       <pointLight position={[0, 1.1, 0.3]} color="#ffcf8a" intensity={5} distance={4} decay={2} />
     </group>

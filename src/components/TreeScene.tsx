@@ -1,6 +1,6 @@
 import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber';
 import { OrbitControls, useTexture } from '@react-three/drei';
-import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { badgeInfo, type BadgeId, type PublicWish, type RankId } from '../../shared/types';
@@ -334,7 +334,7 @@ function buildBranchCards(): TreeCardData {
       if (side.lengthSq() < 0.0004) side.set(1, 0, 0);
       side.normalize();
       const normal2 = new THREE.Vector3().crossVectors(side, tangent).normalize();
-      const needleCount = isSub ? 9 : 15;
+      const needleCount = isSub ? 11 : 18;
       for (let n = 0; n < needleCount; n++) {
         const a = rnd() * Math.PI * 2;
         const spread = 0.45 + rnd() * 0.55;
@@ -804,7 +804,7 @@ function MoonGlow() {
           map={glowTexture()}
           color="#9cc0ff"
           transparent
-          opacity={0.32}
+          opacity={0.2}
           blending={THREE.AdditiveBlending}
           depthWrite={false}
           toneMapped={false}
@@ -1072,7 +1072,7 @@ function ClanOrb({ badge }: { badge: BadgeId }) {
           clearcoatRoughness={0.08}
           emissive="#ffffff"
           emissiveMap={texture}
-          emissiveIntensity={0.16}
+          emissiveIntensity={0.07}
         />
       </mesh>
       <sprite position={[-0.095, 0.11, 0.21]} scale={[0.26, 0.26, 1]}>
@@ -1188,7 +1188,7 @@ function ClanCookie({ badge }: { badge: BadgeId }) {
           alphaTest={0.5}
           emissive="#ffffff"
           emissiveMap={texture}
-          emissiveIntensity={0.12}
+          emissiveIntensity={0}
         />
       </mesh>
       <mesh position={[0, 0, -0.0605]} rotation-y={Math.PI}>
@@ -1201,7 +1201,7 @@ function ClanCookie({ badge }: { badge: BadgeId }) {
           alphaTest={0.5}
           emissive="#ffffff"
           emissiveMap={texture}
-          emissiveIntensity={0.12}
+          emissiveIntensity={0}
         />
       </mesh>
       {/* ribbon loop + small bow at the top of the cookie */}
@@ -1285,7 +1285,7 @@ function WishOrnament({
     if (glowRef.current) {
       glowRef.current.opacity = THREE.MathUtils.lerp(
         glowRef.current.opacity,
-        active ? 0.95 : 0.42,
+        active ? 0.8 : hasBadge ? (isFigurine ? 0.13 : 0.2) : 0.36,
         Math.min(1, delta * 8),
       );
     }
@@ -1320,13 +1320,13 @@ function WishOrnament({
         <meshBasicMaterial color="#e7d5a4" transparent opacity={0.55} />
       </mesh>
       <group ref={groupRef} rotation-y={orientY}>
-        <sprite scale={hasBadge ? [1.2, 1.2, 1] : [0.95, 0.95, 1]}>
+        <sprite scale={hasBadge ? (isFigurine ? [0.78, 0.78, 1] : [1.02, 1.02, 1]) : [0.9, 0.9, 1]}>
           <spriteMaterial
             ref={glowRef}
             map={glowTexture()}
             color={wish.color}
             transparent
-            opacity={0.42}
+            opacity={hasBadge ? 0.2 : 0.38}
             blending={THREE.AdditiveBlending}
             depthWrite={false}
             toneMapped={false}
@@ -1509,26 +1509,106 @@ interface TreeSceneProps {
   onClearSelection: () => void;
 }
 
-function CameraSway({
+function CameraDirector({
   enabled,
+  selectedPlacement,
+  treeRef,
   interactRef,
 }: {
   enabled: boolean;
+  selectedPlacement: OrnamentPlacement | null;
+  treeRef: RefObject<THREE.Group | null>;
   interactRef: { current: number };
 }) {
+  const camera = useThree((state) => state.camera);
   const controls = useThree((state) => state.controls) as unknown as {
-    setAzimuthalAngle?: (angle: number) => void;
-    getAzimuthalAngle?: () => number;
+    target: THREE.Vector3;
     update?: () => void;
   } | null;
-  useFrame((state, delta) => {
-    if (!enabled || !controls?.setAzimuthalAngle) return;
-    if (performance.now() - interactRef.current < 2800) return;
-    const current = controls.getAzimuthalAngle?.() ?? 0;
-    const target = Math.sin(state.clock.elapsedTime * 0.32) * 0.34;
-    const next = current + (target - current) * Math.min(1, delta * 0.7);
-    controls.setAzimuthalAngle(next);
+  const wasFocused = useRef(false);
+  const needsRestore = useRef(false);
+  const hasFree = useRef(false);
+  const freePos = useRef(new THREE.Vector3());
+  const savedPos = useRef(new THREE.Vector3());
+  const savedTarget = useRef(new THREE.Vector3(0, 4.1, 0));
+  const targetVec = useMemo(() => new THREE.Vector3(), []);
+  const posVec = useMemo(() => new THREE.Vector3(), []);
+  const offset = useMemo(() => new THREE.Vector3(), []);
+  const sph = useMemo(() => new THREE.Spherical(), []);
+
+  useFrame(({ clock }, delta) => {
+    if (!controls) return;
+    const k = 1 - Math.exp(-delta * 4.2);
+    const interacting = performance.now() - interactRef.current < 1600;
+    const focused = selectedPlacement !== null;
+
+    if (focused && selectedPlacement) {
+      if (!wasFocused.current) {
+        savedPos.current.copy(camera.position);
+        savedTarget.current.copy(controls.target);
+        freePos.current.copy(camera.position);
+        hasFree.current = true;
+        wasFocused.current = true;
+        needsRestore.current = false;
+      }
+      if (interacting) return;
+      const rot = treeRef.current?.rotation.y ?? 0;
+      const wx = selectedPlacement.x * Math.cos(rot) + selectedPlacement.z * Math.sin(rot);
+      const wz = -selectedPlacement.x * Math.sin(rot) + selectedPlacement.z * Math.cos(rot);
+      targetVec.set(wx * 0.82, selectedPlacement.y, wz * 0.62);
+      posVec.set(wx * 0.82, selectedPlacement.y + 1.25, wz + 9.3);
+      controls.target.lerp(targetVec, k);
+      camera.position.lerp(posVec, k);
+      camera.lookAt(controls.target);
+      controls.update?.();
+      return;
+    }
+
+    if (wasFocused.current) {
+      wasFocused.current = false;
+      needsRestore.current = true;
+    }
+
+    if (interacting) {
+      // If the user grabs the canvas during the return transition, accept the new view.
+      needsRestore.current = false;
+      savedPos.current.copy(camera.position);
+      savedTarget.current.copy(controls.target);
+      return;
+    }
+
+    // Smoothly return to the saved camera after closing a focused wish.
+    if (needsRestore.current) {
+      controls.target.lerp(savedTarget.current, k);
+      camera.position.lerp(savedPos.current, k);
+      camera.lookAt(controls.target);
+      controls.update?.();
+      if (
+        camera.position.distanceTo(savedPos.current) < 0.08 &&
+        controls.target.distanceTo(savedTarget.current) < 0.05
+      ) {
+        needsRestore.current = false;
+      }
+      return;
+    }
+
+    if (!enabled) {
+      savedPos.current.copy(camera.position);
+      savedTarget.current.copy(controls.target);
+      return;
+    }
+
+    offset.copy(camera.position).sub(controls.target);
+    sph.setFromVector3(offset);
+    const targetTheta = Math.sin(clock.elapsedTime * 0.32) * 0.28;
+    let diff = targetTheta - sph.theta;
+    diff = Math.atan2(Math.sin(diff), Math.cos(diff));
+    sph.theta += diff * Math.min(1, delta * 0.9);
+    camera.position.copy(controls.target).add(offset.setFromSpherical(sph));
+    camera.lookAt(controls.target);
     controls.update?.();
+    savedPos.current.copy(camera.position);
+    savedTarget.current.copy(controls.target);
   });
   return null;
 }
@@ -1545,6 +1625,36 @@ function SceneContent({
 }: TreeSceneProps) {
   const [hoveredId, setHoveredId] = useState<number | null>(null);
   const interactRef = useRef(0);
+  const treeRef = useRef<THREE.Group>(null);
+
+  const selectedPlacement = useMemo(() => {
+    if (selectedId == null) return null;
+    const sorted = [...wishes].sort((a, b) => a.slot - b.slot);
+    const wish = sorted.find((w) => w.id === selectedId);
+    if (!wish) return null;
+    let idx = 0;
+    for (const w of sorted) {
+      if (w.rank === wish.rank) {
+        if (w.id === wish.id) break;
+        idx += 1;
+      }
+    }
+    return ornamentPlacement(wish.slot, wish.rank, idx);
+  }, [wishes, selectedId]);
+
+  useFrame((_, delta) => {
+    const g = treeRef.current;
+    if (!g) return;
+    if (selectedPlacement) {
+      // Turn the tree like a turntable so the selected toy faces the camera.
+      const target = Math.PI / 2 - selectedPlacement.angle;
+      let diff = target - g.rotation.y;
+      diff = Math.atan2(Math.sin(diff), Math.cos(diff));
+      g.rotation.y += diff * Math.min(1, delta * 5.5);
+    } else if (autoRotate && hoveredId === null) {
+      g.rotation.y += delta * 0.14;
+    }
+  });
 
   const handleHoverStart = (wish: PublicWish, event: ThreeEvent<PointerEvent>) => {
     setHoveredId(wish.id);
@@ -1587,6 +1697,7 @@ function SceneContent({
           <directionalLight position={[-5, 8, -4]} intensity={0.55} color="#9fc4ff" />
           <directionalLight position={[5, 8, 7]} intensity={1.15} color="#ffcf9f" />
           <pointLight position={[0, 3.4, 5]} intensity={22} distance={16} decay={2} color="#ffd9a0" />
+          <pointLight position={[0, 2.2, 4.5]} intensity={7} distance={11} decay={2} color="#ffd0a0" />
           <CozyRoom />
         </>
       ) : (
@@ -1595,26 +1706,29 @@ function SceneContent({
           <directionalLight position={[6, 6, -6]} intensity={0.8} color="#ffb37a" />
           <pointLight position={[0, 3.4, 6]} intensity={20} distance={18} decay={2} color="#ffd9a0" />
           <pointLight position={[0, 7.5, 0.8]} intensity={22} distance={12} decay={2} color="#ffcf8a" />
+          <pointLight position={[0, 2.2, 4.5]} intensity={6} distance={11} decay={2} color="#ffd0a0" />
           <MedievalSquare />
         </>
       )}
-      <TreeTrunk />
-      <DetailedTree />
-      <FrostDust />
-      <FairyLights />
-      <LightHalos />
-      <TreeStar />
-      <Gifts />
-      <StaticDecorations />
-      <WishOrnaments
-        wishes={wishes}
-        hoveredWishId={hoveredId}
-        selectedId={selectedId}
-        onHoverStart={handleHoverStart}
-        onHoverMove={handleHoverMove}
-        onHoverEnd={handleHoverEnd}
-        onSelect={handleSelect}
-      />
+      <group ref={treeRef}>
+        <TreeTrunk />
+        <DetailedTree />
+        <FrostDust />
+        <FairyLights />
+        <LightHalos />
+        <TreeStar />
+        <Gifts />
+        <StaticDecorations />
+        <WishOrnaments
+          wishes={wishes}
+          hoveredWishId={hoveredId}
+          selectedId={selectedId}
+          onHoverStart={handleHoverStart}
+          onHoverMove={handleHoverMove}
+          onHoverEnd={handleHoverEnd}
+          onSelect={handleSelect}
+        />
+      </group>
       <Snowfall enabled={snow} />
 
       <OrbitControls
@@ -1625,8 +1739,8 @@ function SceneContent({
         target={[0, 4.1, 0]}
         minDistance={9}
         maxDistance={21}
-        minAzimuthAngle={isHouse ? -0.52 : -0.8}
-        maxAzimuthAngle={isHouse ? 0.52 : 0.8}
+        minAzimuthAngle={isHouse ? -0.95 : -1.05}
+        maxAzimuthAngle={isHouse ? 0.95 : 1.05}
         minPolarAngle={Math.PI * 0.33}
         maxPolarAngle={Math.PI * 0.54}
         rotateSpeed={0.55}
@@ -1638,7 +1752,12 @@ function SceneContent({
           interactRef.current = performance.now();
         }}
       />
-      <CameraSway enabled={autoRotate && hoveredId === null} interactRef={interactRef} />
+      <CameraDirector
+        enabled={autoRotate && hoveredId === null && selectedId === null}
+        selectedPlacement={selectedPlacement}
+        treeRef={treeRef}
+        interactRef={interactRef}
+      />
 
       <mesh
         visible={false}
