@@ -1,0 +1,114 @@
+export const PALETTE = [
+  { id: 'gold', hex: '#f6c453', label: 'Золото' },
+  { id: 'red', hex: '#ff5d5d', label: 'Рубин' },
+  { id: 'emerald', hex: '#3ddc97', label: 'Изумруд' },
+  { id: 'ice', hex: '#7fd8ff', label: 'Лёд' },
+  { id: 'violet', hex: '#b98cff', label: 'Аметист' },
+  { id: 'pink', hex: '#ff8fc8', label: 'Розовый' },
+  { id: 'orange', hex: '#ffa94d', label: 'Мандарин' },
+  { id: 'silver', hex: '#e2ecff', label: 'Серебро' },
+] as const;
+
+export const PALETTE_HEX: readonly string[] = PALETTE.map((c) => c.hex);
+
+export const SHAPES = ['ball', 'star', 'crystal'] as const;
+export type Shape = (typeof SHAPES)[number];
+
+export const SHAPE_LABELS: Record<Shape, string> = {
+  ball: 'Шар',
+  star: 'Звезда',
+  crystal: 'Кристалл',
+};
+
+export const WISH_MAX = 1000;
+
+export interface PublicWish {
+  id: number;
+  text: string;
+  color: string;
+  shape: Shape;
+  slot: number;
+  nickname: string;
+  avatarUrl: string | null;
+  updatedAt: string;
+  hidden?: boolean;
+}
+
+export interface SessionUser {
+  id: number;
+  discordId: string;
+  nickname: string;
+  username: string;
+  avatarUrl: string | null;
+  isAdmin: boolean;
+  banned: boolean;
+  banReason: string | null;
+}
+
+export interface PublicSettings {
+  announcement: string;
+  submissionsOpen: boolean;
+}
+
+export interface Bootstrap {
+  user: SessionUser | null;
+  devMode: boolean;
+  wishes: PublicWish[];
+  myWish: PublicWish | null;
+  settings: PublicSettings;
+  stats: { wishes: number; people: number };
+}
+
+export interface AdminWish {
+  id: number;
+  userId: number;
+  text: string;
+  color: string;
+  shape: Shape;
+  slot: number;
+  hidden: boolean;
+  nickname: string;
+  username: string;
+  discordId: string;
+  avatarUrl: string | null;
+  banned: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AdminUser {
+  id: number;
+  discordId: string;
+  nickname: string;
+  username: string;
+  avatarUrl: string | null;
+  isAdmin: boolean;
+  banned: boolean;
+  banReason: string | null;
+  createdAt: string;
+  lastLoginAt: string | null;
+  hasWish: boolean;
+}
+
+export interface AuditEntry {
+  id: number;
+  actor: string;
+  action: string;
+  target: string | null;
+  details: string | null;
+  createdAt: string;
+}
+
+export interface AdminOverview {
+  wishes: AdminWish[];
+  users: AdminUser[];
+  settings: PublicSettings;
+  audit: AuditEntry[];
+  stats: {
+    wishes: number;
+    visible: number;
+    hidden: number;
+    users: number;
+    banned: number;
+  };
+}

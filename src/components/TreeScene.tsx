@@ -1,0 +1,1051 @@
+import { Canvas, useFrame, type ThreeEvent } from '@react-three/fiber';
+import { OrbitControls } from '@react-three/drei';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import * as THREE from 'three';
+import type { PublicWish } from '../../shared/types';
+
+/* ------------------------------------------------------------------ */
+/* Geometry & shared helpers                                           */
+/* ------------------------------------------------------------------ */
+
+interface TierDef {
+  baseY: number;
+  height: number;
+  radius: number;
+}
+
+const TIERS: TierDef[] = [
+  { baseY: 0.55, height: 2.55, radius: 2.58 },
+  { baseY: 1.7, height: 2.35, radius: 2.12 },
+  { baseY: 2.85, height: 2.15, radius: 1.64 },
+  { baseY: 3.98, height: 1.98, radius: 1.16 },
+  { baseY: 5.05, height: 2.3, radius: 0.68 },
+];
+
+export function treeSurfaceRadius(y: number): number {
+  let best = 0;
+  for (const tier of TIERS) {
+    if (y >= tier.baseY && y <= tier.baseY + tier.height) {
+      const t = (y - tier.baseY) / tier.height;
+      best = Math.max(best, tier.radius * (1 - t));
+    }
+  }
+  return best;
+}
+
+export interface OrnamentPlacement {
+  x: number;
+  y: number;
+  z: number;
+  angle: number;
+}
+
+/** Deterministic sun-flower placement of a wish on the conical surface. */
+export function ornamentPlacement(slot: number): OrnamentPlacement {
+  const k = Math.max(0, Math.floor(slot)) + 1;
+  const frac = (k * 0.6180339887498949) % 1;
+  const angle = k * 2.399963229728653;
+  const y = 1.08 + frac * 5.35;
+  const r = treeSurfaceRadius(y) + 0.16;
+  return { x: Math.cos(angle) * r, y, z: Math.sin(angle) * r, angle };
+}
+
+let cachedGlow: THREE.Texture | null = null;
+function glowTexture(): THREE.Texture {
+  if (cachedGlow) return cachedGlow;
+  const size = 128;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d')!;
+  const gradient = ctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+  gradient.addColorStop(0, 'rgba(255,255,255,1)');
+  gradient.addColorStop(0.22, 'rgba(255,255,255,0.7)');
+  gradient.addColorStop(0.55, 'rgba(255,255,255,0.18)');
+  gradient.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = gradient;
+  ctx.fillRect(0, 0, size, size);
+  cachedGlow = new THREE.CanvasTexture(canvas);
+  cachedGlow.colorSpace = THREE.SRGBColorSpace;
+  return cachedGlow;
+}
+
+let cachedDot: THREE.Texture | null = null;
+function dotTexture(): THREE.Texture {
+  if (cachedDot) return cachedDot;
+  const size = 64;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d')!;
+  const gradient = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+  gradient.addColorStop(0, 'rgba(255,255,255,1)');
+  gradient.addColorStop(0.5, 'rgba(255,255,255,0.85)');
+  gradient.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = gradient;
+  ctx.fillRect(0, 0, size, size);
+  cachedDot = new THREE.CanvasTexture(canvas);
+  cachedDot.colorSpace = THREE.SRGBColorSpace;
+  return cachedDot;
+}
+
+function makeStarGeometry(outer: number, inner: number, depth: number): THREE.ExtrudeGeometry {
+  const shape = new THREE.Shape();
+  for (let i = 0; i < 10; i++) {
+    const radius = i % 2 === 0 ? outer : inner;
+    const angle = Math.PI / 2 + (i * Math.PI) / 5;
+    const x = Math.cos(angle) * radius;
+    const y = Math.sin(angle) * radius;
+    if (i === 0) shape.moveTo(x, y);
+    else shape.lineTo(x, y);
+  }
+  shape.closePath();
+  const geometry = new THREE.ExtrudeGeometry(shape, {
+    depth,
+    bevelEnabled: true,
+    bevelThickness: depth * 0.35,
+    bevelSize: outer * 0.08,
+    bevelSegments: 2,
+    curveSegments: 1,
+  });
+  geometry.center();
+  return geometry;
+}
+
+function seededRandom(seed: number): () => number {
+  let state = seed >>> 0;
+  return () => {
+    state = (state * 1664525 + 1013904223) >>> 0;
+    return state / 4294967296;
+  };
+}
+
+function initialCameraPosition(): [number, number, number] {
+  const aspect =
+    typeof window !== 'undefined' ? window.innerWidth / Math.max(1, window.innerHeight) : 1.6;
+  const distance = aspect < 0.75 ? 21 : aspect < 1.15 ? 17.5 : 15;
+  return [0, aspect < 0.75 ? 5.2 : 4.3, distance];
+}
+
+/* ------------------------------------------------------------------ */
+/* Static scenery                                                      */
+/* ------------------------------------------------------------------ */
+
+function SnowGround() {
+  const mounds = useMemo(
+    () => [
+      { pos: [-3.4, 0.05, 1.2], scale: [2.6, 0.5, 2.2] },
+      { pos: [3.7, 0.02, 0.8], scale: [2.8, 0.45, 2.4] },
+      { pos: [0.4, 0.05, 3.3], scale: [3.2, 0.42, 1.8] },
+      { pos: [-1.6, 0.05, -2.8], scale: [3.0, 0.5, 2.2] },
+      { pos: [2.9, 0.04, -2.4], scale: [2.4, 0.42, 1.9] },
+    ],
+    [],
+  );
+  return (
+    <group>
+      <mesh rotation-x={-Math.PI / 2} position={[0, 0, 0]}>
+        <circleGeometry args={[30, 64]} />
+        <meshStandardMaterial color="#5c79a8" roughness={0.92} metalness={0.02} />
+      </mesh>
+      {mounds.map((m, i) => (
+        <mesh key={i} position={m.pos as [number, number, number]} scale={m.scale as [number, number, number]}>
+          <sphereGeometry args={[1, 32, 20]} />
+          <meshStandardMaterial color="#93add6" roughness={0.95} metalness={0.02} />
+        </mesh>
+      ))}
+    </group>
+  );
+}
+
+function BranchTips() {
+  const tips = useMemo(() => {
+    const list: Array<{
+      pos: [number, number, number];
+      rotY: number;
+      length: number;
+      radius: number;
+      color: string;
+    }> = [];
+    TIERS.forEach((tier, tierIndex) => {
+      const count = 14;
+      const scale = Math.pow(tier.radius / 2.58, 0.55);
+      for (let i = 0; i < count; i++) {
+        const angle = (i / count) * Math.PI * 2 + tierIndex * 0.42;
+        const rimR = tier.radius * (0.9 + 0.04 * Math.sin(i * 2.3 + tierIndex));
+        list.push({
+          pos: [
+            Math.cos(angle) * rimR,
+            tier.baseY + 0.16 + 0.06 * Math.cos(i * 1.7),
+            Math.sin(angle) * rimR,
+          ],
+          rotY: -angle,
+          length: (0.58 + 0.2 * Math.abs(Math.sin(i * 3.1 + tierIndex))) * scale + 0.22,
+          radius: 0.2 * scale + 0.08,
+          color: i % 3 === 0 ? '#1b6442' : i % 3 === 1 ? '#14523a' : '#0d3f2c',
+        });
+      }
+    });
+    return list;
+  }, []);
+
+  return (
+    <group>
+      {tips.map((tip, i) => (
+        <group key={i} position={tip.pos} rotation-y={tip.rotY}>
+          <mesh rotation-z={-Math.PI / 2 - 0.36} position={[0.06, -0.08, 0]}>
+            <coneGeometry args={[tip.radius, tip.length, 9]} />
+            <meshStandardMaterial
+              color={tip.color}
+              roughness={0.82}
+              metalness={0.04}
+              emissive="#041c13"
+              emissiveIntensity={0.5}
+            />
+          </mesh>
+        </group>
+      ))}
+    </group>
+  );
+}
+
+function DistantPines() {
+  const pines = useMemo(() => {
+    const rnd = seededRandom(9871);
+    const list: Array<{ pos: [number, number, number]; scale: number; tint: string }> = [];
+    for (let i = 0; i < 12; i++) {
+      const angle = (i / 12) * Math.PI * 2 + rnd() * 0.35;
+      const radius = 12.5 + rnd() * 7;
+      const scale = 0.65 + rnd() * 0.75;
+      list.push({
+        pos: [Math.cos(angle) * radius, 0, Math.sin(angle) * radius],
+        scale,
+        tint: i % 2 === 0 ? '#0a2a27' : '#0c3130',
+      });
+    }
+    return list;
+  }, []);
+  return (
+    <group>
+      {pines.map((p, i) => (
+        <group key={i} position={p.pos} scale={p.scale}>
+          <mesh position={[0, 0.4, 0]}>
+            <cylinderGeometry args={[0.14, 0.2, 0.9, 8]} />
+            <meshStandardMaterial color="#2a1c12" roughness={0.95} />
+          </mesh>
+          <mesh position={[0, 1.7, 0]}>
+            <coneGeometry args={[1.25, 2.4, 12]} />
+            <meshStandardMaterial color={p.tint} roughness={0.9} emissive="#020c0d" emissiveIntensity={0.4} />
+          </mesh>
+          <mesh position={[0, 2.9, 0]}>
+            <coneGeometry args={[0.98, 2.1, 12]} />
+            <meshStandardMaterial color={p.tint} roughness={0.9} emissive="#020c0d" emissiveIntensity={0.4} />
+          </mesh>
+          <mesh position={[0, 3.9, 0]}>
+            <coneGeometry args={[0.68, 1.8, 12]} />
+            <meshStandardMaterial color={p.tint} roughness={0.9} emissive="#020c0d" emissiveIntensity={0.4} />
+          </mesh>
+          <mesh position={[0, 4.4, 0]}>
+            <coneGeometry args={[0.3, 0.6, 8]} />
+            <meshBasicMaterial color="#cfe3ff" transparent opacity={0.6} />
+          </mesh>
+        </group>
+      ))}
+    </group>
+  );
+}
+
+function TierCone({ tier }: { tier: TierDef }) {
+  const geometry = useMemo(() => {
+    const geo = new THREE.ConeGeometry(tier.radius, tier.height, 56, 10, false);
+    const positions = geo.attributes.position;
+    const colors = new Float32Array(positions.count * 3);
+    const low = new THREE.Color('#062018');
+    const high = new THREE.Color('#1c6b45');
+    const c = new THREE.Color();
+    for (let i = 0; i < positions.count; i++) {
+      const t = (positions.getY(i) + tier.height / 2) / tier.height;
+      c.copy(low).lerp(high, Math.pow(Math.max(0, Math.min(1, t)), 0.75));
+      colors[i * 3] = c.r;
+      colors[i * 3 + 1] = c.g;
+      colors[i * 3 + 2] = c.b;
+    }
+    geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    return geo;
+  }, [tier]);
+
+  return (
+    <mesh geometry={geometry} position={[0, tier.baseY + tier.height / 2, 0]}>
+      <meshStandardMaterial
+        vertexColors
+        roughness={0.78}
+        metalness={0.06}
+        emissive="#052418"
+        emissiveIntensity={0.55}
+      />
+    </mesh>
+  );
+}
+
+function TreeTrunk() {
+  return (
+    <group>
+      <mesh position={[0, 0.45, 0]}>
+        <cylinderGeometry args={[0.28, 0.38, 1.1, 24]} />
+        <meshStandardMaterial color="#3d2a1c" roughness={0.95} />
+      </mesh>
+      <mesh position={[0, 0.22, 0]} rotation-x={-Math.PI / 2}>
+        <ringGeometry args={[2.25, 3.1, 48]} />
+        <meshBasicMaterial color="#dfeaff" transparent opacity={0.28} depthWrite={false} />
+      </mesh>
+    </group>
+  );
+}
+
+function TreeStar() {
+  const geometry = useMemo(() => makeStarGeometry(0.52, 0.22, 0.16), []);
+  const ref = useRef<THREE.Group>(null);
+  useFrame(({ clock, camera }) => {
+    if (!ref.current) return;
+    // Billboards the star toward the camera so it never turns edge-on while orbiting.
+    ref.current.quaternion.copy(camera.quaternion);
+    ref.current.rotateZ(Math.sin(clock.elapsedTime * 0.9) * 0.14);
+  });
+  return (
+    <group position={[0, 7.62, 0]}>
+      <pointLight color="#ffd27a" intensity={45} distance={13} decay={2} />
+      <sprite scale={[4.6, 4.6, 1]}>
+        <spriteMaterial
+          map={glowTexture()}
+          color="#ffc56b"
+          transparent
+          opacity={0.5}
+          blending={THREE.AdditiveBlending}
+          depthWrite={false}
+          toneMapped={false}
+        />
+      </sprite>
+      <group ref={ref}>
+        <mesh geometry={geometry}>
+          <meshStandardMaterial
+            color="#ffe7a6"
+            emissive="#ffb347"
+            emissiveIntensity={2.1}
+            metalness={0.55}
+            roughness={0.22}
+            toneMapped={false}
+          />
+        </mesh>
+      </group>
+    </group>
+  );
+}
+
+function Gift({
+  position,
+  size,
+  color,
+  ribbon,
+  rotationY,
+}: {
+  position: [number, number, number];
+  size: [number, number, number];
+  color: string;
+  ribbon: string;
+  rotationY: number;
+}) {
+  const [w, h, d] = size;
+  return (
+    <group position={position} rotation-y={rotationY}>
+      <mesh>
+        <boxGeometry args={size} />
+        <meshStandardMaterial color={color} roughness={0.52} metalness={0.12} />
+      </mesh>
+      <mesh>
+        <boxGeometry args={[w * 0.17, h + 0.016, d + 0.016]} />
+        <meshStandardMaterial color={ribbon} roughness={0.3} metalness={0.75} />
+      </mesh>
+      <mesh>
+        <boxGeometry args={[w + 0.016, h + 0.016, d * 0.17]} />
+        <meshStandardMaterial color={ribbon} roughness={0.3} metalness={0.75} />
+      </mesh>
+      <mesh position={[0.11, h / 2 + 0.08, 0]} rotation={[Math.PI / 2, 0, 0.35]}>
+        <torusGeometry args={[0.11, 0.035, 8, 16]} />
+        <meshStandardMaterial color={ribbon} roughness={0.3} metalness={0.75} />
+      </mesh>
+      <mesh position={[-0.11, h / 2 + 0.08, 0]} rotation={[Math.PI / 2, 0, -0.35]}>
+        <torusGeometry args={[0.11, 0.035, 8, 16]} />
+        <meshStandardMaterial color={ribbon} roughness={0.3} metalness={0.75} />
+      </mesh>
+    </group>
+  );
+}
+
+function Gifts() {
+  const gifts = useMemo(
+    () => [
+      { position: [-2.25, 0.36, 1.75] as [number, number, number], size: [0.95, 0.72, 0.9] as [number, number, number], color: '#b9313f', ribbon: '#f6c453', rotationY: 0.35 },
+      { position: [2.35, 0.3, 1.45] as [number, number, number], size: [0.8, 0.6, 0.82] as [number, number, number], color: '#1f7a5a', ribbon: '#f3d9a4', rotationY: -0.45 },
+      { position: [-1.0, 0.26, 2.75] as [number, number, number], size: [0.7, 0.5, 0.7] as [number, number, number], color: '#d7a13a', ribbon: '#a52d3b', rotationY: 0.75 },
+      { position: [1.2, 0.25, 2.85] as [number, number, number], size: [0.62, 0.48, 0.62] as [number, number, number], color: '#5b4aa8', ribbon: '#f6c453', rotationY: -0.2 },
+      { position: [2.95, 0.24, -0.3] as [number, number, number], size: [0.7, 0.46, 0.66] as [number, number, number], color: '#2f6fa8', ribbon: '#f0e2c0', rotationY: 0.5 },
+    ],
+    [],
+  );
+  return (
+    <group>
+      {gifts.map((g, i) => (
+        <Gift key={i} {...g} />
+      ))}
+    </group>
+  );
+}
+
+function StarField() {
+  const positions = useMemo(() => {
+    const rnd = seededRandom(1337);
+    const arr = new Float32Array(700 * 3);
+    for (let i = 0; i < 700; i++) {
+      const theta = rnd() * Math.PI * 2;
+      const phi = Math.acos(1 - rnd() * 0.92);
+      const r = 34 + rnd() * 20;
+      arr[i * 3] = Math.sin(phi) * Math.cos(theta) * r;
+      arr[i * 3 + 1] = Math.cos(phi) * r + 3;
+      arr[i * 3 + 2] = Math.sin(phi) * Math.sin(theta) * r;
+    }
+    return arr;
+  }, []);
+  return (
+    <points frustumCulled={false}>
+      <bufferGeometry>
+        <bufferAttribute attach="attributes-position" args={[positions, 3]} />
+      </bufferGeometry>
+      <pointsMaterial
+        map={glowTexture()}
+        size={1.1}
+        color="#dbe8ff"
+        transparent
+        opacity={0.9}
+        depthWrite={false}
+        blending={THREE.AdditiveBlending}
+        sizeAttenuation
+        toneMapped={false}
+        fog={false}
+      />
+    </points>
+  );
+}
+
+function MoonGlow() {
+  const dir = useMemo(() => new THREE.Vector3(14, 14, -28), []);
+  return (
+    <group position={dir}>
+      <sprite scale={[10, 10, 1]}>
+        <spriteMaterial
+          map={glowTexture()}
+          color="#9cc0ff"
+          transparent
+          opacity={0.32}
+          blending={THREE.AdditiveBlending}
+          depthWrite={false}
+          toneMapped={false}
+          fog={false}
+        />
+      </sprite>
+      <mesh>
+        <circleGeometry args={[1.05, 48]} />
+        <meshBasicMaterial color="#e8f1ff" toneMapped={false} fog={false} />
+      </mesh>
+    </group>
+  );
+}
+
+function FrostDust() {
+  const positions = useMemo(() => {
+    const rnd = seededRandom(4242);
+    const arr = new Float32Array(520 * 3);
+    for (let i = 0; i < 520; i++) {
+      const y = 0.75 + rnd() * 6.3;
+      const angle = rnd() * Math.PI * 2;
+      const r = treeSurfaceRadius(y) + 0.015 + rnd() * 0.04;
+      arr[i * 3] = Math.cos(angle) * r;
+      arr[i * 3 + 1] = y;
+      arr[i * 3 + 2] = Math.sin(angle) * r;
+    }
+    return arr;
+  }, []);
+  return (
+    <points frustumCulled={false}>
+      <bufferGeometry>
+        <bufferAttribute attach="attributes-position" args={[positions, 3]} />
+      </bufferGeometry>
+      <pointsMaterial
+        map={glowTexture()}
+        size={0.16}
+        color="#eaf4ff"
+        transparent
+        opacity={0.72}
+        depthWrite={false}
+        blending={THREE.AdditiveBlending}
+        sizeAttenuation
+        toneMapped={false}
+      />
+    </points>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Fairy lights                                                        */
+/* ------------------------------------------------------------------ */
+
+const LIGHT_COUNT = 150;
+const LIGHT_COLORS = ['#ffd27a', '#ff7a7a', '#7fe7ff', '#a8ff9e', '#ff9ee0', '#fff2c4'];
+
+function useLightData() {
+  return useMemo(() => {
+    const dummy = new THREE.Object3D();
+    const items: Array<{ matrix: THREE.Matrix4; color: THREE.Color; phase: number; pos: [number, number, number] }> = [];
+    for (let i = 0; i < LIGHT_COUNT; i++) {
+      const t = i / (LIGHT_COUNT - 1);
+      const y = 0.82 + Math.pow(t, 0.92) * 5.62;
+      const angle = t * Math.PI * 2 * 8.5 + 0.35;
+      const r = treeSurfaceRadius(y) + 0.055;
+      const pos: [number, number, number] = [Math.cos(angle) * r, y, Math.sin(angle) * r];
+      dummy.position.set(pos[0], pos[1], pos[2]);
+      dummy.updateMatrix();
+      items.push({
+        matrix: dummy.matrix.clone(),
+        color: new THREE.Color(LIGHT_COLORS[i % LIGHT_COLORS.length]),
+        phase: i * 1.37,
+        pos,
+      });
+    }
+    return items;
+  }, []);
+}
+
+function FairyLights() {
+  const data = useLightData();
+  const meshRef = useRef<THREE.InstancedMesh>(null);
+  const scratch = useMemo(() => new THREE.Color(), []);
+
+  useEffect(() => {
+    const mesh = meshRef.current;
+    if (!mesh) return;
+    data.forEach((d, i) => {
+      mesh.setMatrixAt(i, d.matrix);
+      mesh.setColorAt(i, d.color);
+    });
+    mesh.instanceMatrix.needsUpdate = true;
+    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+  }, [data]);
+
+  useFrame(({ clock }) => {
+    const mesh = meshRef.current;
+    if (!mesh) return;
+    const t = clock.elapsedTime;
+    for (let i = 0; i < data.length; i++) {
+      const d = data[i];
+      const k = 0.68 + 0.32 * Math.sin(t * 2.1 + d.phase);
+      scratch.copy(d.color).multiplyScalar(k);
+      mesh.setColorAt(i, scratch);
+    }
+    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+  });
+
+  return (
+    <instancedMesh ref={meshRef} args={[undefined, undefined, LIGHT_COUNT]}>
+      <sphereGeometry args={[0.048, 8, 8]} />
+      <meshBasicMaterial toneMapped={false} color="#ffffff" />
+    </instancedMesh>
+  );
+}
+
+function LightHalos() {
+  const data = useLightData();
+  const halos = useMemo(() => data.filter((_, i) => i % 4 === 0), [data]);
+  return (
+    <group>
+      {halos.map((h, i) => (
+        <sprite key={i} position={h.pos} scale={[0.62, 0.62, 1]}>
+          <spriteMaterial
+            map={glowTexture()}
+            color={h.color}
+            transparent
+            opacity={0.5}
+            blending={THREE.AdditiveBlending}
+            depthWrite={false}
+            toneMapped={false}
+          />
+        </sprite>
+      ))}
+    </group>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Snowfall                                                            */
+/* ------------------------------------------------------------------ */
+
+const SNOW_COUNT = 850;
+
+function Snowfall({ enabled }: { enabled: boolean }) {
+  const geometryRef = useRef<THREE.BufferGeometry>(null);
+  const { positions, speeds, phases } = useMemo(() => {
+    const pos = new Float32Array(SNOW_COUNT * 3);
+    const spd = new Float32Array(SNOW_COUNT);
+    const pha = new Float32Array(SNOW_COUNT);
+    for (let i = 0; i < SNOW_COUNT; i++) {
+      pos[i * 3] = (Math.random() - 0.5) * 28;
+      pos[i * 3 + 1] = Math.random() * 16 - 0.5;
+      pos[i * 3 + 2] = (Math.random() - 0.5) * 16;
+      spd[i] = 0.55 + Math.random() * 1.35;
+      pha[i] = Math.random() * Math.PI * 2;
+    }
+    return { positions: pos, speeds: spd, phases: pha };
+  }, []);
+
+  useFrame(({ clock }, delta) => {
+    if (!enabled) return;
+    const attr = geometryRef.current?.attributes.position;
+    if (!attr) return;
+    const arr = attr.array as Float32Array;
+    const t = clock.elapsedTime;
+    const dt = Math.min(delta, 0.05);
+    for (let i = 0; i < SNOW_COUNT; i++) {
+      const ix = i * 3;
+      arr[ix] += Math.sin(t * 0.7 + phases[i]) * 0.22 * dt + 0.06 * dt;
+      arr[ix + 1] -= speeds[i] * dt;
+      if (arr[ix + 1] < -0.3) {
+        arr[ix + 1] = 15.5;
+        arr[ix] = (Math.random() - 0.5) * 28;
+        arr[ix + 2] = (Math.random() - 0.5) * 16;
+      }
+    }
+    attr.needsUpdate = true;
+  });
+
+  return (
+    <points visible={enabled} frustumCulled={false}>
+      <bufferGeometry ref={geometryRef}>
+        <bufferAttribute attach="attributes-position" args={[positions, 3]} />
+      </bufferGeometry>
+      <pointsMaterial
+        map={dotTexture()}
+        size={0.13}
+        transparent
+        opacity={0.82}
+        depthWrite={false}
+        color="#eef6ff"
+        sizeAttenuation
+      />
+    </points>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Ornaments                                                           */
+/* ------------------------------------------------------------------ */
+
+const DECOR_ORNAMENTS = [
+  { y: 1.3, angle: 0.45, color: '#e7575d', size: 0.11 },
+  { y: 1.45, angle: 2.3, color: '#f6c453', size: 0.1 },
+  { y: 1.8, angle: 4.4, color: '#8fd8ff', size: 0.1 },
+  { y: 2.05, angle: 5.6, color: '#e7575d', size: 0.105 },
+  { y: 2.35, angle: 1.5, color: '#f6c453', size: 0.095 },
+  { y: 2.7, angle: 3.5, color: '#dfe9ff', size: 0.09 },
+  { y: 2.9, angle: 0.2, color: '#e7575d', size: 0.095 },
+  { y: 3.35, angle: 2.75, color: '#f6c453', size: 0.085 },
+  { y: 3.55, angle: 5.1, color: '#8fd8ff', size: 0.085 },
+  { y: 3.95, angle: 1.1, color: '#e7575d', size: 0.085 },
+  { y: 4.4, angle: 3.9, color: '#f6c453', size: 0.075 },
+  { y: 4.85, angle: 0.8, color: '#dfe9ff', size: 0.075 },
+  { y: 5.25, angle: 2.9, color: '#e7575d', size: 0.07 },
+  { y: 5.8, angle: 5.3, color: '#f6c453', size: 0.065 },
+  { y: 6.15, angle: 1.7, color: '#8fd8ff', size: 0.06 },
+];
+
+function StaticDecorations() {
+  return (
+    <group>
+      {DECOR_ORNAMENTS.map((d, i) => {
+        const r = treeSurfaceRadius(d.y) + 0.09;
+        return (
+          <group key={i} position={[Math.cos(d.angle) * r, d.y, Math.sin(d.angle) * r]}>
+            <mesh>
+              <sphereGeometry args={[d.size, 16, 16]} />
+              <meshStandardMaterial
+                color={d.color}
+                roughness={0.2}
+                metalness={0.45}
+                emissive={d.color}
+                emissiveIntensity={0.22}
+              />
+            </mesh>
+            <mesh position={[0, d.size + 0.03, 0]}>
+              <cylinderGeometry args={[d.size * 0.35, d.size * 0.42, 0.04, 8]} />
+              <meshStandardMaterial color="#f6c453" metalness={0.85} roughness={0.3} />
+            </mesh>
+          </group>
+        );
+      })}
+    </group>
+  );
+}
+
+interface OrnamentProps {
+  wish: PublicWish;
+  hovered: boolean;
+  selected: boolean;
+  onHoverStart: (wish: PublicWish, event: ThreeEvent<PointerEvent>) => void;
+  onHoverMove: (wish: PublicWish, event: ThreeEvent<PointerEvent>) => void;
+  onHoverEnd: (wish: PublicWish) => void;
+  onSelect: (wish: PublicWish) => void;
+}
+
+function WishOrnament({
+  wish,
+  hovered,
+  selected,
+  onHoverStart,
+  onHoverMove,
+  onHoverEnd,
+  onSelect,
+}: OrnamentProps) {
+  const placement = useMemo(() => ornamentPlacement(wish.slot), [wish.slot]);
+  const [starGeometry] = useState(() => makeStarGeometry(0.275, 0.12, 0.09));
+  const groupRef = useRef<THREE.Group>(null);
+  const glowRef = useRef<THREE.SpriteMaterial>(null);
+  const materialRef = useRef<THREE.MeshPhysicalMaterial>(null);
+  const crystalRef = useRef<THREE.Mesh>(null);
+  const starRef = useRef<THREE.Mesh>(null);
+  const bornAt = useRef<number>(performance.now());
+  const currentScale = useRef(0.05);
+  const active = hovered || selected;
+
+  useFrame(({ clock, camera }, delta) => {
+    const now = performance.now();
+    const p = Math.min(1, (now - bornAt.current) / 850);
+    const c1 = 1.70158;
+    const c3 = c1 + 1;
+    const ease = 1 + c3 * Math.pow(p - 1, 3) + c1 * Math.pow(p - 1, 2);
+    const appear = p < 1 ? Math.max(0.001, ease) : 1;
+    const target = active ? 1.42 : 1;
+    currentScale.current = THREE.MathUtils.lerp(
+      currentScale.current,
+      target,
+      Math.min(1, delta * 11),
+    );
+    if (groupRef.current) {
+      groupRef.current.scale.setScalar(appear * currentScale.current);
+      groupRef.current.position.y =
+        Math.sin(clock.elapsedTime * 1.5 + wish.slot * 1.7) * 0.022;
+    }
+    if (glowRef.current) {
+      glowRef.current.opacity = THREE.MathUtils.lerp(
+        glowRef.current.opacity,
+        active ? 0.95 : 0.42,
+        Math.min(1, delta * 8),
+      );
+    }
+    if (materialRef.current) {
+      materialRef.current.emissiveIntensity = THREE.MathUtils.lerp(
+        materialRef.current.emissiveIntensity,
+        active ? 1.05 : 0.32,
+        Math.min(1, delta * 8),
+      );
+    }
+    if (crystalRef.current && wish.shape === 'crystal') {
+      crystalRef.current.rotation.y += delta * 0.55;
+    }
+    if (starRef.current && wish.shape === 'star') {
+      starRef.current.quaternion.copy(camera.quaternion);
+    }
+  });
+
+  const orientY = wish.shape === 'star' ? 0 : Math.PI / 2 - placement.angle;
+
+  return (
+    <group position={[placement.x, placement.y, placement.z]}>
+      <mesh position={[0, 0.31, 0]}>
+        <cylinderGeometry args={[0.0045, 0.0045, 0.32, 6]} />
+        <meshBasicMaterial color="#e7d5a4" transparent opacity={0.55} />
+      </mesh>
+      <group ref={groupRef} rotation-y={orientY}>
+        <sprite scale={[0.95, 0.95, 1]}>
+          <spriteMaterial
+            ref={glowRef}
+            map={glowTexture()}
+            color={wish.color}
+            transparent
+            opacity={0.42}
+            blending={THREE.AdditiveBlending}
+            depthWrite={false}
+            toneMapped={false}
+          />
+        </sprite>
+
+        {wish.shape === 'ball' && (
+          <group>
+            <mesh>
+              <sphereGeometry args={[0.2, 32, 32]} />
+              <meshPhysicalMaterial
+                ref={materialRef}
+                color={wish.color}
+                roughness={0.16}
+                metalness={0.3}
+                clearcoat={1}
+                clearcoatRoughness={0.12}
+                emissive={wish.color}
+                emissiveIntensity={0.32}
+              />
+            </mesh>
+            <mesh rotation-x={Math.PI / 2}>
+              <torusGeometry args={[0.2, 0.011, 8, 36]} />
+              <meshStandardMaterial color="#f6c453" metalness={0.85} roughness={0.25} />
+            </mesh>
+            <mesh position={[0, 0.2, 0]}>
+              <cylinderGeometry args={[0.055, 0.072, 0.07, 12]} />
+              <meshStandardMaterial
+                color="#f6c453"
+                metalness={0.9}
+                roughness={0.25}
+                emissive="#8a5a12"
+                emissiveIntensity={0.35}
+              />
+            </mesh>
+          </group>
+        )}
+
+        {wish.shape === 'star' && (
+          <group>
+            <mesh ref={starRef} geometry={starGeometry}>
+              <meshPhysicalMaterial
+                ref={materialRef}
+                color={wish.color}
+                roughness={0.2}
+                metalness={0.55}
+                clearcoat={0.8}
+                emissive={wish.color}
+                emissiveIntensity={0.32}
+              />
+            </mesh>
+          </group>
+        )}
+
+        {wish.shape === 'crystal' && (
+          <group>
+            <mesh ref={crystalRef}>
+              <octahedronGeometry args={[0.245, 0]} />
+              <meshPhysicalMaterial
+                ref={materialRef}
+                color={wish.color}
+                roughness={0.08}
+                metalness={0.5}
+                clearcoat={1}
+                clearcoatRoughness={0.08}
+                emissive={wish.color}
+                emissiveIntensity={0.32}
+                flatShading
+              />
+            </mesh>
+          </group>
+        )}
+
+        <mesh
+          onPointerOver={(e) => {
+            e.stopPropagation();
+            onHoverStart(wish, e);
+          }}
+          onPointerMove={(e) => {
+            e.stopPropagation();
+            onHoverMove(wish, e);
+          }}
+          onPointerOut={(e) => {
+            e.stopPropagation();
+            onHoverEnd(wish);
+          }}
+          onClick={(e) => {
+            e.stopPropagation();
+            onSelect(wish);
+          }}
+        >
+          <sphereGeometry args={[0.36, 16, 16]} />
+          <meshBasicMaterial transparent opacity={0} depthWrite={false} />
+        </mesh>
+      </group>
+    </group>
+  );
+}
+
+function WishOrnaments({
+  wishes,
+  hoveredWishId,
+  selectedId,
+  onHoverStart,
+  onHoverMove,
+  onHoverEnd,
+  onSelect,
+}: {
+  wishes: PublicWish[];
+  hoveredWishId: number | null;
+  selectedId: number | null;
+  onHoverStart: (wish: PublicWish, event: ThreeEvent<PointerEvent>) => void;
+  onHoverMove: (wish: PublicWish, event: ThreeEvent<PointerEvent>) => void;
+  onHoverEnd: (wish: PublicWish) => void;
+  onSelect: (wish: PublicWish) => void;
+}) {
+  return (
+    <group>
+      {wishes.map((wish) => (
+        <WishOrnament
+          key={wish.id}
+          wish={wish}
+          hovered={hoveredWishId === wish.id}
+          selected={selectedId === wish.id}
+          onHoverStart={onHoverStart}
+          onHoverMove={onHoverMove}
+          onHoverEnd={onHoverEnd}
+          onSelect={onSelect}
+        />
+      ))}
+    </group>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Scene root                                                          */
+/* ------------------------------------------------------------------ */
+
+export interface HoverInfo {
+  wish: PublicWish;
+  x: number;
+  y: number;
+}
+
+interface TreeSceneProps {
+  wishes: PublicWish[];
+  snow: boolean;
+  autoRotate: boolean;
+  selectedId: number | null;
+  onHoverChange: (info: HoverInfo | null) => void;
+  onSelect: (wish: PublicWish) => void;
+  onClearSelection: () => void;
+}
+
+function SceneContent({
+  wishes,
+  snow,
+  autoRotate,
+  selectedId,
+  onHoverChange,
+  onSelect,
+  onClearSelection,
+}: TreeSceneProps) {
+  const [hoveredId, setHoveredId] = useState<number | null>(null);
+
+  const handleHoverStart = (wish: PublicWish, event: ThreeEvent<PointerEvent>) => {
+    setHoveredId(wish.id);
+    onHoverChange({ wish, x: event.nativeEvent.clientX, y: event.nativeEvent.clientY });
+  };
+  const handleHoverMove = (wish: PublicWish, event: ThreeEvent<PointerEvent>) => {
+    onHoverChange({ wish, x: event.nativeEvent.clientX, y: event.nativeEvent.clientY });
+  };
+  const handleHoverEnd = (wish: PublicWish) => {
+    setHoveredId((prev) => (prev === wish.id ? null : prev));
+    onHoverChange(null);
+  };
+  const handleSelect = (wish: PublicWish) => {
+    onSelect(wish);
+  };
+
+  useEffect(() => {
+    if (hoveredId !== null && !wishes.some((w) => w.id === hoveredId)) {
+      setHoveredId(null);
+      onHoverChange(null);
+    }
+  }, [wishes, hoveredId, onHoverChange]);
+
+  return (
+    <>
+      <color attach="background" args={['#050a18']} />
+      <fog attach="fog" args={['#050a18', 16, 46]} />
+
+      <ambientLight intensity={0.42} color="#8fa8d8" />
+      <hemisphereLight args={['#cfe0ff', '#0a1c2e', 0.42]} />
+      <directionalLight position={[-7, 11, 8]} intensity={1.9} color="#cfe0ff" />
+      <directionalLight position={[6, 5, -5]} intensity={1.0} color="#ff9f6b" />
+      <pointLight position={[0, 3.4, 5]} intensity={20} distance={16} decay={2} color="#ffd9a0" />
+
+      <StarField />
+      <MoonGlow />
+      <DistantPines />
+      <SnowGround />
+      <TreeTrunk />
+      {TIERS.map((tier, i) => (
+        <TierCone key={i} tier={tier} />
+      ))}
+      <BranchTips />
+      <FrostDust />
+      <FairyLights />
+      <LightHalos />
+      <TreeStar />
+      <Gifts />
+      <StaticDecorations />
+      <WishOrnaments
+        wishes={wishes}
+        hoveredWishId={hoveredId}
+        selectedId={selectedId}
+        onHoverStart={handleHoverStart}
+        onHoverMove={handleHoverMove}
+        onHoverEnd={handleHoverEnd}
+        onSelect={handleSelect}
+      />
+      <Snowfall enabled={snow} />
+
+      <OrbitControls
+        makeDefault
+        enablePan={false}
+        enableDamping
+        dampingFactor={0.06}
+        target={[0, 3.45, 0]}
+        minDistance={8}
+        maxDistance={24}
+        minPolarAngle={Math.PI * 0.24}
+        maxPolarAngle={Math.PI * 0.54}
+        autoRotate={autoRotate && hoveredId === null}
+        autoRotateSpeed={0.55}
+        rotateSpeed={0.65}
+        zoomSpeed={0.7}
+      />
+
+      <mesh
+        visible={false}
+        onClick={(e) => {
+          e.stopPropagation();
+          onClearSelection();
+        }}
+      >
+        <boxGeometry args={[0.1, 0.1, 0.1]} />
+      </mesh>
+    </>
+  );
+}
+
+export default function TreeScene(props: TreeSceneProps) {
+  const camera = useMemo(() => initialCameraPosition(), []);
+  return (
+    <Canvas
+      dpr={[1, 1.8]}
+      camera={{ position: camera, fov: 38, near: 0.1, far: 120 }}
+      gl={{ antialias: true, powerPreference: 'high-performance' }}
+      onCreated={({ gl }) => {
+        gl.toneMapping = THREE.ACESFilmicToneMapping;
+        gl.toneMappingExposure = 1.12;
+      }}
+      onPointerMissed={() => props.onClearSelection()}
+    >
+      <SceneContent {...props} />
+    </Canvas>
+  );
+}

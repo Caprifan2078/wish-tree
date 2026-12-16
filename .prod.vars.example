@@ -1,0 +1,8 @@
+# Скопируй в .prod.vars, заполни и загрузи: npx wrangler secret bulk .prod.vars
+# DEV_AUTH сюда НЕ добавлять!
+DISCORD_CLIENT_ID=
+DISCORD_CLIENT_SECRET=
+DISCORD_GUILD_ID=
+DISCORD_ROLE_ID=
+ADMIN_DISCORD_IDS=
+ADMIN_ROLE_ID=

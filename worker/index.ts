@@ -1,0 +1,796 @@
+import {
+  PALETTE_HEX,
+  WISH_MAX,
+  type AdminOverview,
+  type AdminUser,
+  type AdminWish,
+  type AuditEntry,
+  type PublicSettings,
+  type PublicWish,
+  type SessionUser,
+  type Shape,
+} from '../shared/types';
+import { validateWishInput } from '../shared/wish';
+
+export interface Env {
+  DB: D1Database;
+  ASSETS: Fetcher;
+  DISCORD_CLIENT_ID?: string;
+  DISCORD_CLIENT_SECRET?: string;
+  DISCORD_GUILD_ID?: string;
+  DISCORD_ROLE_ID?: string;
+  ADMIN_DISCORD_IDS?: string;
+  ADMIN_ROLE_ID?: string;
+  DEV_AUTH?: string;
+}
+
+const SESSION_COOKIE = 'wt_session';
+const STATE_COOKIE = 'wt_oauth_state';
+const SESSION_TTL_DAYS = 7;
+const DISCORD_API = 'https://discord.com/api/v10';
+
+interface UserRow {
+  id: number;
+  discord_id: string;
+  username: string;
+  display_name: string;
+  avatar: string | null;
+  is_admin: number;
+  banned_at: string | null;
+  ban_reason: string | null;
+  created_at: string;
+  last_login_at: string | null;
+}
+
+interface WishRow {
+  id: number;
+  user_id: number;
+  text: string;
+  color: string;
+  shape: string;
+  slot: number;
+  hidden: number;
+  created_at: string;
+  updated_at: string;
+  display_name: string;
+  username: string;
+  avatar: string | null;
+  discord_id: string;
+  banned_at: string | null;
+}
+
+function json(data: unknown, status = 200, extraHeaders: Record<string, string> = {}): Response {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Cache-Control': 'no-store',
+      'X-Content-Type-Options': 'nosniff',
+      ...extraHeaders,
+    },
+  });
+}
+
+function redirect(location: string, cookies: string[] = []): Response {
+  const headers = new Headers({ Location: location, 'Cache-Control': 'no-store' });
+  for (const cookie of cookies) headers.append('Set-Cookie', cookie);
+  return new Response(null, { status: 302, headers });
+}
+
+function base64Url(bytes: Uint8Array): string {
+  let binary = '';
+  for (const b of bytes) binary += String.fromCharCode(b);
+  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+function randomToken(bytes = 32): string {
+  const arr = new Uint8Array(bytes);
+  crypto.getRandomValues(arr);
+  return base64Url(arr);
+}
+
+async function sha256Hex(value: string): Promise<string> {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value));
+  return Array.from(new Uint8Array(digest))
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('');
+}
+
+function getCookie(request: Request, name: string): string | null {
+  const header = request.headers.get('Cookie');
+  if (!header) return null;
+  for (const part of header.split(';')) {
+    const idx = part.indexOf('=');
+    if (idx === -1) continue;
+    if (part.slice(0, idx).trim() === name) {
+      try {
+        return decodeURIComponent(part.slice(idx + 1).trim());
+      } catch {
+        return null;
+      }
+    }
+  }
+  return null;
+}
+
+function cookieString(
+  request: Request,
+  name: string,
+  value: string,
+  options: { maxAge: number; path?: string },
+): string {
+  const secure = new URL(request.url).protocol === 'https:';
+  const parts = [
+    `${name}=${encodeURIComponent(value)}`,
+    `Path=${options.path ?? '/'}`,
+    `Max-Age=${options.maxAge}`,
+    'HttpOnly',
+    'SameSite=Lax',
+  ];
+  if (secure) parts.push('Secure');
+  return parts.join('; ');
+}
+
+function avatarUrl(discordId: string, avatar: string | null): string | null {
+  if (!avatar) return null;
+  const ext = avatar.startsWith('a_') ? 'gif' : 'png';
+  return `https://cdn.discordapp.com/avatars/${discordId}/${avatar}.${ext}?size=128`;
+}
+
+function sessionUser(row: UserRow): SessionUser {
+  return {
+    id: row.id,
+    discordId: row.discord_id,
+    nickname: row.display_name,
+    username: row.username,
+    avatarUrl: avatarUrl(row.discord_id, row.avatar),
+    isAdmin: row.is_admin === 1,
+    banned: row.banned_at !== null,
+    banReason: row.ban_reason,
+  };
+}
+
+function publicWish(row: WishRow): PublicWish {
+  return {
+    id: row.id,
+    text: row.text,
+    color: row.color,
+    shape: row.shape as Shape,
+    slot: row.slot,
+    nickname: row.display_name,
+    avatarUrl: avatarUrl(row.discord_id, row.avatar),
+    updatedAt: row.updated_at,
+  };
+}
+
+async function getSessionUser(
+  request: Request,
+  env: Env,
+): Promise<{ user: UserRow; tokenHash: string } | null> {
+  const token = getCookie(request, SESSION_COOKIE);
+  if (!token) return null;
+  const tokenHash = await sha256Hex(token);
+  const row = await env.DB.prepare(
+    `SELECT u.* FROM sessions s JOIN users u ON u.id = s.user_id
+     WHERE s.token_hash = ? AND s.expires_at > ?`,
+  )
+    .bind(tokenHash, new Date().toISOString())
+    .first<UserRow>();
+  if (!row) return null;
+  return { user: row, tokenHash };
+}
+
+function isSecureRequest(request: Request): boolean {
+  return new URL(request.url).protocol === 'https:';
+}
+
+async function createSession(
+  request: Request,
+  env: Env,
+  userId: number,
+): Promise<string> {
+  const token = randomToken(32);
+  const tokenHash = await sha256Hex(token);
+  const expiresAt = new Date(Date.now() + SESSION_TTL_DAYS * 86400_000).toISOString();
+  await env.DB.prepare('DELETE FROM sessions WHERE expires_at <= ?')
+    .bind(new Date().toISOString())
+    .run();
+  await env.DB.prepare(
+    'INSERT INTO sessions (token_hash, user_id, expires_at) VALUES (?, ?, ?)',
+  )
+    .bind(tokenHash, userId, expiresAt)
+    .run();
+  return cookieString(request, SESSION_COOKIE, token, {
+    maxAge: SESSION_TTL_DAYS * 86400,
+  });
+}
+
+async function loadSettings(env: Env): Promise<PublicSettings> {
+  const rows = await env.DB.prepare('SELECT key, value FROM settings').all<{
+    key: string;
+    value: string;
+  }>();
+  const map: Record<string, string> = {};
+  for (const row of rows.results ?? []) map[row.key] = row.value;
+  return {
+    announcement: (map.announcement ?? '').slice(0, 300),
+    submissionsOpen: map.submissions_open !== '0',
+  };
+}
+
+async function writeAudit(
+  env: Env,
+  actor: string,
+  action: string,
+  target: string | null,
+  details: string | null,
+): Promise<void> {
+  await env.DB.prepare(
+    'INSERT INTO audit_log (actor, action, target, details) VALUES (?, ?, ?, ?)',
+  )
+    .bind(actor, action, target, details)
+    .run();
+}
+
+function actorName(user: UserRow): string {
+  return `${user.display_name} (@${user.username})`;
+}
+
+async function readJson(request: Request): Promise<Record<string, unknown> | null> {
+  try {
+    const data: unknown = await request.json();
+    if (data && typeof data === 'object' && !Array.isArray(data)) {
+      return data as Record<string, unknown>;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+function checkOrigin(request: Request, env: Env): boolean {
+  const origin = request.headers.get('Origin');
+  if (!origin) return true;
+  const requestOrigin = new URL(request.url).origin;
+  if (origin === requestOrigin) return true;
+  if (env.DEV_AUTH === '1') {
+    try {
+      const host = new URL(origin).hostname;
+      return host === 'localhost' || host === '127.0.0.1';
+    } catch {
+      return false;
+    }
+  }
+  return false;
+}
+
+function cleanText(value: string, max: number): string {
+  return value.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '').trim().slice(0, max);
+}
+
+function publicWishSelect(): string {
+  return `SELECT w.id, w.user_id, w.text, w.color, w.shape, w.slot, w.hidden,
+                 w.created_at, w.updated_at,
+                 u.display_name, u.username, u.avatar, u.discord_id, u.banned_at
+          FROM wishes w JOIN users u ON u.id = w.user_id`;
+}
+
+async function getOwnWishRow(env: Env, userId: number): Promise<WishRow | null> {
+  return env.DB.prepare(`${publicWishSelect()} WHERE w.user_id = ?`)
+    .bind(userId)
+    .first<WishRow>();
+}
+
+async function handleBootstrap(env: Env, auth: { user: UserRow } | null): Promise<Response> {
+  const rows = await env.DB.prepare(
+    `${publicWishSelect()} WHERE w.hidden = 0 AND u.banned_at IS NULL ORDER BY w.slot ASC`,
+  ).all<WishRow>();
+  const wishes = (rows.results ?? []).map(publicWish);
+  const settings = await loadSettings(env);
+  const myRow = auth ? await getOwnWishRow(env, auth.user.id) : null;
+  const myWish = myRow ? { ...publicWish(myRow), hidden: myRow.hidden === 1 } : null;
+  const body: {
+    user: SessionUser | null;
+    devMode: boolean;
+    wishes: PublicWish[];
+    myWish: (PublicWish & { hidden?: boolean }) | null;
+    settings: PublicSettings;
+    stats: { wishes: number; people: number };
+  } = {
+    user: auth ? sessionUser(auth.user) : null,
+    devMode: env.DEV_AUTH === '1',
+    wishes,
+    myWish,
+    settings,
+    stats: { wishes: wishes.length, people: new Set(wishes.map((w) => w.slot)).size },
+  };
+  return json(body);
+}
+
+async function handleLogin(request: Request, env: Env): Promise<Response> {
+  const clientId = env.DISCORD_CLIENT_ID?.trim();
+  if (!clientId) {
+    if (env.DEV_AUTH === '1') {
+      return redirect('/?auth=unconfigured');
+    }
+    return redirect('/?auth=unconfigured');
+  }
+  const state = randomToken(24);
+  const redirectUri = `${new URL(request.url).origin}/api/auth/callback`;
+  const params = new URLSearchParams({
+    client_id: clientId,
+    response_type: 'code',
+    redirect_uri: redirectUri,
+    scope: 'identify guilds.members.read',
+    state,
+  });
+  return redirect(`https://discord.com/oauth2/authorize?${params.toString()}`, [
+    cookieString(request, STATE_COOKIE, state, { maxAge: 600 }),
+  ]);
+}
+
+async function upsertUser(
+  env: Env,
+  profile: {
+    discordId: string;
+    username: string;
+    displayName: string;
+    avatar: string | null;
+    isAdmin: boolean;
+  },
+): Promise<UserRow> {
+  const now = new Date().toISOString();
+  await env.DB.prepare(
+    `INSERT INTO users (discord_id, username, display_name, avatar, is_admin, last_login_at)
+     VALUES (?, ?, ?, ?, ?, ?)
+     ON CONFLICT(discord_id) DO UPDATE SET
+       username = excluded.username,
+       display_name = excluded.display_name,
+       avatar = excluded.avatar,
+       is_admin = excluded.is_admin,
+       last_login_at = excluded.last_login_at`,
+  )
+    .bind(
+      profile.discordId,
+      profile.username,
+      profile.displayName,
+      profile.avatar,
+      profile.isAdmin ? 1 : 0,
+      now,
+    )
+    .run();
+  const row = await env.DB.prepare('SELECT * FROM users WHERE discord_id = ?')
+    .bind(profile.discordId)
+    .first<UserRow>();
+  if (!row) throw new Error('Failed to upsert user');
+  return row;
+}
+
+async function handleCallback(request: Request, env: Env): Promise<Response> {
+  const url = new URL(request.url);
+  const clearState = cookieString(request, STATE_COOKIE, '', { maxAge: 0 });
+  const code = url.searchParams.get('code');
+  const state = url.searchParams.get('state');
+  const cookieState = getCookie(request, STATE_COOKIE);
+  if (!code || !state || !cookieState || state !== cookieState) {
+    return redirect('/?auth=error', [clearState]);
+  }
+  const clientId = env.DISCORD_CLIENT_ID?.trim();
+  const clientSecret = env.DISCORD_CLIENT_SECRET?.trim();
+  const guildId = env.DISCORD_GUILD_ID?.trim();
+  const roleId = env.DISCORD_ROLE_ID?.trim();
+  if (!clientId || !clientSecret || !guildId || !roleId) {
+    return redirect('/?auth=error', [clearState]);
+  }
+
+  try {
+    const redirectUri = `${url.origin}/api/auth/callback`;
+    const tokenRes = await fetch(`${DISCORD_API}/oauth2/token`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({
+        client_id: clientId,
+        client_secret: clientSecret,
+        grant_type: 'authorization_code',
+        code,
+        redirect_uri: redirectUri,
+      }),
+    });
+    if (!tokenRes.ok) return redirect('/?auth=error', [clearState]);
+    const tokenData = (await tokenRes.json()) as { access_token?: string };
+    const accessToken = tokenData.access_token;
+    if (!accessToken) return redirect('/?auth=error', [clearState]);
+
+    const authHeaders = { Authorization: `Bearer ${accessToken}` };
+    const [userRes, memberRes] = await Promise.all([
+      fetch(`${DISCORD_API}/users/@me`, { headers: authHeaders }),
+      fetch(`${DISCORD_API}/users/@me/guilds/${guildId}/member`, { headers: authHeaders }),
+    ]);
+    if (!userRes.ok || !memberRes.ok) return redirect('/?auth=denied', [clearState]);
+
+    const profile = (await userRes.json()) as {
+      id: string;
+      username: string;
+      global_name?: string | null;
+      avatar?: string | null;
+    };
+    const member = (await memberRes.json()) as { roles?: string[] };
+    const roles = Array.isArray(member.roles) ? member.roles : [];
+    if (!roles.includes(roleId)) return redirect('/?auth=denied', [clearState]);
+
+    const adminIds = new Set(
+      (env.ADMIN_DISCORD_IDS ?? '')
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean),
+    );
+    const adminRole = env.ADMIN_ROLE_ID?.trim();
+    const isAdmin = adminIds.has(profile.id) || (!!adminRole && roles.includes(adminRole));
+
+    const row = await upsertUser(env, {
+      discordId: profile.id,
+      username: profile.username,
+      displayName: profile.global_name || profile.username,
+      avatar: profile.avatar ?? null,
+      isAdmin,
+    });
+    const sessionCookie = await createSession(request, env, row.id);
+    return redirect('/?auth=ok', [clearState, sessionCookie]);
+  } catch (err) {
+    console.error('OAuth callback failed', err);
+    return redirect('/?auth=error', [clearState]);
+  }
+}
+
+async function handleDevLogin(request: Request, env: Env): Promise<Response> {
+  if (env.DEV_AUTH !== '1') return json({ error: 'Not found' }, 404);
+  const url = new URL(request.url);
+  const asAdmin = url.searchParams.get('as') === 'admin';
+  const row = await upsertUser(env, {
+    discordId: asAdmin ? 'dev-admin' : 'dev-user',
+    username: asAdmin ? 'admin' : 'guest',
+    displayName: asAdmin ? 'Админ' : 'Гость',
+    avatar: null,
+    isAdmin: asAdmin,
+  });
+  const cookie = await createSession(request, env, row.id);
+  const next = url.searchParams.get('next');
+  const safeNext = next && next.startsWith('/') && !next.startsWith('//') ? next : '/';
+  return redirect(safeNext, [cookie]);
+}
+
+async function handleSaveWish(request: Request, env: Env, auth: { user: UserRow }): Promise<Response> {
+  const body = await readJson(request);
+  if (!body) return json({ error: 'Некорректный запрос' }, 400);
+  const validation = validateWishInput({ text: body.text, color: body.color, shape: body.shape });
+  if (!validation.ok) return json({ error: validation.error }, 400);
+  const { text, color, shape } = validation.value;
+  const user = auth.user;
+  if (user.banned_at) {
+    return json({ error: 'Твой аккаунт заблокирован администратором' }, 403);
+  }
+  const settings = await loadSettings(env);
+  if (!settings.submissionsOpen && user.is_admin !== 1) {
+    return json({ error: 'Приём пожеланий сейчас закрыт' }, 403);
+  }
+
+  const existing = await env.DB.prepare('SELECT id FROM wishes WHERE user_id = ?')
+    .bind(user.id)
+    .first<{ id: number }>();
+  if (existing) {
+    await env.DB.prepare(
+      `UPDATE wishes SET text = ?, color = ?, shape = ?, updated_at = datetime('now') WHERE id = ?`,
+    )
+      .bind(text, color, shape, existing.id)
+      .run();
+  } else {
+    await env.DB.prepare(
+      `INSERT INTO wishes (user_id, text, color, shape, slot)
+       VALUES (?, ?, ?, ?, (SELECT COALESCE(MAX(slot), -1) + 1 FROM wishes))`,
+    )
+      .bind(user.id, text, color, shape)
+      .run();
+  }
+  const row = await getOwnWishRow(env, user.id);
+  if (!row) return json({ error: 'Не удалось сохранить пожелание' }, 500);
+  return json({ wish: { ...publicWish(row), hidden: row.hidden === 1 }, paletteSize: PALETTE_HEX.length, max: WISH_MAX });
+}
+
+async function handleDeleteOwnWish(env: Env, auth: { user: UserRow }): Promise<Response> {
+  await env.DB.prepare('DELETE FROM wishes WHERE user_id = ?').bind(auth.user.id).run();
+  return json({ ok: true });
+}
+
+async function handleAdminOverview(env: Env): Promise<Response> {
+  const [wishesRes, usersRes, settings, auditRes] = await Promise.all([
+    env.DB.prepare(`${publicWishSelect()} ORDER BY w.slot ASC`).all<WishRow>(),
+    env.DB.prepare(
+      `SELECT u.*, CASE WHEN w.id IS NULL THEN 0 ELSE 1 END AS has_wish
+       FROM users u LEFT JOIN wishes w ON w.user_id = u.id
+       ORDER BY u.created_at DESC`,
+    ).all<UserRow & { has_wish: number }>(),
+    loadSettings(env),
+    env.DB.prepare(
+      'SELECT id, actor, action, target, details, created_at FROM audit_log ORDER BY id DESC LIMIT 150',
+    ).all<{
+      id: number;
+      actor: string;
+      action: string;
+      target: string | null;
+      details: string | null;
+      created_at: string;
+    }>(),
+  ]);
+
+  const wishes: AdminWish[] = (wishesRes.results ?? []).map((row) => ({
+    id: row.id,
+    userId: row.user_id,
+    text: row.text,
+    color: row.color,
+    shape: row.shape as Shape,
+    slot: row.slot,
+    hidden: row.hidden === 1,
+    nickname: row.display_name,
+    username: row.username,
+    discordId: row.discord_id,
+    avatarUrl: avatarUrl(row.discord_id, row.avatar),
+    banned: row.banned_at !== null,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  }));
+
+  const users: AdminUser[] = (usersRes.results ?? []).map((row) => ({
+    id: row.id,
+    discordId: row.discord_id,
+    nickname: row.display_name,
+    username: row.username,
+    avatarUrl: avatarUrl(row.discord_id, row.avatar),
+    isAdmin: row.is_admin === 1,
+    banned: row.banned_at !== null,
+    banReason: row.ban_reason,
+    createdAt: row.created_at,
+    lastLoginAt: row.last_login_at,
+    hasWish: row.has_wish === 1,
+  }));
+
+  const audit: AuditEntry[] = (auditRes.results ?? []).map((row) => ({
+    id: row.id,
+    actor: row.actor,
+    action: row.action,
+    target: row.target,
+    details: row.details,
+    createdAt: row.created_at,
+  }));
+
+  const overview: AdminOverview = {
+    wishes,
+    users,
+    settings,
+    audit,
+    stats: {
+      wishes: wishes.length,
+      visible: wishes.filter((w) => !w.hidden && !w.banned).length,
+      hidden: wishes.filter((w) => w.hidden).length,
+      users: users.length,
+      banned: users.filter((u) => u.banned).length,
+    },
+  };
+  return json(overview);
+}
+
+async function handleAdminHide(
+  env: Env,
+  actor: UserRow,
+  wishId: number,
+  request: Request,
+): Promise<Response> {
+  const body = await readJson(request);
+  if (!body || typeof body.hidden !== 'boolean') {
+    return json({ error: 'Укажи hidden: true/false' }, 400);
+  }
+  const hidden = body.hidden;
+  const wish = await env.DB.prepare(
+    `${publicWishSelect()} WHERE w.id = ?`,
+  )
+    .bind(wishId)
+    .first<WishRow>();
+  if (!wish) return json({ error: 'Пожелание не найдено' }, 404);
+  await env.DB.prepare('UPDATE wishes SET hidden = ? WHERE id = ?')
+    .bind(hidden ? 1 : 0, wishId)
+    .run();
+  await writeAudit(
+    env,
+    actorName(actor),
+    hidden ? 'wish.hide' : 'wish.unhide',
+    `wish#${wishId}`,
+    `${wish.display_name}: ${wish.text.slice(0, 80)}`,
+  );
+  return json({ ok: true, hidden });
+}
+
+async function handleAdminDelete(
+  env: Env,
+  actor: UserRow,
+  wishId: number,
+): Promise<Response> {
+  const wish = await env.DB.prepare(
+    `${publicWishSelect()} WHERE w.id = ?`,
+  )
+    .bind(wishId)
+    .first<WishRow>();
+  if (!wish) return json({ error: 'Пожелание не найдено' }, 404);
+  await env.DB.prepare('DELETE FROM wishes WHERE id = ?').bind(wishId).run();
+  await writeAudit(
+    env,
+    actorName(actor),
+    'wish.delete',
+    `wish#${wishId}`,
+    `${wish.display_name}: ${wish.text.slice(0, 80)}`,
+  );
+  return json({ ok: true });
+}
+
+async function handleAdminBan(
+  env: Env,
+  actor: UserRow,
+  userId: number,
+  request: Request,
+): Promise<Response> {
+  const body = await readJson(request);
+  if (!body || typeof body.ban !== 'boolean') {
+    return json({ error: 'Укажи ban: true/false' }, 400);
+  }
+  const ban = body.ban;
+  const reason = typeof body.reason === 'string' ? cleanText(body.reason, 200) : '';
+  const target = await env.DB.prepare('SELECT * FROM users WHERE id = ?')
+    .bind(userId)
+    .first<UserRow>();
+  if (!target) return json({ error: 'Пользователь не найден' }, 404);
+  if (target.discord_id === actor.discord_id) {
+    return json({ error: 'Нельзя забанить самого себя' }, 400);
+  }
+  if (ban) {
+    await env.DB.prepare(
+      `UPDATE users SET banned_at = ?, ban_reason = ? WHERE id = ?`,
+    )
+      .bind(new Date().toISOString(), reason || null, userId)
+      .run();
+    await env.DB.prepare('DELETE FROM sessions WHERE user_id = ?').bind(userId).run();
+  } else {
+    await env.DB.prepare('UPDATE users SET banned_at = NULL, ban_reason = NULL WHERE id = ?')
+      .bind(userId)
+      .run();
+  }
+  await writeAudit(
+    env,
+    actorName(actor),
+    ban ? 'user.ban' : 'user.unban',
+    `${target.display_name} (@${target.username})`,
+    reason || null,
+  );
+  return json({ ok: true, banned: ban });
+}
+
+async function handleAdminSettings(
+  request: Request,
+  env: Env,
+  actor: UserRow,
+): Promise<Response> {
+  const body = await readJson(request);
+  if (!body) return json({ error: 'Некорректный запрос' }, 400);
+  const updates: Array<[string, string]> = [];
+  if (typeof body.announcement === 'string') {
+    updates.push(['announcement', cleanText(body.announcement, 300)]);
+  }
+  if (typeof body.submissionsOpen === 'boolean') {
+    updates.push(['submissions_open', body.submissionsOpen ? '1' : '0']);
+  }
+  if (updates.length === 0) return json({ error: 'Нет изменений' }, 400);
+  for (const [key, value] of updates) {
+    await env.DB.prepare(
+      `INSERT INTO settings (key, value) VALUES (?, ?)
+       ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
+    )
+      .bind(key, value)
+      .run();
+  }
+  await writeAudit(
+    env,
+    actorName(actor),
+    'settings.update',
+    null,
+    updates.map(([k, v]) => `${k}=${k === 'announcement' ? `"${v.slice(0, 60)}"` : v}`).join(', '),
+  );
+  return json({ settings: await loadSettings(env) });
+}
+
+async function handleApi(request: Request, env: Env, url: URL): Promise<Response> {
+  const path = url.pathname.replace(/\/+$/, '') || '/';
+  const method = request.method.toUpperCase();
+  const auth = await getSessionUser(request, env);
+
+  if (path === '/api/health' && method === 'GET') return json({ ok: true });
+
+  if (path === '/api/bootstrap' && method === 'GET') {
+    return handleBootstrap(env, auth);
+  }
+
+  if (path === '/api/auth/login' && method === 'GET') {
+    return handleLogin(request, env);
+  }
+  if (path === '/api/auth/callback' && method === 'GET') {
+    return handleCallback(request, env);
+  }
+  if (path === '/api/auth/dev' && method === 'GET') {
+    return handleDevLogin(request, env);
+  }
+  if (path === '/api/auth/logout' && method === 'POST') {
+    if (!checkOrigin(request, env)) return json({ error: 'Forbidden' }, 403);
+    const token = getCookie(request, SESSION_COOKIE);
+    if (token) {
+      const tokenHash = await sha256Hex(token);
+      await env.DB.prepare('DELETE FROM sessions WHERE token_hash = ?').bind(tokenHash).run();
+    }
+    return json(
+      { ok: true },
+      200,
+      { 'Set-Cookie': cookieString(request, SESSION_COOKIE, '', { maxAge: 0 }) },
+    );
+  }
+
+  if (path === '/api/wishes/me' && (method === 'PUT' || method === 'DELETE')) {
+    if (!checkOrigin(request, env)) return json({ error: 'Forbidden' }, 403);
+    if (!auth) return json({ error: 'Нужно войти через Discord' }, 401);
+    if (method === 'PUT') return handleSaveWish(request, env, auth);
+    return handleDeleteOwnWish(env, auth);
+  }
+
+  if (path.startsWith('/api/admin/')) {
+    if (!checkOrigin(request, env)) return json({ error: 'Forbidden' }, 403);
+    if (!auth) return json({ error: 'Нужно войти через Discord' }, 401);
+    if (auth.user.is_admin !== 1) return json({ error: 'Недостаточно прав' }, 403);
+    const actor = auth.user;
+
+    if (path === '/api/admin/overview' && method === 'GET') {
+      return handleAdminOverview(env);
+    }
+    if (path === '/api/admin/settings' && method === 'PUT') {
+      return handleAdminSettings(request, env, actor);
+    }
+
+    const hideMatch = path.match(/^\/api\/admin\/wishes\/(\d+)\/hide$/);
+    if (hideMatch && method === 'POST') {
+      return handleAdminHide(env, actor, Number(hideMatch[1]), request);
+    }
+    const wishMatch = path.match(/^\/api\/admin\/wishes\/(\d+)$/);
+    if (wishMatch && method === 'DELETE') {
+      return handleAdminDelete(env, actor, Number(wishMatch[1]));
+    }
+    const banMatch = path.match(/^\/api\/admin\/users\/(\d+)\/ban$/);
+    if (banMatch && method === 'POST') {
+      return handleAdminBan(env, actor, Number(banMatch[1]), request);
+    }
+    return json({ error: 'Не найдено' }, 404);
+  }
+
+  return json({ error: 'Не найдено' }, 404);
+}
+
+export default {
+  async fetch(request: Request, env: Env): Promise<Response> {
+    const url = new URL(request.url);
+    if (!url.pathname.startsWith('/api/')) {
+      return env.ASSETS.fetch(request);
+    }
+    try {
+      const response = await handleApi(request, env, url);
+      if (url.pathname.startsWith('/api/') && !response.headers.has('X-Content-Type-Options')) {
+        response.headers.set('X-Content-Type-Options', 'nosniff');
+      }
+      return response;
+    } catch (err) {
+      console.error('Unhandled API error', err);
+      return json({ error: 'Внутренняя ошибка сервера' }, 500);
+    }
+  },
+} satisfies ExportedHandler<Env>;
