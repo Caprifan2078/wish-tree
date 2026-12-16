@@ -3,7 +3,7 @@ import { OrbitControls, useTexture } from '@react-three/drei';
 import { Suspense, memo, useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import { badgeInfo, type BadgeId, type PublicWish, type RankId } from '../../shared/types';
+import { badgeInfo, type BadgeId, type PublicWish, type RankId, type WishSpot } from '../../shared/types';
 import {
   ORNAMENT_Y_MAX,
   ORNAMENT_Y_MIN,
@@ -45,7 +45,21 @@ export function ornamentPlacement(
   slot: number,
   rank: RankId = 'recruit',
   rankIndex = 0,
+  spot: WishSpot | null = null,
 ): OrnamentPlacement {
+  if (spot) {
+    const t = Math.max(0, Math.min(1, spot.t));
+    const y = ORNAMENT_Y_MIN + t * (ORNAMENT_Y_MAX - ORNAMENT_Y_MIN);
+    const angle = spot.angle;
+    const r = treeSurfaceRadius(y) + 0.19;
+    return {
+      x: Math.cos(angle) * r,
+      y,
+      z: Math.sin(angle) * r,
+      angle,
+      special: null,
+    };
+  }
   const k = Math.max(0, Math.floor(slot)) + 1;
   const hint = placementForRank(rank, slot, rankIndex);
   const y = ORNAMENT_Y_MIN + hint.t * (ORNAMENT_Y_MAX - ORNAMENT_Y_MIN);
@@ -64,6 +78,19 @@ export function ornamentPlacement(
     angle,
     special: hint.special,
   };
+}
+
+const _billboardParentQ = new THREE.Quaternion();
+
+/** Faces an object to the camera even when it sits inside the rotating tree group. */
+function billboardToCamera(obj: THREE.Object3D, camera: THREE.Camera) {
+  const parent = obj.parent;
+  if (parent) {
+    parent.getWorldQuaternion(_billboardParentQ).invert();
+    obj.quaternion.copy(_billboardParentQ).multiply(camera.quaternion);
+  } else {
+    obj.quaternion.copy(camera.quaternion);
+  }
 }
 
 let cachedGlow: THREE.Texture | null = null;
@@ -623,8 +650,8 @@ export function TreeStar() {
   const ref = useRef<THREE.Group>(null);
   useFrame(({ clock, camera }) => {
     if (!ref.current) return;
-    // Billboards the star toward the camera so it never turns edge-on while orbiting.
-    ref.current.quaternion.copy(camera.quaternion);
+    // Billboards the star toward the camera so it never turns edge-on while the tree spins.
+    billboardToCamera(ref.current, camera);
     ref.current.rotateZ(Math.sin(clock.elapsedTime * 0.9) * 0.14);
   });
   return (
@@ -1247,8 +1274,8 @@ function WishOrnament({
   onSelect,
 }: OrnamentProps) {
   const placement = useMemo(
-    () => ornamentPlacement(wish.slot, wish.rank, rankIndex),
-    [wish.slot, wish.rank, rankIndex],
+    () => ornamentPlacement(wish.slot, wish.rank, rankIndex, wish.spot),
+    [wish.slot, wish.rank, rankIndex, wish.spot],
   );
   const [starGeometry] = useState(() => makeStarGeometry(0.275, 0.12, 0.09));
   const groupRef = useRef<THREE.Group>(null);
@@ -1322,10 +1349,10 @@ function WishOrnament({
       crystalRef.current.rotation.y += delta * 0.55;
     }
     if (starRef.current && !hasBadge && wish.shape === 'star') {
-      starRef.current.quaternion.copy(camera.quaternion);
+      billboardToCamera(starRef.current, camera);
     }
     if (faceRef.current && hasBadge) {
-      faceRef.current.quaternion.copy(camera.quaternion);
+      billboardToCamera(faceRef.current, camera);
       if (isFigurine) {
         faceRef.current.rotateY(Math.sin(clock.elapsedTime * 0.72 + wish.slot * 1.1) * 0.18);
       }
@@ -1566,15 +1593,14 @@ interface TreeSceneProps {
   onSelect: (wish: PublicWish) => void;
   onClearSelection: () => void;
   onReady?: () => void;
+  onManualRotate?: () => void;
 }
 
 function CameraDirector({
-  enabled,
   selectedPlacement,
   treeRef,
   interactRef,
 }: {
-  enabled: boolean;
   selectedPlacement: OrnamentPlacement | null;
   treeRef: RefObject<THREE.Group | null>;
   interactRef: { current: number };
@@ -1592,10 +1618,8 @@ function CameraDirector({
   const savedTarget = useRef(new THREE.Vector3(0, 4.1, 0));
   const targetVec = useMemo(() => new THREE.Vector3(), []);
   const posVec = useMemo(() => new THREE.Vector3(), []);
-  const offset = useMemo(() => new THREE.Vector3(), []);
-  const sph = useMemo(() => new THREE.Spherical(), []);
 
-  useFrame(({ clock }, delta) => {
+  useFrame((_, delta) => {
     if (!controls) return;
     const k = 1 - Math.exp(-delta * 4.2);
     const interacting = performance.now() - interactRef.current < 1600;
@@ -1651,23 +1675,6 @@ function CameraDirector({
       return;
     }
 
-    if (!enabled) {
-      savedPos.current.copy(camera.position);
-      savedTarget.current.copy(controls.target);
-      return;
-    }
-
-    offset.copy(camera.position).sub(controls.target);
-    sph.setFromVector3(offset);
-    const targetTheta = Math.sin(clock.elapsedTime * 0.32) * 0.28;
-    let diff = targetTheta - sph.theta;
-    diff = Math.atan2(Math.sin(diff), Math.cos(diff));
-    sph.theta += diff * Math.min(1, delta * 0.9);
-    camera.position.copy(controls.target).add(offset.setFromSpherical(sph));
-    camera.lookAt(controls.target);
-    controls.update?.();
-    savedPos.current.copy(camera.position);
-    savedTarget.current.copy(controls.target);
   });
   return null;
 }
@@ -1696,10 +1703,13 @@ function SceneContent({
   onSelect,
   onClearSelection,
   onReady,
+  onManualRotate,
 }: TreeSceneProps) {
   const [hoveredId, setHoveredId] = useState<number | null>(null);
   const interactRef = useRef(0);
   const treeRef = useRef<THREE.Group>(null);
+  const dragRef = useRef({ active: false, lastX: 0, moved: 0, notified: false });
+  const gl = useThree((state) => state.gl);
 
   const selectedPlacement = useMemo(() => {
     if (selectedId == null) return null;
@@ -1713,7 +1723,7 @@ function SceneContent({
         idx += 1;
       }
     }
-    return ornamentPlacement(wish.slot, wish.rank, idx);
+    return ornamentPlacement(wish.slot, wish.rank, idx, wish.spot);
   }, [wishes, selectedId]);
 
   useFrame((_, delta) => {
@@ -1725,13 +1735,59 @@ function SceneContent({
       let diff = target - g.rotation.y;
       diff = Math.atan2(Math.sin(diff), Math.cos(diff));
       g.rotation.y += diff * Math.min(1, delta * 5.5);
-    } else if (autoRotate && hoveredId === null) {
+    } else if (
+      autoRotate &&
+      hoveredId === null &&
+      !dragRef.current.active &&
+      performance.now() - interactRef.current > 1400
+    ) {
       g.rotation.y += delta * 0.14;
     }
   });
 
-  const callbacksRef = useRef({ onHoverChange, onSelect, onClearSelection, onReady });
-  callbacksRef.current = { onHoverChange, onSelect, onClearSelection, onReady };
+  const callbacksRef = useRef({ onHoverChange, onSelect, onClearSelection, onReady, onManualRotate });
+  callbacksRef.current = { onHoverChange, onSelect, onClearSelection, onReady, onManualRotate };
+
+  // Drag anywhere on the scene to spin the tree a full 360°. The camera stays
+  // in the room/plaza, so walls and houses never block the view of the tree.
+  useEffect(() => {
+    const el = gl.domElement;
+    const onDown = (e: PointerEvent) => {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      dragRef.current = { active: true, lastX: e.clientX, moved: 0, notified: false };
+      interactRef.current = performance.now();
+    };
+    const onMove = (e: PointerEvent) => {
+      const d = dragRef.current;
+      if (!d.active) return;
+      const dx = e.clientX - d.lastX;
+      if (dx === 0) return;
+      d.lastX = e.clientX;
+      d.moved += Math.abs(dx);
+      const g = treeRef.current;
+      if (g) g.rotation.y += dx * 0.0085;
+      interactRef.current = performance.now();
+      if (!d.notified && d.moved > 5) {
+        d.notified = true;
+        callbacksRef.current.onManualRotate?.();
+      }
+    };
+    const onUp = () => {
+      if (!dragRef.current.active) return;
+      dragRef.current.active = false;
+      interactRef.current = performance.now();
+    };
+    el.addEventListener('pointerdown', onDown);
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onUp);
+    return () => {
+      el.removeEventListener('pointerdown', onDown);
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onUp);
+    };
+  }, [gl]);
 
   useEffect(() => {
     let raf2 = 0;
@@ -1764,6 +1820,7 @@ function SceneContent({
     callbacksRef.current.onHoverChange(null);
   }, []);
   const handleSelect = useCallback((wish: PublicWish) => {
+    if (dragRef.current.moved > 6) return;
     callbacksRef.current.onSelect(wish);
   }, []);
 
@@ -1813,7 +1870,6 @@ function SceneContent({
         <FairyLightsMemo />
         <LightHalosMemo />
         <TreeStarMemo />
-        <GiftsMemo />
         <StaticDecorationsMemo />
         <WishOrnamentsMemo
           wishes={wishes}
@@ -1825,21 +1881,18 @@ function SceneContent({
           onSelect={handleSelect}
         />
       </group>
+      <GiftsMemo />
       <SnowfallMemo enabled={snow} />
 
       <OrbitControls
         makeDefault
         enablePan={false}
+        enableRotate={false}
         enableDamping
         dampingFactor={0.06}
         target={[0, 4.1, 0]}
         minDistance={9}
         maxDistance={21}
-        minAzimuthAngle={isHouse ? -0.95 : -1.05}
-        maxAzimuthAngle={isHouse ? 0.95 : 1.05}
-        minPolarAngle={Math.PI * 0.33}
-        maxPolarAngle={Math.PI * 0.54}
-        rotateSpeed={0.55}
         zoomSpeed={0.7}
         onStart={() => {
           interactRef.current = performance.now();
@@ -1849,7 +1902,6 @@ function SceneContent({
         }}
       />
       <CameraDirector
-        enabled={autoRotate && hoveredId === null && selectedId === null}
         selectedPlacement={selectedPlacement}
         treeRef={treeRef}
         interactRef={interactRef}

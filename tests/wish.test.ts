@@ -44,4 +44,27 @@ describe('wish validation', () => {
     const cleaned = cleanWishText('строка1\r\nстрока2\u0000\u0007\n\n\n\nстрока3');
     expect(cleaned).toBe('строка1\nстрока2\n\nстрока3');
   });
+
+  it('accepts an optional manual spot and normalizes its angle', () => {
+    const result = validateWishInput({
+      ...base,
+      text: 'привет',
+      spot: { t: 0.42, angle: -Math.PI / 2 },
+    });
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.value.spot?.t).toBe(0.42);
+      expect(result.value.spot?.angle).toBeCloseTo((Math.PI * 3) / 2);
+    }
+    const auto = validateWishInput({ ...base, text: 'привет', spot: null });
+    expect(auto.ok).toBe(true);
+    if (auto.ok) expect(auto.value.spot).toBeNull();
+  });
+
+  it('rejects malformed manual spots', () => {
+    expect(validateWishInput({ ...base, text: 'привет', spot: { t: 1.2, angle: 0 } }).ok).toBe(false);
+    expect(validateWishInput({ ...base, text: 'привет', spot: { t: -0.1, angle: 0 } }).ok).toBe(false);
+    expect(validateWishInput({ ...base, text: 'привет', spot: { t: 0.5, angle: Number.NaN } }).ok).toBe(false);
+    expect(validateWishInput({ ...base, text: 'привет', spot: 'top' }).ok).toBe(false);
+  });
 });

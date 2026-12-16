@@ -5,6 +5,7 @@ import {
   rankInfo,
   type PublicWish,
   type RankId,
+  type WishSpot,
 } from '../../shared/types';
 import { placementForRank } from '../../shared/placement';
 import type { HoverInfo } from './TreeScene';
@@ -45,7 +46,14 @@ function flatOrnamentPlacement(
   rank: RankId,
   slot: number,
   rankIndex: number,
+  spot: WishSpot | null = null,
 ): { left: number; top: number } {
+  if (spot) {
+    const t = Math.max(0, Math.min(1, spot.t));
+    const y = FLAT_ORNAMENT_BOTTOM_Y - t * (FLAT_ORNAMENT_BOTTOM_Y - FLAT_ORNAMENT_TOP_Y);
+    const x = 500 + Math.cos(spot.angle) * flatHalfWidth(y) * 0.86;
+    return { left: (x / 1000) * 100, top: (y / 1100) * 100 };
+  }
   const hint = placementForRank(rank, slot, rankIndex);
   const y = FLAT_ORNAMENT_BOTTOM_Y - hint.t * (FLAT_ORNAMENT_BOTTOM_Y - FLAT_ORNAMENT_TOP_Y);
   const k = Math.max(0, Math.floor(slot)) + 1;
@@ -196,7 +204,7 @@ export default function FlatTree({
     const map = new Map<number, { left: number; top: number }>();
     for (const w of sorted) {
       const idx = counters.get(w.rank) ?? 0;
-      map.set(w.id, flatOrnamentPlacement(w.rank, w.slot, idx));
+      map.set(w.id, flatOrnamentPlacement(w.rank, w.slot, idx, w.spot));
       counters.set(w.rank, idx + 1);
     }
     return map;

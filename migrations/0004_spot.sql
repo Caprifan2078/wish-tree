@@ -1,0 +1,2 @@
+ALTER TABLE wishes ADD COLUMN spot_t REAL;
+ALTER TABLE wishes ADD COLUMN spot_angle REAL;

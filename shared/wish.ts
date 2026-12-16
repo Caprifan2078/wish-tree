@@ -1,10 +1,19 @@
-import { BADGE_IDS, PALETTE_HEX, SHAPES, WISH_MAX, type BadgeId, type Shape } from './types';
+import {
+  BADGE_IDS,
+  PALETTE_HEX,
+  SHAPES,
+  WISH_MAX,
+  type BadgeId,
+  type Shape,
+  type WishSpot,
+} from './types';
 
 export interface WishInput {
   text: string;
   color: string;
   shape: Shape;
   badge: BadgeId;
+  spot: WishSpot | null;
 }
 
 export type WishValidation =
@@ -24,11 +33,39 @@ export function cleanWishText(raw: string): string {
     .trim();
 }
 
+/** Maps any finite angle into [0, 2π). */
+export function normalizeAngle(angle: number): number {
+  const twoPi = Math.PI * 2;
+  return ((angle % twoPi) + twoPi) % twoPi;
+}
+
+function validateSpot(
+  raw: unknown,
+): { ok: true; value: WishSpot | null } | { ok: false; error: string } {
+  if (raw === undefined || raw === null) return { ok: true, value: null };
+  if (typeof raw !== 'object') {
+    return { ok: false, error: 'Некорректное место на ёлке' };
+  }
+  const { t, angle } = raw as { t?: unknown; angle?: unknown };
+  if (
+    typeof t !== 'number' ||
+    !Number.isFinite(t) ||
+    t < 0 ||
+    t > 1 ||
+    typeof angle !== 'number' ||
+    !Number.isFinite(angle)
+  ) {
+    return { ok: false, error: 'Некорректное место на ёлке' };
+  }
+  return { ok: true, value: { t, angle: normalizeAngle(angle) } };
+}
+
 export function validateWishInput(input: {
   text?: unknown;
   color?: unknown;
   shape?: unknown;
   badge?: unknown;
+  spot?: unknown;
 }): WishValidation {
   if (typeof input.text !== 'string') {
     return { ok: false, error: 'Текст пожелания обязателен' };
@@ -53,8 +90,16 @@ export function validateWishInput(input: {
   if (typeof badge !== 'string' || !BADGE_IDS.includes(badge)) {
     return { ok: false, error: 'Неизвестный символ клана' };
   }
+  const spot = validateSpot(input.spot);
+  if (!spot.ok) return spot;
   return {
     ok: true,
-    value: { text, color, shape: shape as Shape, badge: badge as BadgeId },
+    value: {
+      text,
+      color,
+      shape: shape as Shape,
+      badge: badge as BadgeId,
+      spot: spot.value,
+    },
   };
 }

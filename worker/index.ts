@@ -60,6 +60,8 @@ interface WishRow {
   badge: string;
   rank: string;
   slot: number;
+  spot_t: number | null;
+  spot_angle: number | null;
   hidden: number;
   created_at: string;
   updated_at: string;
@@ -202,6 +204,10 @@ function publicWish(row: WishRow): PublicWish {
     badge: (row.badge ?? 'none') as BadgeId,
     rank: asRank(row.rank),
     slot: row.slot,
+    spot:
+      row.spot_t !== null && row.spot_angle !== null
+        ? { t: row.spot_t, angle: row.spot_angle }
+        : null,
     nickname: row.display_name,
     avatarUrl: avatarUrl(row.discord_id, row.avatar),
     updatedAt: row.updated_at,
@@ -314,7 +320,7 @@ function cleanText(value: string, max: number): string {
 }
 
 function publicWishSelect(): string {
-  return `SELECT w.id, w.user_id, w.text, w.color, w.shape, w.badge, w.slot, w.hidden,
+  return `SELECT w.id, w.user_id, w.text, w.color, w.shape, w.badge, w.slot, w.spot_t, w.spot_angle, w.hidden,
                  w.created_at, w.updated_at,
                  u.display_name, u.username, u.avatar, u.discord_id, u.rank, u.banned_at
           FROM wishes w JOIN users u ON u.id = w.user_id`;
@@ -555,9 +561,10 @@ async function handleSaveWish(request: Request, env: Env, auth: { user: UserRow 
     color: body.color,
     shape: body.shape,
     badge: body.badge,
+    spot: body.spot,
   });
   if (!validation.ok) return json({ error: validation.error }, 400);
-  const { text, color, shape, badge } = validation.value;
+  const { text, color, shape, badge, spot } = validation.value;
   const user = auth.user;
   if (user.banned_at) {
     return json({ error: 'Твой аккаунт заблокирован администратором' }, 403);
@@ -572,16 +579,16 @@ async function handleSaveWish(request: Request, env: Env, auth: { user: UserRow 
     .first<{ id: number }>();
   if (existing) {
     await env.DB.prepare(
-      `UPDATE wishes SET text = ?, color = ?, shape = ?, badge = ?, updated_at = datetime('now') WHERE id = ?`,
+      `UPDATE wishes SET text = ?, color = ?, shape = ?, badge = ?, spot_t = ?, spot_angle = ?, updated_at = datetime('now') WHERE id = ?`,
     )
-      .bind(text, color, shape, badge, existing.id)
+      .bind(text, color, shape, badge, spot?.t ?? null, spot?.angle ?? null, existing.id)
       .run();
   } else {
     await env.DB.prepare(
-      `INSERT INTO wishes (user_id, text, color, shape, badge, slot)
-       VALUES (?, ?, ?, ?, ?, (SELECT COALESCE(MAX(slot), -1) + 1 FROM wishes))`,
+      `INSERT INTO wishes (user_id, text, color, shape, badge, slot, spot_t, spot_angle)
+       VALUES (?, ?, ?, ?, ?, (SELECT COALESCE(MAX(slot), -1) + 1 FROM wishes), ?, ?)`,
     )
-      .bind(user.id, text, color, shape, badge)
+      .bind(user.id, text, color, shape, badge, spot?.t ?? null, spot?.angle ?? null)
       .run();
   }
   const row = await getOwnWishRow(env, user.id);
@@ -628,6 +635,10 @@ async function handleAdminOverview(env: Env): Promise<Response> {
     badge: (row.badge ?? 'none') as BadgeId,
     rank: asRank(row.rank),
     slot: row.slot,
+    spot:
+      row.spot_t !== null && row.spot_angle !== null
+        ? { t: row.spot_t, angle: row.spot_angle }
+        : null,
     hidden: row.hidden === 1,
     nickname: row.display_name,
     username: row.username,

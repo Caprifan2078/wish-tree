@@ -258,6 +258,7 @@ function HomePage() {
               onSelect={handleSelectWish}
               onClearSelection={handleClearSelection}
               onReady={handleTreeReady}
+              onManualRotate={() => setAutoRotate(false)}
             />
           </div>
           <div className="vignette" aria-hidden="true" />
@@ -380,7 +381,7 @@ function HomePage() {
       {mode === '3d' && (
         <>
           <div className="hint-bar">
-            Крути ёлку мышью или пальцем · наведи на игрушку, чтобы прочитать пожелание
+            Крути ёлку мышью или пальцем на 360° · колесо — приблизить · наведи на игрушку, чтобы прочитать пожелание
           </div>
           <div className="controls">
             <button
@@ -546,6 +547,7 @@ function HomePage() {
         <WishModal
           myWish={myWish}
           isAdmin={user.isAdmin}
+          rank={user.rank}
           onClose={() => setModalOpen(false)}
           onSaved={(wish) => void handleSaved(wish)}
           onDeleted={() => void handleDeleted()}

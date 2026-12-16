@@ -80,6 +80,12 @@ export function rankLevel(id: string | null | undefined): number {
   return idx < 0 ? 0 : idx;
 }
 
+/** Manually picked spot on the tree: t = 0 (bottom branches) .. 1 (crown), angle in radians. */
+export interface WishSpot {
+  t: number;
+  angle: number;
+}
+
 export interface PublicWish {
   id: number;
   text: string;
@@ -88,6 +94,7 @@ export interface PublicWish {
   badge: BadgeId;
   rank: RankId;
   slot: number;
+  spot: WishSpot | null;
   nickname: string;
   avatarUrl: string | null;
   updatedAt: string;
@@ -129,6 +136,7 @@ export interface AdminWish {
   badge: BadgeId;
   rank: RankId;
   slot: number;
+  spot: WishSpot | null;
   hidden: boolean;
   nickname: string;
   username: string;

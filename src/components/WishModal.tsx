@@ -5,30 +5,67 @@ import {
   SHAPES,
   SHAPE_LABELS,
   WISH_MAX,
+  badgeInfo,
+  rankInfo,
   type BadgeId,
   type PublicWish,
+  type RankId,
   type Shape,
+  type WishSpot,
 } from '../../shared/types';
-import { charCount, validateWishInput } from '../../shared/wish';
+import { charCount, normalizeAngle, validateWishInput } from '../../shared/wish';
+import { placementForRank } from '../../shared/placement';
 import { api } from '../lib/api';
 
 interface WishModalProps {
   myWish: PublicWish | null;
   isAdmin: boolean;
+  rank?: RankId;
   onClose: () => void;
   onSaved: (wish: PublicWish) => void;
   onDeleted: () => void;
 }
 
-export default function WishModal({ myWish, isAdmin, onClose, onSaved, onDeleted }: WishModalProps) {
+const SPOT_TOP = 18;
+const SPOT_BOTTOM = 208;
+const SPOT_TIERS = [
+  { top: 146, bottom: 208, half: 84, fill: '#14513a' },
+  { top: 108, bottom: 168, half: 68, fill: '#196246' },
+  { top: 74, bottom: 130, half: 52, fill: '#1f7453' },
+  { top: 44, bottom: 94, half: 36, fill: '#268560' },
+  { top: 18, bottom: 60, half: 22, fill: '#2f966e' },
+];
+
+function spotHalfWidth(y: number): number {
+  let w = 0;
+  for (const tier of SPOT_TIERS) {
+    if (y >= tier.top && y <= tier.bottom) {
+      w = Math.max(w, tier.half * ((y - tier.top) / (tier.bottom - tier.top)));
+    }
+  }
+  return Math.max(w, 3);
+}
+
+function spotToPoint(spot: WishSpot): { x: number; y: number } {
+  const t = Math.max(0, Math.min(1, spot.t));
+  const y = SPOT_BOTTOM - t * (SPOT_BOTTOM - SPOT_TOP);
+  const x = 180 + Math.cos(spot.angle) * spotHalfWidth(y) * 0.86;
+  return { x, y };
+}
+
+export default function WishModal({ myWish, isAdmin, rank, onClose, onSaved, onDeleted }: WishModalProps) {
   const [text, setText] = useState(myWish?.text ?? '');
   const [color, setColor] = useState(myWish?.color ?? PALETTE[0].hex);
   const [shape, setShape] = useState<Shape>(myWish?.shape ?? 'ball');
   const [badge, setBadge] = useState<BadgeId>(myWish?.badge ?? 'none');
+  const [spot, setSpot] = useState<WishSpot | null>(myWish?.spot ?? null);
+  const [draggingSpot, setDraggingSpot] = useState(false);
+  const draggingSpotRef = useRef(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const spotSvgRef = useRef<SVGSVGElement>(null);
 
   const length = useMemo(() => charCount(text.trim()), [text]);
   const over = length > WISH_MAX;
@@ -48,7 +85,7 @@ export default function WishModal({ myWish, isAdmin, onClose, onSaved, onDeleted
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
-    const validation = validateWishInput({ text, color, shape, badge });
+    const validation = validateWishInput({ text, color, shape, badge, spot });
     if (!validation.ok) {
       setError(validation.error);
       return;
@@ -66,6 +103,27 @@ export default function WishModal({ myWish, isAdmin, onClose, onSaved, onDeleted
       setBusy(false);
     }
   };
+
+  const moveSpotFromPointer = (clientX: number, clientY: number) => {
+    const svg = spotSvgRef.current;
+    if (!svg) return;
+    const rect = svg.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return;
+    const px = ((clientX - rect.left) / rect.width) * 360;
+    const py = ((clientY - rect.top) / rect.height) * 240;
+    const t = Math.max(0, Math.min(1, (SPOT_BOTTOM - py) / (SPOT_BOTTOM - SPOT_TOP)));
+    const y = SPOT_BOTTOM - t * (SPOT_BOTTOM - SPOT_TOP);
+    const half = spotHalfWidth(y) * 0.86;
+    const f = Math.max(-1, Math.min(1, (px - 180) / half));
+    // Keep the ornament on the visible front half of the tree.
+    const angle = normalizeAngle(Math.PI / 2 - f * Math.PI * 0.46);
+    setSpot({ t, angle });
+  };
+
+  const autoT = placementForRank(rank ?? 'recruit', 0, 0).t;
+  const marker = spotToPoint(spot ?? { t: autoT, angle: Math.PI / 2 });
+  const markerIsAuto = spot === null;
+  const chosenBadge = badgeInfo(badge);
 
   const handleDelete = async () => {
     if (!confirmDelete) {
@@ -188,6 +246,160 @@ export default function WishModal({ myWish, isAdmin, onClose, onSaved, onDeleted
           <span className="hint">
             Гербы становятся 3D-шарами, маскоты — фигурными ёлочными игрушками. Цвет — для свечения.
           </span>
+        </div>
+
+        <div className="field-label spot-label">
+          Место на ёлке
+          <span className="spot-label-hint">перетащи шарик туда, куда хочется</span>
+        </div>
+        <div className="spot-picker">
+          <svg
+            ref={spotSvgRef}
+            className={`spot-svg ${draggingSpot ? 'is-dragging' : ''}`}
+            viewBox="0 0 360 240"
+            role="img"
+            aria-label="Выбери место для игрушки на ёлке"
+            onPointerDown={(e) => {
+              e.preventDefault();
+              try {
+                e.currentTarget.setPointerCapture(e.pointerId);
+              } catch {
+                /* synthetic or cancelled pointer */
+              }
+              draggingSpotRef.current = true;
+              setDraggingSpot(true);
+              moveSpotFromPointer(e.clientX, e.clientY);
+            }}
+            onPointerMove={(e) => {
+              if (!draggingSpotRef.current) return;
+              moveSpotFromPointer(e.clientX, e.clientY);
+            }}
+            onPointerUp={(e) => {
+              try {
+                if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+                  e.currentTarget.releasePointerCapture(e.pointerId);
+                }
+              } catch {
+                /* pointer capture was not acquired */
+              }
+              draggingSpotRef.current = false;
+              setDraggingSpot(false);
+            }}
+            onPointerCancel={() => {
+              draggingSpotRef.current = false;
+              setDraggingSpot(false);
+            }}
+          >
+            <defs>
+              <linearGradient id="spotBg" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor="#0b1730" />
+                <stop offset="100%" stopColor="#13213f" />
+              </linearGradient>
+              <radialGradient id="spotGlow">
+                <stop offset="0%" stopColor="#ffe3a0" stopOpacity="0.75" />
+                <stop offset="100%" stopColor="#ffe3a0" stopOpacity="0" />
+              </radialGradient>
+            </defs>
+            <rect x="0" y="0" width="360" height="240" rx="14" fill="url(#spotBg)" />
+            {[
+              [28, 30, 1.4],
+              [330, 44, 1.1],
+              [306, 190, 1.5],
+              [48, 186, 1.2],
+              [70, 76, 1],
+              [292, 96, 1.1],
+              [154, 196, 1.2],
+              [210, 88, 1],
+            ].map(([x, y, r], i) => (
+              <circle key={i} cx={x} cy={y} r={r} fill="#dbe8ff" opacity={0.65} />
+            ))}
+            <ellipse cx="180" cy="216" rx="95" ry="16" fill="#060c1a" opacity="0.6" />
+            <rect x="169" y="198" width="22" height="24" rx="4" fill="#5a351c" />
+            <polygon points="180,8 188,42 172,42" fill="#f6c453" />
+            <polygon
+              points="180,8 188,42 180,42"
+              fill="#fff2bd"
+            />
+            {SPOT_TIERS.map((tier, i) => (
+              <polygon
+                key={i}
+                points={`180,${tier.top} ${180 - tier.half},${tier.bottom} ${180 + tier.half},${tier.bottom}`}
+                fill={tier.fill}
+                stroke="#0b3224"
+                strokeWidth="2"
+                strokeLinejoin="round"
+              />
+            ))}
+            {/* snow sprigs */}
+            {[
+              [122, 194, 5],
+              [144, 172, 4],
+              [228, 186, 5],
+              [246, 152, 4],
+              [156, 124, 3.5],
+              [214, 112, 3.5],
+              [164, 78, 3],
+              [202, 66, 3],
+              [176, 40, 2.5],
+              [90, 90, 1.6],
+              [66, 126, 1.4],
+              [284, 76, 1.6],
+              [300, 120, 1.4],
+              [40, 152, 1.2],
+              [326, 158, 1.2],
+            ].map(([x, y, r], i) => (
+              <circle key={i} cx={x} cy={y} r={r} fill="#f6c453" opacity={0.85} />
+            ))}
+            <g
+              transform={`translate(${marker.x} ${marker.y})`}
+              pointerEvents="none"
+              opacity={markerIsAuto ? 0.72 : 1}
+            >
+              <circle r="28" fill="url(#spotGlow)" />
+              <line x1="0" y1="-26" x2="0" y2="-11" stroke="#f6c453" strokeWidth="2" />
+              <circle
+                r="13"
+                fill={color}
+                stroke={markerIsAuto ? '#ffe3a0' : '#fff3c4'}
+                strokeWidth="2.2"
+                strokeDasharray={markerIsAuto ? '3 3' : undefined}
+              />
+              <ellipse cx="-4" cy="-4" rx="4" ry="2.6" fill="#ffffff" opacity="0.55" />
+              {chosenBadge.image && (
+                <image
+                  href={chosenBadge.image}
+                  x="-15"
+                  y="-15"
+                  width="30"
+                  height="30"
+                  preserveAspectRatio="xMidYMid meet"
+                />
+              )}
+              {!chosenBadge.image && shape === 'star' && (
+                <text x="0" y="4.5" textAnchor="middle" fontSize="14" fill="#fff7d6">
+                  ★
+                </text>
+              )}
+              {!chosenBadge.image && shape === 'crystal' && (
+                <polygon points="0,-7 5,0 0,7 -5,0" fill="#ffffff" opacity="0.65" />
+              )}
+            </g>
+          </svg>
+          <div className="spot-meta">
+            <span className="spot-status">
+              {spot
+                ? `Твоё место: ${Math.round(spot.t * 100)}% от основания`
+                : `Пока автоматически по рангу${rank ? ` · ${rankInfo(rank).label}` : ''}`}
+            </span>
+            <button
+              type="button"
+              className="btn btn-ghost btn-tiny"
+              onClick={() => setSpot(null)}
+              disabled={!spot || busy}
+            >
+              Авто по рангу
+            </button>
+          </div>
         </div>
 
         {error && <div className="form-error">{error}</div>}
