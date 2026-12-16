@@ -186,7 +186,7 @@ export default function WishModal({ myWish, isAdmin, onClose, onSaved, onDeleted
         </div>
         <div className="field-meta">
           <span className="hint">
-            Значок появится на игрушке и в карточке пожелания — как герб на ёлке клана.
+            Символ клана превращает пожелание в новогодний медальон. Цвет остаётся для свечения.
           </span>
         </div>
 

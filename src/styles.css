@@ -672,7 +672,7 @@ button:disabled {
   overflow-wrap: anywhere;
   overflow-y: auto;
   scrollbar-width: thin;
-  scrollbar-color: rgba(246, 196, 83, 0.4) transparent;
+  scrollbar-color: rgba(246, 196, 83, 0.45) transparent;
 }
 
 .wish-panel-foot {
@@ -725,6 +725,7 @@ button:disabled {
   animation: modal-in 0.25s cubic-bezier(0.2, 0.9, 0.25, 1.05) both;
   user-select: text;
   scrollbar-width: thin;
+  scrollbar-color: rgba(246, 196, 83, 0.45) transparent;
 }
 
 @keyframes modal-in {
@@ -1906,17 +1907,28 @@ button:disabled {
 }
 
 .flat-badge-visual {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 46px;
-  height: 46px;
-  border-radius: 13px;
-  overflow: hidden;
-  border: 2px solid rgba(255, 226, 154, 0.92);
-  background: #f7efe0;
-  box-shadow: 0 5px 14px rgba(0, 0, 0, 0.45), 0 0 16px var(--c);
-  transform: rotate(-3deg);
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: transparent;
+  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.5));
+}
+
+.flat-badge-visual::after {
+  content: '';
+  position: absolute;
+  top: -5px;
+  left: 50%;
+  width: 11px;
+  height: 8px;
+  transform: translateX(-50%);
+  border-radius: 3px 3px 1px 1px;
+  background: linear-gradient(#ffe9ad, #d99a2b);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
 }
 
 .flat-badge-visual img {
@@ -1924,6 +1936,7 @@ button:disabled {
   height: 100%;
   object-fit: contain;
   display: block;
+  border-radius: 50%;
 }
 
 .flat-ball-visual.large {
@@ -2165,13 +2178,15 @@ button:disabled {
   box-shadow: 0 34px 90px rgba(0, 0, 0, 0.65);
   animation: modal-in 0.25s cubic-bezier(0.2, 0.9, 0.25, 1.05) both;
   user-select: text;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(246, 196, 83, 0.45) transparent;
 }
 
 .detail-panel-badge {
-  width: 112px;
-  height: 112px;
-  border-radius: 20px;
-  padding: 4px;
+  width: 124px;
+  height: 124px;
+  border-radius: 50%;
+  padding: 0;
 }
 
 /* ------------------------------ Clan badges in UI ------------------------------ */
@@ -2223,8 +2238,9 @@ button:disabled {
 
 .badge-option img {
   object-fit: contain;
-  background: #f7efe0;
+  background: transparent;
   display: block;
+  filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.4));
 }
 
 .badge-none-glyph {
@@ -2238,34 +2254,33 @@ button:disabled {
 }
 
 .tip-badge {
-  width: 38px;
-  height: 38px;
+  width: 44px;
+  height: 44px;
   object-fit: contain;
-  border-radius: 10px;
-  border: 1.5px solid rgba(246, 196, 83, 0.7);
-  background: #f7efe0;
+  border-radius: 50%;
+  background: transparent;
   flex: 0 0 auto;
+  filter: drop-shadow(0 0 8px rgba(246, 196, 83, 0.45));
 }
 
 .panel-badge {
   align-self: flex-start;
-  width: 92px;
-  height: 92px;
+  width: 112px;
+  height: 112px;
   object-fit: contain;
-  border-radius: 16px;
-  border: 2px solid rgba(246, 196, 83, 0.6);
-  background: #f7efe0;
-  padding: 3px;
-  margin-top: 14px;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  border-radius: 50%;
+  background: transparent;
+  padding: 0;
+  margin-top: 16px;
+  filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.45)) drop-shadow(0 0 12px rgba(246, 196, 83, 0.25));
 }
 
 .admin-badge-mini {
-  width: 18px;
-  height: 18px;
+  width: 22px;
+  height: 22px;
   object-fit: contain;
-  border-radius: 4px;
-  background: #f7efe0;
+  border-radius: 50%;
+  background: transparent;
   vertical-align: middle;
 }
 
@@ -2360,12 +2375,12 @@ button:disabled {
     border-radius: 22px;
   }
   .detail-panel-badge {
-    width: 94px;
-    height: 94px;
+    width: 104px;
+    height: 104px;
   }
   .panel-badge {
-    width: 76px;
-    height: 76px;
+    width: 88px;
+    height: 88px;
   }
 }
 

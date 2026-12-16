@@ -191,7 +191,7 @@ export default function AdminPage() {
               : 'Чтобы управлять ёлкой, войди как администратор.'}
           </div>
           <div className="admin-center-actions">
-            <a className="btn btn-primary" href="/api/auth/login">
+            <a className="btn btn-primary" href="/api/auth/login?next=%2Fadmin">
               Войти через Discord
             </a>
             {devMode && (

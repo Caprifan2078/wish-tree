@@ -27,6 +27,7 @@ export interface Env {
 
 const SESSION_COOKIE = 'wt_session';
 const STATE_COOKIE = 'wt_oauth_state';
+const NEXT_COOKIE = 'wt_oauth_next';
 const SESSION_TTL_DAYS = 7;
 const DISCORD_API = 'https://discord.com/api/v10';
 
@@ -311,15 +312,13 @@ async function handleBootstrap(env: Env, auth: { user: UserRow } | null): Promis
 }
 
 async function handleLogin(request: Request, env: Env): Promise<Response> {
+  const url = new URL(request.url);
   const clientId = env.DISCORD_CLIENT_ID?.trim();
   if (!clientId) {
-    if (env.DEV_AUTH === '1') {
-      return redirect('/?auth=unconfigured');
-    }
     return redirect('/?auth=unconfigured');
   }
   const state = randomToken(24);
-  const redirectUri = `${new URL(request.url).origin}/api/auth/callback`;
+  const redirectUri = `${url.origin}/api/auth/callback`;
   const params = new URLSearchParams({
     client_id: clientId,
     response_type: 'code',
@@ -327,9 +326,12 @@ async function handleLogin(request: Request, env: Env): Promise<Response> {
     scope: 'identify guilds.members.read',
     state,
   });
-  return redirect(`https://discord.com/oauth2/authorize?${params.toString()}`, [
-    cookieString(request, STATE_COOKIE, state, { maxAge: 600 }),
-  ]);
+  const cookies = [cookieString(request, STATE_COOKIE, state, { maxAge: 600 })];
+  const nextParam = url.searchParams.get('next');
+  if (nextParam && nextParam.startsWith('/') && !nextParam.startsWith('//')) {
+    cookies.push(cookieString(request, NEXT_COOKIE, nextParam, { maxAge: 600 }));
+  }
+  return redirect(`https://discord.com/oauth2/authorize?${params.toString()}`, cookies);
 }
 
 async function upsertUser(
@@ -371,19 +373,27 @@ async function upsertUser(
 
 async function handleCallback(request: Request, env: Env): Promise<Response> {
   const url = new URL(request.url);
-  const clearState = cookieString(request, STATE_COOKIE, '', { maxAge: 0 });
+  const clearOAuth = [
+    cookieString(request, STATE_COOKIE, '', { maxAge: 0 }),
+    cookieString(request, NEXT_COOKIE, '', { maxAge: 0 }),
+  ];
+  const nextParam = getCookie(request, NEXT_COOKIE);
+  const safeNext =
+    nextParam && nextParam.startsWith('/') && !nextParam.startsWith('//')
+      ? nextParam
+      : '/?auth=ok';
   const code = url.searchParams.get('code');
   const state = url.searchParams.get('state');
   const cookieState = getCookie(request, STATE_COOKIE);
   if (!code || !state || !cookieState || state !== cookieState) {
-    return redirect('/?auth=error', [clearState]);
+    return redirect('/?auth=error', clearOAuth);
   }
   const clientId = env.DISCORD_CLIENT_ID?.trim();
   const clientSecret = env.DISCORD_CLIENT_SECRET?.trim();
   const guildId = env.DISCORD_GUILD_ID?.trim();
   const roleId = env.DISCORD_ROLE_ID?.trim();
   if (!clientId || !clientSecret || !guildId || !roleId) {
-    return redirect('/?auth=error', [clearState]);
+    return redirect('/?auth=error', clearOAuth);
   }
 
   try {
@@ -399,17 +409,17 @@ async function handleCallback(request: Request, env: Env): Promise<Response> {
         redirect_uri: redirectUri,
       }),
     });
-    if (!tokenRes.ok) return redirect('/?auth=error', [clearState]);
+    if (!tokenRes.ok) return redirect('/?auth=error', clearOAuth);
     const tokenData = (await tokenRes.json()) as { access_token?: string };
     const accessToken = tokenData.access_token;
-    if (!accessToken) return redirect('/?auth=error', [clearState]);
+    if (!accessToken) return redirect('/?auth=error', clearOAuth);
 
     const authHeaders = { Authorization: `Bearer ${accessToken}` };
     const [userRes, memberRes] = await Promise.all([
       fetch(`${DISCORD_API}/users/@me`, { headers: authHeaders }),
       fetch(`${DISCORD_API}/users/@me/guilds/${guildId}/member`, { headers: authHeaders }),
     ]);
-    if (!userRes.ok || !memberRes.ok) return redirect('/?auth=denied', [clearState]);
+    if (!userRes.ok || !memberRes.ok) return redirect('/?auth=denied', clearOAuth);
 
     const profile = (await userRes.json()) as {
       id: string;
@@ -419,7 +429,7 @@ async function handleCallback(request: Request, env: Env): Promise<Response> {
     };
     const member = (await memberRes.json()) as { roles?: string[] };
     const roles = Array.isArray(member.roles) ? member.roles : [];
-    if (!roles.includes(roleId)) return redirect('/?auth=denied', [clearState]);
+    if (!roles.includes(roleId)) return redirect('/?auth=denied', clearOAuth);
 
     const adminIds = new Set(
       (env.ADMIN_DISCORD_IDS ?? '')
@@ -438,10 +448,10 @@ async function handleCallback(request: Request, env: Env): Promise<Response> {
       isAdmin,
     });
     const sessionCookie = await createSession(request, env, row.id);
-    return redirect('/?auth=ok', [clearState, sessionCookie]);
+    return redirect(safeNext, [...clearOAuth, sessionCookie]);
   } catch (err) {
     console.error('OAuth callback failed', err);
-    return redirect('/?auth=error', [clearState]);
+    return redirect('/?auth=error', clearOAuth);
   }
 }
 

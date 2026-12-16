@@ -22,11 +22,11 @@ export const SHAPE_LABELS: Record<Shape, string> = {
 
 export const CLAN_BADGES = [
   { id: 'none', label: 'Без символа', image: null },
-  { id: 'crest', label: 'Герб клана', image: '/clan/crest.webp' },
-  { id: 'festive', label: 'Зимний герб', image: '/clan/crest-festive.webp' },
-  { id: 'elephant', label: 'Слон', image: '/clan/elephant.webp' },
-  { id: 'horse', label: 'Конь', image: '/clan/horse.webp' },
-  { id: 'boar', label: 'Кабан', image: '/clan/boar.webp' },
+  { id: 'crest', label: 'Герб клана', image: '/clan/ornament-crest.webp' },
+  { id: 'festive', label: 'Зимний герб', image: '/clan/ornament-festive.webp' },
+  { id: 'elephant', label: 'Слон', image: '/clan/ornament-elephant.webp' },
+  { id: 'horse', label: 'Конь', image: '/clan/ornament-horse.webp' },
+  { id: 'boar', label: 'Кабан', image: '/clan/ornament-boar.webp' },
 ] as const;
 
 export type BadgeId = (typeof CLAN_BADGES)[number]['id'];
