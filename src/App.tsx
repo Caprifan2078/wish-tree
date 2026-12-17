@@ -89,33 +89,41 @@ function HomePage() {
     return () => window.clearTimeout(timer);
   }, [sceneReady]);
 
+  const roomWishes = useMemo(() => data?.roomWishes ?? [], [data]);
+  const activeWishes = scene === 'room' ? roomWishes : (data?.wishes ?? []);
+  const activeMyWish = scene === 'room' ? (data?.myRoomWish ?? null) : (data?.myWish ?? null);
+
   const selectedWish = useMemo(
-    () => data?.wishes.find((w) => w.id === selectedId) ?? null,
-    [data, selectedId],
+    () => activeWishes.find((w) => w.id === selectedId) ?? null,
+    [activeWishes, selectedId],
   );
 
   useEffect(() => {
-    if (selectedId !== null && data && !data.wishes.some((w) => w.id === selectedId)) {
+    if (selectedId !== null && data && !activeWishes.some((w) => w.id === selectedId)) {
       setSelectedId(null);
     }
-  }, [data, selectedId]);
+  }, [data, activeWishes, selectedId]);
 
   const handleSaved = useCallback(
     async (wish: PublicWish) => {
       setModalOpen(false);
       await refresh();
       setSelectedId(wish.id);
-      setToast('✨ Игрушка повешена на ёлку! Пусть желание сбудется.');
+      setToast(
+        scene === 'room'
+          ? '✨ Поздравление оставлено на домашней ёлке!'
+          : '✨ Игрушка повешена на ёлку! Пусть желание сбудется.',
+      );
     },
-    [refresh],
+    [refresh, scene],
   );
 
   const handleDeleted = useCallback(async () => {
     setModalOpen(false);
     setSelectedId(null);
     await refresh();
-    setToast('Игрушка убрана с ёлки.');
-  }, [refresh]);
+    setToast(scene === 'room' ? 'Поздравление убрано из зала.' : 'Игрушка убрана с ёлки.');
+  }, [refresh, scene]);
 
   const handleLogout = async () => {
     setBusyLogout(true);
@@ -196,13 +204,22 @@ function HomePage() {
   let ctaLabel: string;
   let ctaDisabled = false;
   if (!user) {
-    ctaLabel = devMode ? 'Войти и повесить игрушку' : 'Войти через Discord';
+    ctaLabel =
+      scene === 'room'
+        ? devMode
+          ? 'Войти и оставить поздравление'
+          : 'Войти через Discord'
+        : devMode
+          ? 'Войти и повесить игрушку'
+          : 'Войти через Discord';
   } else if (user.banned) {
     ctaLabel = 'Аккаунт заблокирован';
     ctaDisabled = true;
   } else if (!settings.submissionsOpen && !user.isAdmin) {
     ctaLabel = 'Приём пожеланий закрыт';
     ctaDisabled = true;
+  } else if (scene === 'room') {
+    ctaLabel = activeMyWish ? 'Изменить поздравление' : 'Оставить поздравление';
   } else {
     ctaLabel = myWish ? 'Изменить моё пожелание' : 'Повесить игрушку';
   }
@@ -216,7 +233,7 @@ function HomePage() {
     setModalOpen(true);
   };
 
-  const suggestedSlot = data.wishes.reduce((max, w) => Math.max(max, w.slot), -1) + 1;
+  const suggestedSlot = activeWishes.reduce((max, w) => Math.max(max, w.slot), -1) + 1;
 
   return (
     <div className="home mode-3d">
@@ -229,7 +246,7 @@ function HomePage() {
       </div>
       <div className={`scene-wrap ${hover ? 'is-hovering' : ''} scene-${scene}`}>
         <TreeScene
-          wishes={scene === 'room' ? [] : data.wishes}
+          wishes={activeWishes}
           scene={scene}
           snow={snow}
           selectedId={selectedId}
@@ -313,24 +330,31 @@ function HomePage() {
         </div>
       )}
 
-      {scene === 'square' ? (
-        <div className="cta-dock">
-          <button className="btn btn-primary btn-cta" onClick={handleCta} disabled={ctaDisabled}>
-            {ctaLabel}
-          </button>
-          {data.wishes.length > 0 && (
-            <div className="wish-counter">
-              {data.stats.wishes} {pluralWishes(data.stats.wishes)} на ёлке
-              {user && myWish && !myWish.hidden ? ' · твоя игрушка уже там' : ''}
-            </div>
-          )}
-        </div>
-      ) : (
+      <div className="cta-dock">
+        <button className="btn btn-primary btn-cta" onClick={handleCta} disabled={ctaDisabled}>
+          {ctaLabel}
+        </button>
+        {scene === 'square' && data.wishes.length > 0 && (
+          <div className="wish-counter">
+            {data.stats.wishes} {pluralWishes(data.stats.wishes)} на ёлке
+            {user && myWish && !myWish.hidden ? ' · твоя игрушка уже там' : ''}
+          </div>
+        )}
+        {scene === 'room' && (
+          <div className="wish-counter">
+            В Каминном зале: {roomWishes.length}{' '}
+            {pluralCongrats(roomWishes.length)}
+            {user && activeMyWish ? ' · твоё поздравление уже там' : ''}
+          </div>
+        )}
+      </div>
+
+      {scene === 'room' && (
         <>
           {eggNotice && (
             <div className="easter-banner" role="status">
               <span className="easter-banner-title">🎉 Пасхалка!</span>
-              <span>Ты нашёл Каминный зал — заходи погреться у камина.</span>
+              <span>Ты нашёл Каминный зал — оставь здесь ещё одно поздравление на домашней ёлке.</span>
             </div>
           )}
           <button type="button" className="btn btn-primary room-exit" onClick={handleLeaveRoom}>
@@ -362,7 +386,7 @@ function HomePage() {
           <p className="wish-panel-text">{selectedWish.text}</p>
           <div className="wish-panel-foot">
             <span className="wish-panel-name">{selectedWish.nickname}</span>
-            {myWish && myWish.id === selectedWish.id && (
+            {activeMyWish && activeMyWish.id === selectedWish.id && (
               <button className="btn btn-ghost btn-small" onClick={() => setModalOpen(true)}>
                 Изменить
               </button>
@@ -377,11 +401,12 @@ function HomePage() {
         </div>
       )}
 
-      {modalOpen && scene === 'square' && user && canWrite && (
+      {modalOpen && user && canWrite && (
         <WishModal
-          myWish={myWish}
+          myWish={activeMyWish}
           isAdmin={user.isAdmin}
-          slot={myWish?.slot ?? suggestedSlot}
+          slot={activeMyWish?.slot ?? suggestedSlot}
+          variant={scene === 'room' ? 'room' : 'main'}
           defaultNickname={user.nickname}
           onClose={() => setModalOpen(false)}
           onSaved={(wish) => void handleSaved(wish)}
@@ -398,6 +423,14 @@ function pluralWishes(n: number): string {
   if (mod10 === 1 && mod100 !== 11) return 'пожелание';
   if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return 'пожелания';
   return 'пожеланий';
+}
+
+function pluralCongrats(n: number): string {
+  const mod10 = n % 10;
+  const mod100 = n % 100;
+  if (mod10 === 1 && mod100 !== 11) return 'поздравление';
+  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return 'поздравления';
+  return 'поздравлений';
 }
 
 export default function App() {

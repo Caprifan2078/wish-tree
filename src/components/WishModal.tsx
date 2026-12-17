@@ -20,6 +20,7 @@ interface WishModalProps {
   myWish: PublicWish | null;
   isAdmin: boolean;
   slot?: number;
+  variant?: 'main' | 'room';
   defaultNickname?: string;
   onClose: () => void;
   onSaved: (wish: PublicWish) => void;
@@ -63,7 +64,18 @@ function markerStarPoints(outer = 16, inner = 7): string {
   return pts.join(' ');
 }
 
-export default function WishModal({ myWish, isAdmin, slot, defaultNickname, onClose, onSaved, onDeleted }: WishModalProps) {
+export default function WishModal({
+  myWish,
+  isAdmin,
+  slot,
+  variant = 'main',
+  defaultNickname,
+  onClose,
+  onSaved,
+  onDeleted,
+}: WishModalProps) {
+  const isRoom = variant === 'room';
+  const endpoint = isRoom ? '/api/room-wishes/me' : '/api/wishes/me';
   const [nickname, setNickname] = useState(myWish?.nickname ?? defaultNickname ?? '');
   const [text, setText] = useState(myWish?.text ?? '');
   const [color, setColor] = useState(myWish?.color ?? PALETTE[0].hex);
@@ -103,7 +115,7 @@ export default function WishModal({ myWish, isAdmin, slot, defaultNickname, onCl
     }
     setBusy(true);
     try {
-      const result = await api<{ wish: PublicWish }>('/api/wishes/me', {
+      const result = await api<{ wish: PublicWish }>(endpoint, {
         method: 'PUT',
         body: JSON.stringify(validation.value),
       });
@@ -144,10 +156,10 @@ export default function WishModal({ myWish, isAdmin, slot, defaultNickname, onCl
     setBusy(true);
     setError(null);
     try {
-      await api('/api/wishes/me', { method: 'DELETE' });
+      await api(endpoint, { method: 'DELETE' });
       onDeleted();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Не удалось убрать игрушку');
+      setError(err instanceof Error ? err.message : isRoom ? 'Не удалось убрать поздравление' : 'Не удалось убрать игрушку');
       setBusy(false);
     }
   };
@@ -158,13 +170,25 @@ export default function WishModal({ myWish, isAdmin, slot, defaultNickname, onCl
         <button type="button" className="icon-btn modal-close" onClick={onClose} aria-label="Закрыть">
           ✕
         </button>
-        <div className="modal-kicker">{myWish ? 'Твоя игрушка на ёлке' : 'Новогоднее желание'}</div>
-        <h2 className="modal-title">{myWish ? 'Изменить пожелание' : 'Повесить игрушку'}</h2>
+        <div className="modal-kicker">
+          {isRoom ? (myWish ? 'Твоё поздравление в зале' : 'Каминный зал') : myWish ? 'Твоя игрушка на ёлке' : 'Новогоднее желание'}
+        </div>
+        <h2 className="modal-title">
+          {isRoom
+            ? myWish
+              ? 'Изменить поздравление'
+              : 'Оставить поздравление'
+            : myWish
+              ? 'Изменить пожелание'
+              : 'Повесить игрушку'}
+        </h2>
         <p className="modal-sub">
-          Напиши, чего ждёшь от следующего года. Пожелание увидят все гости ёлки.
+          {isRoom
+            ? 'Ты нашёл пасхалку — оставь тёплое поздравление на домашней ёлке. Его увидят те, кто тоже заглянет в Каминный зал.'
+            : 'Напиши, чего ждёшь от следующего года. Пожелание увидят все гости ёлки.'}
         </p>
 
-        {myWish?.hidden && (
+        {myWish?.hidden && !isRoom && (
           <div className="form-note">
             Пожелание скрыто модератором — после изменения оно останется скрытым до решения админа.
           </div>
@@ -188,14 +212,16 @@ export default function WishModal({ myWish, isAdmin, slot, defaultNickname, onCl
           spellCheck={false}
         />
         <div className="field-meta">
-          <span className="hint">Так тебя увидят гости ёлки рядом с пожеланием</span>
+          <span className="hint">
+            {isRoom ? 'Так тебя увидят гости Каминного зала' : 'Так тебя увидят гости ёлки рядом с пожеланием'}
+          </span>
           <span className="counter">
             {Array.from(nickname.trim()).length} / {NICKNAME_MAX}
           </span>
         </div>
 
         <label className="field-label" htmlFor="wish-text">
-          Пожелание
+          {isRoom ? 'Поздравление' : 'Пожелание'}
         </label>
         <textarea
           id="wish-text"
@@ -206,7 +232,11 @@ export default function WishModal({ myWish, isAdmin, slot, defaultNickname, onCl
             setText(e.target.value);
             setError(null);
           }}
-          placeholder="Например: пусть новый год принесёт больше тёплых встреч, путешествий и поводов улыбаться…"
+          placeholder={
+            isRoom
+              ? 'Например: с Новым годом! Пусть он принесёт тепло, удачу и побольше поводов для радости…'
+              : 'Например: пусть новый год принесёт больше тёплых встреч, путешествий и поводов улыбаться…'
+          }
           rows={6}
           spellCheck
         />
@@ -455,7 +485,7 @@ export default function WishModal({ myWish, isAdmin, slot, defaultNickname, onCl
               onClick={handleDelete}
               disabled={busy}
             >
-              {confirmDelete ? 'Точно убрать?' : 'Убрать с ёлки'}
+              {confirmDelete ? 'Точно убрать?' : isRoom ? 'Убрать из зала' : 'Убрать с ёлки'}
             </button>
           )}
           <span className="flex-spacer" />
@@ -463,7 +493,13 @@ export default function WishModal({ myWish, isAdmin, slot, defaultNickname, onCl
             Отмена
           </button>
           <button type="submit" className="btn btn-primary" disabled={busy || over}>
-            {busy ? 'Сохраняю…' : myWish ? 'Сохранить' : 'Повесить на ёлку'}
+            {busy
+              ? 'Сохраняю…'
+              : myWish
+                ? 'Сохранить'
+                : isRoom
+                  ? 'Оставить поздравление'
+                  : 'Повесить на ёлку'}
           </button>
         </div>
       </form>

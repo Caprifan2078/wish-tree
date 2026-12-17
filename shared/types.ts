@@ -123,7 +123,9 @@ export interface Bootstrap {
   user: SessionUser | null;
   devMode: boolean;
   wishes: PublicWish[];
+  roomWishes?: PublicWish[];
   myWish: PublicWish | null;
+  myRoomWish?: PublicWish | null;
   settings: PublicSettings;
   stats: { wishes: number; people: number };
 }

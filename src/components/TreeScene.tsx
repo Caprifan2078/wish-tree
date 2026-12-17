@@ -1752,6 +1752,7 @@ interface TreeSceneProps {
 }
 
 const HOME_TARGET: [number, number, number] = [0, 4.1, 0];
+const ROOM_TREE_SCALE = 0.82;
 
 interface CameraFlight {
   fromPos: THREE.Vector3;
@@ -1845,10 +1846,12 @@ function CameraDirector({
       if (focusInteracting) return;
       const k = 1 - Math.exp(-delta * 4.2);
       const rot = treeRef.current?.rotation.y ?? 0;
-      const wx = selectedPlacement.x * Math.cos(rot) + selectedPlacement.z * Math.sin(rot);
-      const wz = -selectedPlacement.x * Math.sin(rot) + selectedPlacement.z * Math.cos(rot);
-      targetVec.set(wx * 0.82, selectedPlacement.y, wz * 0.62);
-      posVec.set(wx * 0.82, selectedPlacement.y + 1.25, wz + 9.3);
+      const scale = scene === 'room' ? ROOM_TREE_SCALE : 1;
+      const wx = (selectedPlacement.x * Math.cos(rot) + selectedPlacement.z * Math.sin(rot)) * scale;
+      const wz = (-selectedPlacement.x * Math.sin(rot) + selectedPlacement.z * Math.cos(rot)) * scale;
+      const wy = selectedPlacement.y * scale;
+      targetVec.set(wx * 0.82, wy, wz * 0.62);
+      posVec.set(wx * 0.82, wy + 1.25, wz + 9.3);
       controls.target.lerp(targetVec, k);
       camera.position.lerp(posVec, k);
       camera.lookAt(controls.target);
@@ -2262,7 +2265,7 @@ function SceneContent({
           <MedievalSquareMemo onEnterRoom={onEnterRoom} />
         </>
       )}
-      <group ref={treeRef} scale={inRoom ? 0.82 : 1}>
+      <group ref={treeRef} scale={inRoom ? ROOM_TREE_SCALE : 1}>
         <TreeTrunkMemo />
         <DetailedTreeMemo />
         <FrostDustMemo />
@@ -2281,7 +2284,7 @@ function SceneContent({
           onSelect={handleSelect}
         />
       </group>
-      <group scale={inRoom ? 0.82 : 1}>
+      <group scale={inRoom ? ROOM_TREE_SCALE : 1}>
         <GiftsMemo />
         <UnderTreeToysMemo />
       </group>

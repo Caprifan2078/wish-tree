@@ -362,26 +362,49 @@ async function getOwnWishRow(env: Env, userId: number): Promise<WishRow | null> 
     .first<WishRow>();
 }
 
+function roomWishSelect(): string {
+  return `SELECT w.id, w.user_id, w.text, w.color, w.shape, w.badge, w.nickname, w.id AS slot, w.spot_t, w.spot_angle, w.hidden,
+                 w.created_at, w.updated_at,
+                 u.display_name, u.username, u.avatar, u.discord_id, u.rank, u.banned_at
+          FROM room_wishes w JOIN users u ON u.id = w.user_id`;
+}
+
+async function getOwnRoomWishRow(env: Env, userId: number): Promise<WishRow | null> {
+  return env.DB.prepare(`${roomWishSelect()} WHERE w.user_id = ?`)
+    .bind(userId)
+    .first<WishRow>();
+}
+
 async function handleBootstrap(env: Env, auth: { user: UserRow } | null): Promise<Response> {
   const rows = await env.DB.prepare(
     `${publicWishSelect()} WHERE w.hidden = 0 AND u.banned_at IS NULL ORDER BY w.slot ASC`,
   ).all<WishRow>();
   const wishes = (rows.results ?? []).map(publicWish);
+  const roomRows = await env.DB.prepare(
+    `${roomWishSelect()} WHERE w.hidden = 0 AND u.banned_at IS NULL ORDER BY w.id ASC`,
+  ).all<WishRow>();
+  const roomWishes = (roomRows.results ?? []).map(publicWish);
   const settings = await loadSettings(env);
   const myRow = auth ? await getOwnWishRow(env, auth.user.id) : null;
   const myWish = myRow ? { ...publicWish(myRow), hidden: myRow.hidden === 1 } : null;
+  const myRoomRow = auth ? await getOwnRoomWishRow(env, auth.user.id) : null;
+  const myRoomWish = myRoomRow ? { ...publicWish(myRoomRow), hidden: myRoomRow.hidden === 1 } : null;
   const body: {
     user: SessionUser | null;
     devMode: boolean;
     wishes: PublicWish[];
+    roomWishes: PublicWish[];
     myWish: (PublicWish & { hidden?: boolean }) | null;
+    myRoomWish: (PublicWish & { hidden?: boolean }) | null;
     settings: PublicSettings;
     stats: { wishes: number; people: number };
   } = {
     user: auth ? sessionUser(auth.user) : null,
     devMode: env.DEV_AUTH === '1',
     wishes,
+    roomWishes,
     myWish,
+    myRoomWish,
     settings,
     stats: { wishes: wishes.length, people: new Set(wishes.map((w) => w.slot)).size },
   };
@@ -636,6 +659,54 @@ async function handleDeleteOwnWish(env: Env, auth: { user: UserRow }): Promise<R
   return json({ ok: true });
 }
 
+async function handleSaveRoomWish(request: Request, env: Env, auth: { user: UserRow }): Promise<Response> {
+  const body = await readJson(request);
+  if (!body) return json({ error: 'Некорректный запрос' }, 400);
+  const validation = validateWishInput({
+    nickname: body.nickname,
+    text: body.text,
+    color: body.color,
+    shape: body.shape,
+    badge: body.badge,
+    spot: body.spot,
+  });
+  if (!validation.ok) return json({ error: validation.error }, 400);
+  const { nickname, text, color, shape, badge, spot } = validation.value;
+  const user = auth.user;
+  if (user.banned_at) {
+    return json({ error: 'Твой аккаунт заблокирован администратором' }, 403);
+  }
+  const settings = await loadSettings(env);
+  if (!settings.submissionsOpen && user.is_admin !== 1) {
+    return json({ error: 'Приём пожеланий сейчас закрыт' }, 403);
+  }
+  const existing = await env.DB.prepare('SELECT id FROM room_wishes WHERE user_id = ?')
+    .bind(user.id)
+    .first<{ id: number }>();
+  if (existing) {
+    await env.DB.prepare(
+      `UPDATE room_wishes SET nickname = ?, text = ?, color = ?, shape = ?, badge = ?, spot_t = ?, spot_angle = ?, updated_at = datetime('now') WHERE id = ?`,
+    )
+      .bind(nickname, text, color, shape, badge, spot?.t ?? null, spot?.angle ?? null, existing.id)
+      .run();
+  } else {
+    await env.DB.prepare(
+      `INSERT INTO room_wishes (user_id, nickname, text, color, shape, badge, spot_t, spot_angle)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    )
+      .bind(user.id, nickname, text, color, shape, badge, spot?.t ?? null, spot?.angle ?? null)
+      .run();
+  }
+  const row = await getOwnRoomWishRow(env, user.id);
+  if (!row) return json({ error: 'Не удалось сохранить поздравление' }, 500);
+  return json({ wish: { ...publicWish(row), hidden: row.hidden === 1 } });
+}
+
+async function handleDeleteOwnRoomWish(env: Env, auth: { user: UserRow }): Promise<Response> {
+  await env.DB.prepare('DELETE FROM room_wishes WHERE user_id = ?').bind(auth.user.id).run();
+  return json({ ok: true });
+}
+
 async function handleAdminOverview(env: Env): Promise<Response> {
   const [wishesRes, usersRes, settings, auditRes] = await Promise.all([
     env.DB.prepare(`${publicWishSelect()} ORDER BY w.slot ASC`).all<WishRow>(),
@@ -885,6 +956,13 @@ async function handleApi(request: Request, env: Env, url: URL): Promise<Response
     if (!auth) return json({ error: 'Нужно войти через Discord' }, 401);
     if (method === 'PUT') return handleSaveWish(request, env, auth);
     return handleDeleteOwnWish(env, auth);
+  }
+
+  if (path === '/api/room-wishes/me' && (method === 'PUT' || method === 'DELETE')) {
+    if (!checkOrigin(request, env)) return json({ error: 'Forbidden' }, 403);
+    if (!auth) return json({ error: 'Нужно войти через Discord' }, 401);
+    if (method === 'PUT') return handleSaveRoomWish(request, env, auth);
+    return handleDeleteOwnRoomWish(env, auth);
   }
 
   if (path.startsWith('/api/admin/')) {

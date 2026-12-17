@@ -2862,3 +2862,17 @@ button:disabled {
     bottom: 18px;
   }
 }
+
+/* Keep the room exit button on the left so it never overlaps the room CTA */
+.room-exit {
+  left: 24px;
+  transform: none;
+}
+@media (max-width: 680px) {
+  .room-exit {
+    left: 12px;
+    bottom: 86px;
+    padding: 10px 16px;
+    font-size: 13px;
+  }
+}
