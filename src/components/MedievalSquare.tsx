@@ -299,24 +299,75 @@ function MedievalHouse({
             : undefined
         }
       >
+        {doorAction && (
+          <sprite position={[0, 0.25, 0.14]} scale={[2.1, 2.5, 1]}>
+            <spriteMaterial
+              map={glowTexture()}
+              color="#ffbf66"
+              transparent
+              opacity={0.32}
+              blending={THREE.AdditiveBlending}
+              depthWrite={false}
+              toneMapped={false}
+            />
+          </sprite>
+        )}
         <mesh>
           <boxGeometry args={[0.62, 1.32, 0.1]} />
-          <meshStandardMaterial color="#4a2a14" roughness={0.7} />
+          <meshStandardMaterial
+            color={doorAction ? '#6a2f1c' : '#4a2a14'}
+            roughness={0.7}
+            emissive={doorAction ? '#3a1205' : '#000000'}
+            emissiveIntensity={doorAction ? 0.45 : 0}
+          />
         </mesh>
-        {doorAction && (
-          <mesh position={[0, 0.92, 0.1]}>
-            <sphereGeometry args={[0.065, 12, 10]} />
-            <meshBasicMaterial color="#ffd27a" toneMapped={false} />
-          </mesh>
+        {doorAction ? (
+          <>
+            {/* magical golden door frame, Christmas wreath and glowing knob */}
+            {[-0.35, 0.35].map((x) => (
+              <mesh key={x} position={[x, 0, 0.085]}>
+                <boxGeometry args={[0.05, 1.4, 0.06]} />
+                <meshStandardMaterial color="#e2b04a" metalness={0.8} roughness={0.28} emissive="#6b3f07" emissiveIntensity={0.35} />
+              </mesh>
+            ))}
+            <mesh position={[0, 0.68, 0.085]}>
+              <torusGeometry args={[0.33, 0.035, 8, 26, Math.PI]} />
+              <meshStandardMaterial color="#e2b04a" metalness={0.8} roughness={0.28} emissive="#6b3f07" emissiveIntensity={0.35} />
+            </mesh>
+            <mesh position={[0, 0.28, 0.12]}>
+              <torusGeometry args={[0.17, 0.05, 10, 26]} />
+              <meshStandardMaterial color="#1d6b45" roughness={0.75} />
+            </mesh>
+            {[-0.05, 0.05].map((x, i) => (
+              <mesh key={x} position={[x, 0.08, 0.16]} rotation-z={i === 0 ? 0.55 : -0.55} scale={[1, 0.55, 0.4]}>
+                <sphereGeometry args={[0.055, 12, 10]} />
+                <meshStandardMaterial color="#cf2939" roughness={0.5} />
+              </mesh>
+            ))}
+            {[-0.13, 0, 0.13].map((x) => (
+              <mesh key={x} position={[x, 0.28 + (x === 0 ? 0.16 : 0.02), 0.155]}>
+                <sphereGeometry args={[0.032, 10, 8]} />
+                <meshBasicMaterial color="#ffd27a" toneMapped={false} />
+              </mesh>
+            ))}
+            <mesh position={[0.2, 0.0, 0.12]}>
+              <sphereGeometry args={[0.05, 12, 10]} />
+              <meshBasicMaterial color="#ffd27a" toneMapped={false} />
+            </mesh>
+            <pointLight position={[0, 0.75, 0.65]} color="#ffc978" intensity={5} distance={4.5} decay={2} />
+          </>
+        ) : (
+          <>
+            <mesh position={[0, 0.68, 0.02]}>
+              <cylinderGeometry args={[0.31, 0.31, 0.1, 20, 1, false, 0, Math.PI]} />
+              <meshStandardMaterial color="#4a2a14" roughness={0.7} />
+            </mesh>
+            <mesh position={[0.18, 0, 0.08]}>
+              <sphereGeometry args={[0.035, 8, 8]} />
+              <meshStandardMaterial color="#e2b04a" metalness={0.85} roughness={0.25} />
+            </mesh>
+          </>
         )}
-        <mesh position={[0, 0.68, 0.02]}>
-          <cylinderGeometry args={[0.31, 0.31, 0.1, 20, 1, false, 0, Math.PI]} />
-          <meshStandardMaterial color="#4a2a14" roughness={0.7} />
-        </mesh>
-        <mesh position={[0.18, 0, 0.08]}>
-          <sphereGeometry args={[0.035, 8, 8]} />
-          <meshStandardMaterial color="#e2b04a" metalness={0.85} roughness={0.25} />
-        </mesh>
         <mesh position={[0, -0.7, 0.27]}>
           <boxGeometry args={[0.95, 0.1, 0.55]} />
           <meshStandardMaterial color="#6b3f23" roughness={0.75} />
