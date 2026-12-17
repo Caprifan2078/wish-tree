@@ -25,6 +25,24 @@ function makeCanvasTexture(
   return texture;
 }
 
+let cachedWoodWallTexture: THREE.CanvasTexture | null = null;
+let cachedBrickTexture: THREE.CanvasTexture | null = null;
+let cachedRugTexture: THREE.CanvasTexture | null = null;
+let cachedWindowTexture: THREE.CanvasTexture | null = null;
+
+function getWoodWallTexture(): THREE.CanvasTexture {
+  return (cachedWoodWallTexture ??= makeWoodWallTexture());
+}
+function getBrickTexture(): THREE.CanvasTexture {
+  return (cachedBrickTexture ??= makeBrickTexture());
+}
+function getRugTexture(): THREE.CanvasTexture {
+  return (cachedRugTexture ??= makeRugTexture());
+}
+function getWindowTexture(): THREE.CanvasTexture {
+  return (cachedWindowTexture ??= makeWindowTexture());
+}
+
 function makeWoodWallTexture(): THREE.CanvasTexture {
   return makeCanvasTexture(512, 512, (ctx, w, h) => {
     ctx.fillStyle = '#3a2418';
@@ -382,7 +400,7 @@ function FireFlames() {
 }
 
 function Fireplace() {
-  const brick = useMemo(makeBrickTexture, []);
+  const brick = useMemo(getBrickTexture, []);
   const fireLight = useRef<THREE.PointLight>(null);
   const glowRef = useRef<THREE.SpriteMaterial>(null);
   const sparksRef = useRef<THREE.Group>(null);
@@ -715,7 +733,7 @@ function CrestPainting() {
 /* ------------------------------------------------------------------ */
 
 function WindowView() {
-  const viewTexture = useMemo(makeWindowTexture, []);
+  const viewTexture = useMemo(getWindowTexture, []);
   return (
     <group position={[-4.95, 6.15, -6.94]}>
       <mesh>
@@ -946,8 +964,8 @@ function MiniGift({
 }
 
 function FloorAndWalls() {
-  const wallTexture = useMemo(makeWoodWallTexture, []);
-  const rugTexture = useMemo(makeRugTexture, []);
+  const wallTexture = useMemo(getWoodWallTexture, []);
+  const rugTexture = useMemo(getRugTexture, []);
   const columns = useMemo(() => {
     const list: Array<{ x: number; color: string }> = [];
     const colors = ['#4b2e1b', '#553522', '#432917', '#5a3a25', '#4e311d'];

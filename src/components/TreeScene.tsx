@@ -468,6 +468,12 @@ function buildBranchCards(): TreeCardData {
   return { variants, needles, clumps };
 }
 
+let cachedBranchData: TreeCardData | null = null;
+function getCachedBranchData(): TreeCardData {
+  if (!cachedBranchData) cachedBranchData = buildBranchCards();
+  return cachedBranchData;
+}
+
 function CardVariantMesh({ texture, items }: { texture: THREE.Texture; items: CardInstance[] }) {
   const ref = useRef<THREE.InstancedMesh>(null);
   useEffect(() => {
@@ -516,7 +522,7 @@ function TreeCore() {
 }
 
 export function DetailedTree({ withNeedles = true }: { withNeedles?: boolean }) {
-  const data = useMemo(buildBranchCards, []);
+  const data = useMemo(getCachedBranchData, []);
   const urls = useMemo(
     () => Array.from({ length: TWIG_VARIANTS }, (_, i) => `/tree/twig-${i + 1}.webp`),
     [],
@@ -2168,7 +2174,7 @@ export default function TreeScene(props: TreeSceneProps) {
   const camera = useMemo(() => initialCameraPosition(), []);
   return (
     <Canvas
-      dpr={[1, 1.8]}
+      dpr={[1, 1.6]}
       camera={{ position: camera, fov: 38, near: 0.1, far: 120 }}
       gl={{ antialias: true, powerPreference: 'high-performance' }}
       onCreated={({ gl, scene }) => {

@@ -25,6 +25,11 @@ function makeCanvasTexture(
   return tex;
 }
 
+let cachedCobbleTexture: THREE.CanvasTexture | null = null;
+function getCobbleTexture(): THREE.CanvasTexture {
+  return (cachedCobbleTexture ??= makeCobbleTexture());
+}
+
 function makeCobbleTexture(): THREE.CanvasTexture {
   return makeCanvasTexture(
     512,
@@ -1908,7 +1913,7 @@ function LightGarlands() {
 }
 
 function SquareGround() {
-  const cobble = useMemo(makeCobbleTexture, []);
+  const cobble = useMemo(getCobbleTexture, []);
   return (
     <group>
       <mesh rotation-x={-Math.PI / 2} position={[0, 0, -2]}>

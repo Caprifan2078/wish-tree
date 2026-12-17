@@ -290,6 +290,8 @@ function actorName(user: UserRow): string {
 
 async function readJson(request: Request): Promise<Record<string, unknown> | null> {
   try {
+    const declaredLength = Number(request.headers.get('Content-Length') ?? '0');
+    if (Number.isFinite(declaredLength) && declaredLength > 20_000) return null;
     const data: unknown = await request.json();
     if (data && typeof data === 'object' && !Array.isArray(data)) {
       return data as Record<string, unknown>;
@@ -297,6 +299,33 @@ async function readJson(request: Request): Promise<Record<string, unknown> | nul
     return null;
   } catch {
     return null;
+  }
+}
+
+/** Only same-origin relative paths are allowed as post-login redirect targets. */
+function safeNextPath(raw: string | null | undefined): string | null {
+  if (!raw || !raw.startsWith('/') || raw.startsWith('//')) return null;
+  if (raw.includes('\\') || /[\u0000-\u001F\u007F]/.test(raw)) return null;
+  try {
+    const url = new URL(raw, 'https://same-origin.invalid');
+    if (url.origin !== 'https://same-origin.invalid') return null;
+    return url.pathname + url.search + url.hash;
+  } catch {
+    return null;
+  }
+}
+
+function addSecurityHeaders(request: Request, headers: Headers): void {
+  headers.set('X-Content-Type-Options', 'nosniff');
+  headers.set('X-Frame-Options', 'DENY');
+  headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
+  headers.set('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+  headers.set(
+    'Content-Security-Policy',
+    "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://cdn.discordapp.com; font-src 'self'; connect-src 'self'; media-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'",
+  );
+  if (new URL(request.url).protocol === 'https:') {
+    headers.set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
   }
 }
 
@@ -375,9 +404,9 @@ async function handleLogin(request: Request, env: Env): Promise<Response> {
     state,
   });
   const cookies = [cookieString(request, STATE_COOKIE, state, { maxAge: 600 })];
-  const nextParam = url.searchParams.get('next');
-  if (nextParam && nextParam.startsWith('/') && !nextParam.startsWith('//')) {
-    cookies.push(cookieString(request, NEXT_COOKIE, nextParam, { maxAge: 600 }));
+  const safeNext = safeNextPath(url.searchParams.get('next'));
+  if (safeNext) {
+    cookies.push(cookieString(request, NEXT_COOKIE, safeNext, { maxAge: 600 }));
   }
   return redirect(`https://discord.com/oauth2/authorize?${params.toString()}`, cookies);
 }
@@ -429,10 +458,7 @@ async function handleCallback(request: Request, env: Env): Promise<Response> {
     cookieString(request, NEXT_COOKIE, '', { maxAge: 0 }),
   ];
   const nextParam = getCookie(request, NEXT_COOKIE);
-  const safeNext =
-    nextParam && nextParam.startsWith('/') && !nextParam.startsWith('//')
-      ? nextParam
-      : '/?auth=ok';
+  const safeNext = safeNextPath(nextParam) ?? '/?auth=ok';
   const code = url.searchParams.get('code');
   const state = url.searchParams.get('state');
   const cookieState = getCookie(request, STATE_COOKIE);
@@ -508,8 +534,11 @@ async function handleCallback(request: Request, env: Env): Promise<Response> {
 }
 
 async function handleDevLogin(request: Request, env: Env): Promise<Response> {
-  if (env.DEV_AUTH !== '1') return json({ error: 'Not found' }, 404);
   const url = new URL(request.url);
+  const localHosts = new Set(['localhost', '127.0.0.1', '::1', '[::1]']);
+  if (env.DEV_AUTH !== '1' || !localHosts.has(url.hostname)) {
+    return json({ error: 'Not found' }, 404);
+  }
   const asParam = (url.searchParams.get('as') || 'user').trim().toLowerCase();
   let profile: {
     discordId: string;
@@ -549,8 +578,7 @@ async function handleDevLogin(request: Request, env: Env): Promise<Response> {
   }
   const row = await upsertUser(env, profile);
   const cookie = await createSession(request, env, row.id);
-  const next = url.searchParams.get('next');
-  const safeNext = next && next.startsWith('/') && !next.startsWith('//') ? next : '/';
+  const safeNext = safeNextPath(url.searchParams.get('next')) ?? '/';
   return redirect(safeNext, [cookie]);
 }
 
@@ -893,17 +921,33 @@ export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
     if (!url.pathname.startsWith('/api/')) {
-      return env.ASSETS.fetch(request);
+      const assetResponse = await env.ASSETS.fetch(request);
+      const headers = new Headers(assetResponse.headers);
+      addSecurityHeaders(request, headers);
+      return new Response(assetResponse.body, {
+        status: assetResponse.status,
+        statusText: assetResponse.statusText,
+        headers,
+      });
     }
+    let response: Response;
     try {
-      const response = await handleApi(request, env, url);
-      if (url.pathname.startsWith('/api/') && !response.headers.has('X-Content-Type-Options')) {
-        response.headers.set('X-Content-Type-Options', 'nosniff');
-      }
-      return response;
+      response = await handleApi(request, env, url);
     } catch (err) {
       console.error('Unhandled API error', err);
-      return json({ error: 'Внутренняя ошибка сервера' }, 500);
+      response = json({ error: 'Внутренняя ошибка сервера' }, 500);
+    }
+    try {
+      addSecurityHeaders(request, response.headers);
+      return response;
+    } catch {
+      const headers = new Headers(response.headers);
+      addSecurityHeaders(request, headers);
+      return new Response(response.body, {
+        status: response.status,
+        statusText: response.statusText,
+        headers,
+      });
     }
   },
 } satisfies ExportedHandler<Env>;
