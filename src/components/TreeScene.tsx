@@ -1520,18 +1520,12 @@ function WishOrnament({
         Math.min(1, delta * 8),
       );
     }
-    if (crystalRef.current && wish.shape === 'crystal') {
-      crystalRef.current.rotation.y += delta * 0.55;
-    }
     if (starRef.current && !hasBadge && wish.shape === 'star') {
       billboardToCamera(starRef.current, camera);
     }
     if (faceRef.current && hasBadge) {
+      // Badges stay still at rest; only the inertia swing from tree dragging moves them.
       billboardToCamera(faceRef.current, camera);
-      if (isFigurine) {
-        faceRef.current.rotateY(Math.sin(clock.elapsedTime * 0.72 + wish.slot * 1.1) * 0.18);
-      }
-      faceRef.current.rotateZ(Math.sin(clock.elapsedTime * 0.85 + wish.slot * 1.3) * 0.08);
     }
   });
 
