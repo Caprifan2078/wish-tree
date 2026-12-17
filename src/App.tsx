@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { badgeInfo, rankInfo, type Bootstrap, type PublicWish } from '../shared/types';
+import { type Bootstrap, type PublicWish } from '../shared/types';
 import Avatar from './components/Avatar';
 import TreeScene, { type HoverInfo } from './components/TreeScene';
-import FlatTree from './components/FlatTree';
 import WishModal from './components/WishModal';
 import AdminPage from './components/AdminPage';
 import { api } from './lib/api';
@@ -44,64 +43,9 @@ function HomePage() {
   const [hover, setHover] = useState<HoverInfo | null>(null);
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
-  const [snow, setSnow] = useState(true);
-  const [autoRotate, setAutoRotate] = useState(true);
   const [toast, setToast] = useState<string | null>(null);
   const [sceneReady, setSceneReady] = useState(false);
-  const [transitionTick, setTransitionTick] = useState(0);
-  const [cameraFocus, setCameraFocus] = useState<'tree' | 'character'>('tree');
-  const [cameraFocusTick, setCameraFocusTick] = useState(0);
   const [busyLogout, setBusyLogout] = useState(false);
-  const [mode, setMode] = useState<'3d' | '2d'>(() => {
-    try {
-      return window.localStorage.getItem('wish-tree-mode') === '2d' ? '2d' : '3d';
-    } catch {
-      return '3d';
-    }
-  });
-  const [background, setBackground] = useState<'house' | 'square'>(() => {
-    try {
-      return window.localStorage.getItem('wish-tree-bg') === 'square' ? 'square' : 'house';
-    } catch {
-      return 'house';
-    }
-  });
-
-  const switchMode = useCallback(
-    (next: '3d' | '2d') => {
-      if (next === mode) return;
-      setMode(next);
-      setSelectedId(null);
-      setHover(null);
-      setSceneReady(false);
-      setCameraFocus('tree');
-      setTransitionTick((t) => t + 1);
-      try {
-        window.localStorage.setItem('wish-tree-mode', next);
-      } catch {
-        /* localStorage may be unavailable */
-      }
-    },
-    [mode],
-  );
-
-  const switchBackground = useCallback(
-    (next: 'house' | 'square') => {
-      if (next === background) return;
-      setBackground(next);
-      setSelectedId(null);
-      setHover(null);
-      setSceneReady(false);
-      setCameraFocus('tree');
-      setTransitionTick((t) => t + 1);
-      try {
-        window.localStorage.setItem('wish-tree-bg', next);
-      } catch {
-        /* localStorage may be unavailable */
-      }
-    },
-    [background],
-  );
 
   const refresh = useCallback(async () => {
     try {
@@ -137,10 +81,10 @@ function HomePage() {
 
   // Safety net: never leave the "decorating the tree" loader covering the scene forever.
   useEffect(() => {
-    if (mode !== '3d' || sceneReady) return;
+    if (sceneReady) return;
     const timer = window.setTimeout(() => setSceneReady(true), 18000);
     return () => window.clearTimeout(timer);
-  }, [mode, sceneReady, transitionTick]);
+  }, [sceneReady]);
 
   const selectedWish = useMemo(
     () => data?.wishes.find((w) => w.id === selectedId) ?? null,
@@ -187,13 +131,6 @@ function HomePage() {
 
   const handleTreeReady = useCallback(() => {
     setSceneReady(true);
-  }, []);
-
-  const focusCamera = useCallback((next: 'tree' | 'character') => {
-    setSelectedId(null);
-    setHover(null);
-    setCameraFocus(next);
-    setCameraFocusTick((t) => t + 1);
   }, []);
 
   const handleSelectWish = useCallback((wish: PublicWish) => {
@@ -256,49 +193,28 @@ function HomePage() {
     setModalOpen(true);
   };
 
-  const selectedBadge = selectedWish ? badgeInfo(selectedWish.badge) : null;
+  const suggestedSlot = data.wishes.reduce((max, w) => Math.max(max, w.slot), -1) + 1;
 
   return (
-    <div className={`home mode-${mode}`}>
-      <div
-        className={`scene-loader ${sceneReady || mode !== '3d' ? 'is-hidden' : ''}`}
-        aria-hidden={sceneReady || mode !== '3d'}
-      >
+    <div className="home mode-3d">
+      <div className={`scene-loader ${sceneReady ? 'is-hidden' : ''}`} aria-hidden={sceneReady}>
         <div className="scene-loader-inner">
           <span className="scene-loader-star">✦</span>
           <span className="scene-loader-text">Наряжаем ёлку…</span>
           <span className="scene-loader-sub">зажигаем гирлянды и вешаем игрушки</span>
         </div>
       </div>
-      {transitionTick > 0 && <div key={transitionTick} className="scene-transition" aria-hidden="true" />}
-      {mode === '3d' ? (
-        <>
-          <div className={`scene-wrap ${hover ? 'is-hovering' : ''}`}>
-            <TreeScene
-              wishes={data.wishes}
-              snow={snow}
-              autoRotate={autoRotate && !selectedWish && !modalOpen}
-              scene={background}
-              selectedId={selectedId}
-              onHoverChange={setHover}
-              onSelect={handleSelectWish}
-              onClearSelection={handleClearSelection}
-              onReady={handleTreeReady}
-              onManualRotate={() => setAutoRotate(false)}
-              cameraFocus={cameraFocus}
-              cameraFocusTick={cameraFocusTick}
-            />
-          </div>
-          <div className="vignette" aria-hidden="true" />
-        </>
-      ) : (
-        <FlatTree
+      <div className={`scene-wrap ${hover ? 'is-hovering' : ''}`}>
+        <TreeScene
           wishes={data.wishes}
           selectedId={selectedId}
           onHoverChange={setHover}
           onSelect={handleSelectWish}
+          onClearSelection={handleClearSelection}
+          onReady={handleTreeReady}
         />
-      )}
+      </div>
+      <div className="vignette" aria-hidden="true" />
 
       <header className="topbar">
         <div className="brand">
@@ -345,54 +261,6 @@ function HomePage() {
         </div>
       </header>
 
-      <div className="view-switch" role="tablist" aria-label="Формат ёлки">
-        <button
-          type="button"
-          role="tab"
-          aria-selected={mode === '3d'}
-          className={`view-switch-btn ${mode === '3d' ? 'active' : ''}`}
-          onClick={() => switchMode('3d')}
-        >
-          <span className="vs-orb" aria-hidden="true" />
-          3D ёлка
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={mode === '2d'}
-          className={`view-switch-btn ${mode === '2d' ? 'active' : ''}`}
-          onClick={() => switchMode('2d')}
-        >
-          <span className="vs-flat" aria-hidden="true" />
-          2D ёлка
-        </button>
-      </div>
-
-      {mode === '3d' && (
-        <div className="bg-switch" role="tablist" aria-label="Фон 3D-сцены">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={background === 'house'}
-            className={`bg-switch-btn ${background === 'house' ? 'active' : ''}`}
-            onClick={() => switchBackground('house')}
-          >
-            <span className="bg-swatch bg-swatch-house" aria-hidden="true" />
-            Каминный зал
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={background === 'square'}
-            className={`bg-switch-btn ${background === 'square' ? 'active' : ''}`}
-            onClick={() => switchBackground('square')}
-          >
-            <span className="bg-swatch bg-swatch-square" aria-hidden="true" />
-            Средневековая площадь
-          </button>
-        </div>
-      )}
-
       {settings.announcement && (
         <div className="announcement" role="status">
           <span className="announcement-star">✦</span>
@@ -404,49 +272,6 @@ function HomePage() {
         <div className="toast" role="status">
           {toast}
         </div>
-      )}
-
-      {mode === '3d' && (
-        <>
-          <div className="hint-bar">
-            Тяни ёлку — вращается ёлка · тяни фон — вращается камера · колесо — зум · ПКМ — сдвиг камеры
-          </div>
-          <div className="camera-presets" role="group" aria-label="Камера">
-            <button
-              type="button"
-              className={`chip ${cameraFocus === 'tree' ? 'active' : ''}`}
-              onClick={() => focusCamera('tree')}
-              title="Вернуть камеру к ёлке"
-            >
-              <span className="chip-icon">🎄</span> К ёлке
-            </button>
-            <button
-              type="button"
-              className={`chip ${cameraFocus === 'character' ? 'active' : ''}`}
-              onClick={() => focusCamera('character')}
-              title={background === 'house' ? 'Приблизить Деда Мороза' : 'Приблизить царя'}
-            >
-              <span className="chip-icon">{background === 'house' ? '🎅' : '👑'}</span>{' '}
-              {background === 'house' ? 'К Деду Морозу' : 'К царю'}
-            </button>
-          </div>
-          <div className="controls">
-            <button
-              className={`chip ${snow ? 'active' : ''}`}
-              aria-pressed={snow}
-              onClick={() => setSnow((v) => !v)}
-            >
-              <span className="chip-icon">❄</span> Снег
-            </button>
-            <button
-              className={`chip ${autoRotate ? 'active' : ''}`}
-              aria-pressed={autoRotate}
-              onClick={() => setAutoRotate((v) => !v)}
-            >
-              <span className="chip-icon">⟳</span> Вращение
-            </button>
-          </div>
-        </>
       )}
 
       <div className="cta-dock">
@@ -467,33 +292,12 @@ function HomePage() {
           style={{ left: tipLeft, top: tipTop, width: tipWidth }}
           role="tooltip"
         >
-          <div className="wish-tip-head">
-            <Avatar url={hover.wish.avatarUrl} nickname={hover.wish.nickname} size={36} />
-            <div className="wish-tip-names">
-              <div className="wish-tip-name">{hover.wish.nickname}</div>
-              <div className="wish-tip-meta">
-                {rankInfo(hover.wish.rank).label}
-                {badgeInfo(hover.wish.badge).image
-                  ? ` · ${badgeInfo(hover.wish.badge).label}`
-                  : ''}
-              </div>
-            </div>
-            {badgeInfo(hover.wish.badge).image ? (
-              <img
-                className="tip-badge"
-                src={badgeInfo(hover.wish.badge).image!}
-                alt={badgeInfo(hover.wish.badge).label}
-              />
-            ) : (
-              <span className="ornament-dot" style={{ background: hover.wish.color }} />
-            )}
-          </div>
           <p className="wish-tip-text">{hover.wish.text}</p>
-          <div className="wish-tip-tail">нажми, чтобы открыть полностью</div>
+          <div className="wish-tip-name">{hover.wish.nickname}</div>
         </div>
       )}
 
-      {mode === '3d' && selectedWish && !modalOpen && (
+      {selectedWish && !modalOpen && (
         <aside className="wish-panel" aria-label="Пожелание">
           <button
             className="icon-btn wish-panel-close"
@@ -502,89 +306,19 @@ function HomePage() {
           >
             ✕
           </button>
-          <div className="wish-panel-head">
-            <Avatar url={selectedWish.avatarUrl} nickname={selectedWish.nickname} size={52} />
-            <div>
-              <div className="wish-panel-name">{selectedWish.nickname}</div>
-              <div className="wish-panel-meta">
-                <span
-                  className="ornament-dot small"
-                  style={{ background: selectedWish.color }}
-                />
-                {rankInfo(selectedWish.rank).label} · пожелание на 2027
-                {selectedBadge?.image ? ` · ${selectedBadge.label}` : ''}
-              </div>
-            </div>
-          </div>
-          {selectedBadge?.image && (
-            <img
-              className="panel-badge"
-              src={selectedBadge.image}
-              alt={selectedBadge.label}
-            />
-          )}
           <p className="wish-panel-text">{selectedWish.text}</p>
           <div className="wish-panel-foot">
-            {myWish && myWish.id === selectedWish.id ? (
+            <span className="wish-panel-name">{selectedWish.nickname}</span>
+            {myWish && myWish.id === selectedWish.id && (
               <button className="btn btn-ghost btn-small" onClick={() => setModalOpen(true)}>
-                Изменить моё пожелание
+                Изменить
               </button>
-            ) : (
-              <span className="wish-panel-hint">Пусть сбудется ✨</span>
             )}
           </div>
         </aside>
       )}
 
-      {mode === '2d' && selectedWish && !modalOpen && (
-        <div
-          className="modal-backdrop detail-backdrop"
-          onMouseDown={(e) => e.target === e.currentTarget && setSelectedId(null)}
-        >
-          <div className="wish-detail-card" role="dialog" aria-modal="true" aria-label="Пожелание">
-            <button
-              className="icon-btn wish-panel-close"
-              onClick={() => setSelectedId(null)}
-              aria-label="Закрыть"
-            >
-              ✕
-            </button>
-            <div className="wish-panel-head">
-              <Avatar url={selectedWish.avatarUrl} nickname={selectedWish.nickname} size={52} />
-              <div>
-                <div className="wish-panel-name">{selectedWish.nickname}</div>
-                <div className="wish-panel-meta">
-                  <span
-                    className="ornament-dot small"
-                    style={{ background: selectedWish.color }}
-                  />
-                  пожелание на 2027
-                  {selectedBadge?.image ? ` · ${selectedBadge.label}` : ''}
-                </div>
-              </div>
-            </div>
-            {selectedBadge?.image && (
-              <img
-                className="panel-badge detail-panel-badge"
-                src={selectedBadge.image}
-                alt={selectedBadge.label}
-              />
-            )}
-            <p className="wish-panel-text">{selectedWish.text}</p>
-            <div className="wish-panel-foot">
-              {myWish && myWish.id === selectedWish.id ? (
-                <button className="btn btn-ghost btn-small" onClick={() => setModalOpen(true)}>
-                  Изменить моё пожелание
-                </button>
-              ) : (
-                <span className="wish-panel-hint">Пусть сбудется ✨</span>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {mode === '3d' && data.wishes.length === 0 && (
+      {data.wishes.length === 0 && (
         <div className="empty-hint">
           <span>На ёлке пока ни одной игрушки — стань первым!</span>
         </div>
@@ -594,7 +328,7 @@ function HomePage() {
         <WishModal
           myWish={myWish}
           isAdmin={user.isAdmin}
-          rank={user.rank}
+          slot={myWish?.slot ?? suggestedSlot}
           defaultNickname={user.nickname}
           onClose={() => setModalOpen(false)}
           onSaved={(wish) => void handleSaved(wish)}

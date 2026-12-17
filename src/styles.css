@@ -2763,3 +2763,55 @@ button:disabled {
     font-size: 11px;
   }
 }
+
+/* Minimal wish tooltip & panel: just the wish text and nickname */
+.wish-tip {
+  padding: 14px 16px 12px;
+}
+.wish-tip .wish-tip-text {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.52;
+  -webkit-line-clamp: 8;
+}
+.wish-tip .wish-tip-name {
+  margin-top: 9px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.09);
+  font-size: 14px;
+  text-align: right;
+  color: var(--gold-soft);
+}
+.wish-panel .wish-panel-text {
+  margin: 0;
+  padding: 0 26px 0 0;
+  border-top: 0;
+  font-size: 17px;
+  line-height: 1.64;
+}
+.wish-panel .wish-panel-foot {
+  margin-top: 18px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+.wish-panel .wish-panel-name {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--gold-soft);
+  overflow-wrap: anywhere;
+}
+
+/* Locked palette/shape when a clan symbol is selected */
+.swatches.is-locked,
+.shape-options.is-locked {
+  opacity: 0.32;
+  filter: grayscale(1) brightness(0.75);
+  pointer-events: none;
+}
+.field-label.is-locked {
+  opacity: 0.5;
+}
+.swatch:disabled,
+.shape-option:disabled {
+  cursor: not-allowed;
+}

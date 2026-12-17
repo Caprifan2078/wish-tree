@@ -3,14 +3,13 @@ import { OrbitControls, useTexture } from '@react-three/drei';
 import { Suspense, memo, useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import { badgeInfo, type BadgeId, type PublicWish, type RankId, type WishSpot } from '../../shared/types';
+import { badgeInfo, type BadgeId, type PublicWish, type WishSpot } from '../../shared/types';
 import {
   ORNAMENT_Y_MAX,
   ORNAMENT_Y_MIN,
-  placementForRank,
+  defaultSpotForSlot,
   type SpecialTier,
 } from '../../shared/placement';
-import CozyRoom from './Room';
 import MedievalSquare from './MedievalSquare';
 import clanShapesJson from '../data/clanShapes.json';
 
@@ -37,46 +36,24 @@ export interface OrnamentPlacement {
 }
 
 /**
- * Deterministic placement by clan rank: lowest ranks hang at the bottom branches,
- * elite guard near the top, chieftain gets the reserved spot just under the star,
- * and tsar gets the crown spot at the very top.
+ * Places an ornament at the manually chosen spot, or at a neutral deterministic
+ * spot spread across the tree when the user did not pick one. No rank hierarchy.
  */
 export function ornamentPlacement(
   slot: number,
-  rank: RankId = 'recruit',
-  rankIndex = 0,
   spot: WishSpot | null = null,
 ): OrnamentPlacement {
-  if (spot) {
-    const t = Math.max(0, Math.min(1, spot.t));
-    const y = ORNAMENT_Y_MIN + t * (ORNAMENT_Y_MAX - ORNAMENT_Y_MIN);
-    const angle = spot.angle;
-    const r = treeSurfaceRadius(y) + 0.19;
-    return {
-      x: Math.cos(angle) * r,
-      y,
-      z: Math.sin(angle) * r,
-      angle,
-      special: null,
-    };
-  }
-  const k = Math.max(0, Math.floor(slot)) + 1;
-  const hint = placementForRank(rank, slot, rankIndex);
-  const y = ORNAMENT_Y_MIN + hint.t * (ORNAMENT_Y_MAX - ORNAMENT_Y_MIN);
-  let angle: number;
-  if (hint.special) {
-    const base = Math.PI / 2; // front center (+Z)
-    angle = base + (hint.side ? hint.side * (0.42 + rankIndex * 0.24) : 0);
-  } else {
-    angle = k * 2.399963229728653;
-  }
+  const chosen = spot ?? defaultSpotForSlot(slot);
+  const t = Math.max(0, Math.min(1, chosen.t));
+  const y = ORNAMENT_Y_MIN + t * (ORNAMENT_Y_MAX - ORNAMENT_Y_MIN);
+  const angle = chosen.angle;
   const r = treeSurfaceRadius(y) + 0.19;
   return {
     x: Math.cos(angle) * r,
     y,
     z: Math.sin(angle) * r,
     angle,
-    special: hint.special,
+    special: null,
   };
 }
 
@@ -672,24 +649,24 @@ export function TreeStar() {
   });
   return (
     <group position={[0, 7.68, 0]}>
-      <pointLight color="#ffd27a" intensity={55} distance={14} decay={2} />
-      <sprite scale={[8.6, 8.6, 1]}>
+      <pointLight color="#ffd27a" intensity={24} distance={13} decay={2} />
+      <sprite scale={[7.4, 7.4, 1]}>
         <spriteMaterial
           map={glowTexture()}
           color="#ffb65c"
           transparent
-          opacity={0.22}
+          opacity={0.12}
           blending={THREE.AdditiveBlending}
           depthWrite={false}
           toneMapped={false}
         />
       </sprite>
-      <sprite scale={[5.6, 5.6, 1]}>
+      <sprite scale={[4.8, 4.8, 1]}>
         <spriteMaterial
           map={glowTexture()}
           color="#ffe08a"
           transparent
-          opacity={0.58}
+          opacity={0.3}
           blending={THREE.AdditiveBlending}
           depthWrite={false}
           toneMapped={false}
@@ -700,7 +677,7 @@ export function TreeStar() {
           <meshStandardMaterial
             color="#ffe7a6"
             emissive="#ffb347"
-            emissiveIntensity={2.6}
+            emissiveIntensity={1.15}
             metalness={0.5}
             roughness={0.2}
             toneMapped={false}
@@ -709,7 +686,7 @@ export function TreeStar() {
         {/* warm core highlight */}
         <mesh position={[0, 0, 0.04]} scale={[0.56, 0.56, 0.3]}>
           <sphereGeometry args={[0.32, 16, 12]} />
-          <meshBasicMaterial color="#fff5cc" transparent opacity={0.35} toneMapped={false} depthWrite={false} />
+          <meshBasicMaterial color="#fff5cc" transparent opacity={0.18} toneMapped={false} depthWrite={false} />
         </mesh>
       </group>
     </group>
@@ -1352,7 +1329,6 @@ function ClanCookie({ badge }: { badge: BadgeId }) {
 
 interface OrnamentProps {
   wish: PublicWish;
-  rankIndex: number;
   hovered: boolean;
   selected: boolean;
   onHoverStart: (wish: PublicWish, event: ThreeEvent<PointerEvent>) => void;
@@ -1363,7 +1339,6 @@ interface OrnamentProps {
 
 function WishOrnament({
   wish,
-  rankIndex,
   hovered,
   selected,
   onHoverStart,
@@ -1372,10 +1347,10 @@ function WishOrnament({
   onSelect,
 }: OrnamentProps) {
   const placement = useMemo(
-    () => ornamentPlacement(wish.slot, wish.rank, rankIndex, wish.spot),
-    [wish.slot, wish.rank, rankIndex, wish.spot],
+    () => ornamentPlacement(wish.slot, wish.spot),
+    [wish.slot, wish.spot],
   );
-  const [starGeometry] = useState(() => makeStarGeometry(0.275, 0.12, 0.09));
+  const [starGeometry] = useState(() => makeStarGeometry(0.18, 0.082, 0.065));
   const groupRef = useRef<THREE.Group>(null);
   const glowRef = useRef<THREE.SpriteMaterial>(null);
   const materialRef = useRef<THREE.MeshPhysicalMaterial>(null);
@@ -1388,7 +1363,15 @@ function WishOrnament({
   const hasBadge = wish.badge !== 'none';
   const badgeKind = hasBadge ? badgeInfo(wish.badge).kind : 'none';
   const isFigurine = badgeKind === 'figurine';
-  const ornamentTop = isFigurine ? 0.36 : hasBadge ? 0.38 : 0.27;
+  const ornamentTop = isFigurine
+    ? 0.36
+    : hasBadge
+      ? 0.38
+      : wish.shape === 'star'
+        ? 0.195
+        : wish.shape === 'crystal'
+          ? 0.25
+          : 0.27;
 
   const hanger = useMemo(() => {
     const anchorY = Math.min(7.46, placement.y + 0.52);
@@ -1639,24 +1622,12 @@ function WishOrnaments({
   onHoverEnd: (wish: PublicWish) => void;
   onSelect: (wish: PublicWish) => void;
 }) {
-  const rankIndexMap = useMemo(() => {
-    const counters = new Map<string, number>();
-    const map = new Map<number, number>();
-    for (const wish of [...wishes].sort((a, b) => a.slot - b.slot)) {
-      const idx = counters.get(wish.rank) ?? 0;
-      map.set(wish.id, idx);
-      counters.set(wish.rank, idx + 1);
-    }
-    return map;
-  }, [wishes]);
-
   return (
     <group>
       {wishes.map((wish) => (
         <WishOrnamentMemo
           key={wish.id}
           wish={wish}
-          rankIndex={rankIndexMap.get(wish.id) ?? 0}
           hovered={hoveredWishId === wish.id}
           selected={selectedId === wish.id}
           onHoverStart={onHoverStart}
@@ -1679,29 +1650,16 @@ export interface HoverInfo {
   y: number;
 }
 
-export type SceneKind = 'house' | 'square';
-
 interface TreeSceneProps {
   wishes: PublicWish[];
-  snow: boolean;
-  autoRotate: boolean;
-  scene: SceneKind;
   selectedId: number | null;
   onHoverChange: (info: HoverInfo | null) => void;
   onSelect: (wish: PublicWish) => void;
   onClearSelection: () => void;
   onReady?: () => void;
-  onManualRotate?: () => void;
-  cameraFocus: 'tree' | 'character';
-  cameraFocusTick: number;
 }
 
 const HOME_TARGET: [number, number, number] = [0, 4.1, 0];
-
-const CHARACTER_PRESETS: Record<SceneKind, { pos: [number, number, number]; target: [number, number, number] }> = {
-  house: { pos: [-4.05, 1.82, 1.35], target: [-4.45, 1.32, -1.72] },
-  square: { pos: [-3.35, 2.38, -2.4], target: [-5.25, 2.1, -5.55] },
-};
 
 interface CameraFlight {
   fromPos: THREE.Vector3;
@@ -1722,16 +1680,10 @@ function CameraDirector({
   selectedPlacement,
   treeRef,
   interactRef,
-  scene,
-  cameraFocus,
-  cameraFocusTick,
 }: {
   selectedPlacement: OrnamentPlacement | null;
   treeRef: RefObject<THREE.Group | null>;
   interactRef: { current: number };
-  scene: SceneKind;
-  cameraFocus: 'tree' | 'character';
-  cameraFocusTick: number;
 }) {
   const camera = useThree((state) => state.camera);
   const controls = useThree((state) => state.controls) as unknown as {
@@ -1771,22 +1723,13 @@ function CameraDirector({
     needsRestore.current = false;
     flight.current = null;
     resetFov();
-    if (cameraFocus === 'character') {
-      const preset = CHARACTER_PRESETS[scene];
-      goTo.current = {
-        pos: new THREE.Vector3(...preset.pos),
-        target: new THREE.Vector3(...preset.target),
-        duration: reduceMotion ? 0 : 1.75,
-      };
-    } else {
-      goTo.current = {
-        pos: homePos.clone(),
-        target: new THREE.Vector3(...HOME_TARGET),
-        duration: reduceMotion ? 0 : 2.05,
-      };
-    }
+    goTo.current = {
+      pos: homePos.clone(),
+      target: new THREE.Vector3(...HOME_TARGET),
+      duration: reduceMotion ? 0 : 2.05,
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cameraFocus, cameraFocusTick, scene, homePos, reduceMotion]);
+  }, [homePos, reduceMotion]);
 
   useFrame((_, delta) => {
     if (!controls) return;
@@ -1935,7 +1878,6 @@ function CameraDirector({
   return null;
 }
 
-const CozyRoomMemo = memo(CozyRoom);
 const MedievalSquareMemo = memo(MedievalSquare);
 const TreeTrunkMemo = memo(TreeTrunk);
 const DetailedTreeMemo = memo(DetailedTree);
@@ -1952,23 +1894,16 @@ const WishOrnamentMemo = memo(WishOrnament);
 
 function SceneContent({
   wishes,
-  snow,
-  autoRotate,
-  scene,
   selectedId,
   onHoverChange,
   onSelect,
   onClearSelection,
   onReady,
-  onManualRotate,
-  cameraFocus,
-  cameraFocusTick,
 }: TreeSceneProps) {
   const [hoveredId, setHoveredId] = useState<number | null>(null);
   const interactRef = useRef(0);
   const treeRef = useRef<THREE.Group>(null);
-  const sceneRef = useRef(scene);
-  sceneRef.current = scene;
+  const autoSpinRef = useRef(true);
   const dragRef = useRef({
     mode: 'none' as 'none' | 'tree' | 'camera' | 'pan',
     pointerId: -1,
@@ -2007,17 +1942,8 @@ function SceneContent({
 
   const selectedPlacement = useMemo(() => {
     if (selectedId == null) return null;
-    const sorted = [...wishes].sort((a, b) => a.slot - b.slot);
-    const wish = sorted.find((w) => w.id === selectedId);
-    if (!wish) return null;
-    let idx = 0;
-    for (const w of sorted) {
-      if (w.rank === wish.rank) {
-        if (w.id === wish.id) break;
-        idx += 1;
-      }
-    }
-    return ornamentPlacement(wish.slot, wish.rank, idx, wish.spot);
+    const wish = wishes.find((w) => w.id === selectedId);
+    return wish ? ornamentPlacement(wish.slot, wish.spot) : null;
   }, [wishes, selectedId]);
 
   useFrame((_, delta) => {
@@ -2030,7 +1956,7 @@ function SceneContent({
       diff = Math.atan2(Math.sin(diff), Math.cos(diff));
       g.rotation.y += diff * Math.min(1, delta * 5.5);
     } else if (
-      autoRotate &&
+      autoSpinRef.current &&
       hoveredId === null &&
       dragRef.current.mode !== 'tree' &&
       performance.now() - interactRef.current > 1400
@@ -2039,8 +1965,8 @@ function SceneContent({
     }
   });
 
-  const callbacksRef = useRef({ onHoverChange, onSelect, onClearSelection, onReady, onManualRotate });
-  callbacksRef.current = { onHoverChange, onSelect, onClearSelection, onReady, onManualRotate };
+  const callbacksRef = useRef({ onHoverChange, onSelect, onClearSelection, onReady });
+  callbacksRef.current = { onHoverChange, onSelect, onClearSelection, onReady };
 
   // Grab the tree to spin it 360°; drag the background to orbit the camera;
   // right-drag pans, wheel zooms. Both the tree and the camera stay fully controllable.
@@ -2091,13 +2017,13 @@ function SceneContent({
         if (g) g.rotation.y += dx * 0.0085;
         if (!d.notified && d.moved > 5) {
           d.notified = true;
-          callbacksRef.current.onManualRotate?.();
+          autoSpinRef.current = false;
         }
       } else if (controls) {
         if (d.mode === 'camera') {
           orbitVec.copy(camera.position).sub(controls.target);
           orbitSph.setFromVector3(orbitVec);
-          const maxTheta = sceneRef.current === 'house' ? 0.95 : 1.1;
+          const maxTheta = 1.1;
           orbitSph.theta = THREE.MathUtils.clamp(
             orbitSph.theta - dx * 0.0055,
             -maxTheta,
@@ -2191,38 +2117,19 @@ function SceneContent({
     }
   }, [wishes, hoveredId]);
 
-  const isHouse = scene === 'house';
   return (
     <>
-      <color attach="background" args={[isHouse ? '#070505' : '#050a1c']} />
-      <fog attach="fog" args={[isHouse ? '#070505' : '#050a1c', isHouse ? 30 : 26, isHouse ? 95 : 88]} />
+      <color attach="background" args={['#050a1c']} />
+      <fog attach="fog" args={['#050a1c', 26, 88]} />
 
-      <ambientLight intensity={isHouse ? 0.38 : 0.48} color={isHouse ? '#ffd9ba' : '#a9c0ea'} />
-      <hemisphereLight
-        args={
-          isHouse
-            ? ['#8ea6d8', '#3a1e0e', 0.34]
-            : ['#cfe0ff', '#1a2840', 0.5]
-        }
-      />
-      {isHouse ? (
-        <>
-          <directionalLight position={[-5, 8, -4]} intensity={0.55} color="#9fc4ff" />
-          <directionalLight position={[5, 8, 7]} intensity={1.15} color="#ffcf9f" />
-          <pointLight position={[0, 3.4, 5]} intensity={22} distance={16} decay={2} color="#ffd9a0" />
-          <pointLight position={[0, 2.2, 4.5]} intensity={7} distance={11} decay={2} color="#ffd0a0" />
-          <CozyRoomMemo />
-        </>
-      ) : (
-        <>
-          <directionalLight position={[-8, 12, 9]} intensity={1.85} color="#cfe0ff" />
-          <directionalLight position={[6, 6, -6]} intensity={0.8} color="#ffb37a" />
-          <pointLight position={[0, 3.4, 6]} intensity={20} distance={18} decay={2} color="#ffd9a0" />
-          <pointLight position={[0, 7.5, 0.8]} intensity={22} distance={12} decay={2} color="#ffcf8a" />
-          <pointLight position={[0, 2.2, 4.5]} intensity={6} distance={11} decay={2} color="#ffd0a0" />
-          <MedievalSquareMemo />
-        </>
-      )}
+      <ambientLight intensity={0.48} color="#a9c0ea" />
+      <hemisphereLight args={['#cfe0ff', '#1a2840', 0.5]} />
+      <directionalLight position={[-8, 12, 9]} intensity={1.85} color="#cfe0ff" />
+      <directionalLight position={[6, 6, -6]} intensity={0.8} color="#ffb37a" />
+      <pointLight position={[0, 3.4, 6]} intensity={20} distance={18} decay={2} color="#ffd9a0" />
+      <pointLight position={[0, 7.5, 0.8]} intensity={22} distance={12} decay={2} color="#ffcf8a" />
+      <pointLight position={[0, 2.2, 4.5]} intensity={6} distance={11} decay={2} color="#ffd0a0" />
+      <MedievalSquareMemo />
       <group ref={treeRef}>
         <TreeTrunkMemo />
         <DetailedTreeMemo />
@@ -2243,7 +2150,7 @@ function SceneContent({
         />
       </group>
       <GiftsMemo />
-      <SnowfallMemo enabled={snow} />
+      <SnowfallMemo enabled />
 
       <OrbitControls
         makeDefault
@@ -2266,9 +2173,6 @@ function SceneContent({
         selectedPlacement={selectedPlacement}
         treeRef={treeRef}
         interactRef={interactRef}
-        scene={scene}
-        cameraFocus={cameraFocus}
-        cameraFocusTick={cameraFocusTick}
       />
 
       <mesh
@@ -2309,7 +2213,7 @@ export default function TreeScene(props: TreeSceneProps) {
       onPointerMissed={() => props.onClearSelection()}
     >
       <Suspense fallback={null}>
-        <SceneContentMemo key={props.scene} {...props} />
+        <SceneContentMemo {...props} />
       </Suspense>
     </Canvas>
   );

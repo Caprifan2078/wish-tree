@@ -7,21 +7,19 @@ import {
   SHAPE_LABELS,
   WISH_MAX,
   badgeInfo,
-  rankInfo,
   type BadgeId,
   type PublicWish,
-  type RankId,
   type Shape,
   type WishSpot,
 } from '../../shared/types';
 import { charCount, normalizeAngle, validateWishInput } from '../../shared/wish';
-import { placementForRank } from '../../shared/placement';
+import { defaultSpotForSlot } from '../../shared/placement';
 import { api } from '../lib/api';
 
 interface WishModalProps {
   myWish: PublicWish | null;
   isAdmin: boolean;
-  rank?: RankId;
+  slot?: number;
   defaultNickname?: string;
   onClose: () => void;
   onSaved: (wish: PublicWish) => void;
@@ -55,7 +53,17 @@ function spotToPoint(spot: WishSpot): { x: number; y: number } {
   return { x, y };
 }
 
-export default function WishModal({ myWish, isAdmin, rank, defaultNickname, onClose, onSaved, onDeleted }: WishModalProps) {
+function markerStarPoints(outer = 16, inner = 7): string {
+  const pts: string[] = [];
+  for (let i = 0; i < 10; i++) {
+    const r = i % 2 === 0 ? outer : inner;
+    const a = -Math.PI / 2 + (i * Math.PI) / 5;
+    pts.push(`${(Math.cos(a) * r).toFixed(2)},${(Math.sin(a) * r).toFixed(2)}`);
+  }
+  return pts.join(' ');
+}
+
+export default function WishModal({ myWish, isAdmin, slot, defaultNickname, onClose, onSaved, onDeleted }: WishModalProps) {
   const [nickname, setNickname] = useState(myWish?.nickname ?? defaultNickname ?? '');
   const [text, setText] = useState(myWish?.text ?? '');
   const [color, setColor] = useState(myWish?.color ?? PALETTE[0].hex);
@@ -123,10 +131,10 @@ export default function WishModal({ myWish, isAdmin, rank, defaultNickname, onCl
     setSpot({ t, angle });
   };
 
-  const autoT = placementForRank(rank ?? 'recruit', 0, 0).t;
-  const marker = spotToPoint(spot ?? { t: autoT, angle: Math.PI / 2 });
-  const markerIsAuto = spot === null;
+  const previewSpot = spot ?? defaultSpotForSlot(myWish?.slot ?? slot ?? 0);
+  const marker = spotToPoint(previewSpot);
   const chosenBadge = badgeInfo(badge);
+  const outfitLocked = badge !== 'none';
 
   const handleDelete = async () => {
     if (!confirmDelete) {
@@ -209,8 +217,13 @@ export default function WishModal({ myWish, isAdmin, rank, defaultNickname, onCl
           <span className="hint">До 1000 символов</span>
         </div>
 
-        <div className="field-label">Цвет игрушки</div>
-        <div className="swatches" role="radiogroup" aria-label="Цвет игрушки">
+        <div className={`field-label ${outfitLocked ? 'is-locked' : ''}`}>Цвет игрушки</div>
+        <div
+          className={`swatches ${outfitLocked ? 'is-locked' : ''}`}
+          role="radiogroup"
+          aria-label="Цвет игрушки"
+          aria-disabled={outfitLocked}
+        >
           {PALETTE.map((c) => (
             <button
               key={c.id}
@@ -219,6 +232,7 @@ export default function WishModal({ myWish, isAdmin, rank, defaultNickname, onCl
               aria-checked={color === c.hex}
               aria-label={c.label}
               title={c.label}
+              disabled={outfitLocked}
               className={`swatch ${color === c.hex ? 'selected' : ''}`}
               style={{ background: `radial-gradient(circle at 32% 28%, #ffffffcc 0%, ${c.hex} 38%, #00000055 100%)` }}
               onClick={() => setColor(c.hex)}
@@ -226,14 +240,20 @@ export default function WishModal({ myWish, isAdmin, rank, defaultNickname, onCl
           ))}
         </div>
 
-        <div className="field-label">Форма</div>
-        <div className="shape-options" role="radiogroup" aria-label="Форма игрушки">
+        <div className={`field-label ${outfitLocked ? 'is-locked' : ''}`}>Форма</div>
+        <div
+          className={`shape-options ${outfitLocked ? 'is-locked' : ''}`}
+          role="radiogroup"
+          aria-label="Форма игрушки"
+          aria-disabled={outfitLocked}
+        >
           {SHAPES.map((s) => (
             <button
               key={s}
               type="button"
               role="radio"
               aria-checked={shape === s}
+              disabled={outfitLocked}
               className={`shape-option ${shape === s ? 'selected' : ''}`}
               onClick={() => setShape(s)}
             >
@@ -271,7 +291,9 @@ export default function WishModal({ myWish, isAdmin, rank, defaultNickname, onCl
         </div>
         <div className="field-meta">
           <span className="hint">
-            Гербы становятся 3D-шарами, маскоты — фигурными ёлочными игрушками. Цвет — для свечения.
+            {outfitLocked
+              ? 'У символа клана свой цвет и форма — палитра и форма недоступны.'
+              : 'Цвет и форма применяются к обычной игрушке.'}
           </span>
         </div>
 
@@ -377,64 +399,53 @@ export default function WishModal({ myWish, isAdmin, rank, defaultNickname, onCl
             ].map(([x, y, r], i) => (
               <circle key={i} cx={x} cy={y} r={r} fill="#f6c453" opacity={0.85} />
             ))}
-            <g
-              transform={`translate(${marker.x} ${marker.y})`}
-              pointerEvents="none"
-              opacity={markerIsAuto ? 0.72 : 1}
-            >
-              <circle r="28" fill="url(#spotGlow)" />
-              <line x1="0" y1="-26" x2="0" y2="-11" stroke="#f6c453" strokeWidth="2" />
-              <circle
-                r="13"
-                fill={color}
-                stroke={markerIsAuto ? '#ffe3a0' : '#fff3c4'}
-                strokeWidth="2.2"
-                strokeDasharray={markerIsAuto ? '3 3' : undefined}
-              />
-              <ellipse cx="-4" cy="-4" rx="4" ry="2.6" fill="#ffffff" opacity="0.55" />
-              {chosenBadge.image && (
+            <g transform={`translate(${marker.x} ${marker.y})`} pointerEvents="none">
+              <circle r="26" fill="url(#spotGlow)" />
+              <line x1="0" y1="-27" x2="0" y2="-16" stroke="#f6c453" strokeWidth="2" />
+              {chosenBadge.image ? (
                 <image
                   href={chosenBadge.image}
-                  x="-15"
-                  y="-15"
-                  width="30"
-                  height="30"
+                  x="-16"
+                  y="-16"
+                  width="32"
+                  height="32"
                   preserveAspectRatio="xMidYMid meet"
                 />
-              )}
-              {!chosenBadge.image && shape === 'star' && (
-                <text x="0" y="4.5" textAnchor="middle" fontSize="14" fill="#fff7d6">
-                  ★
-                </text>
-              )}
-              {!chosenBadge.image && shape === 'crystal' && (
-                <polygon points="0,-7 5,0 0,7 -5,0" fill="#ffffff" opacity="0.65" />
+              ) : shape === 'star' ? (
+                <polygon
+                  points={markerStarPoints(17, 7.4)}
+                  fill={color}
+                  stroke="#fff3c4"
+                  strokeWidth="2"
+                  strokeLinejoin="round"
+                />
+              ) : shape === 'crystal' ? (
+                <g>
+                  <polygon
+                    points="0,-17 11,0 0,17 -11,0"
+                    fill={color}
+                    stroke="#fff3c4"
+                    strokeWidth="2"
+                    strokeLinejoin="round"
+                  />
+                  <polygon points="0,-17 11,0 0,0 -11,0" fill="#ffffff" opacity="0.28" />
+                </g>
+              ) : (
+                <g>
+                  <circle r="13" fill={color} stroke="#fff3c4" strokeWidth="2.2" />
+                  <ellipse cx="-4" cy="-4" rx="4" ry="2.6" fill="#ffffff" opacity="0.55" />
+                </g>
               )}
             </g>
           </svg>
           <div className="spot-meta">
             <span className="spot-status">
-              {spot
-                ? `Твоё место: ${Math.round(spot.t * 100)}% от основания`
-                : `Пока автоматически по рангу${rank ? ` · ${rankInfo(rank).label}` : ''}`}
+              {spot ? 'Место выбрано — можно ещё подвинуть' : 'Перетащи игрушку в удобное место'}
             </span>
-            <button
-              type="button"
-              className="btn btn-ghost btn-tiny"
-              onClick={() => setSpot(null)}
-              disabled={!spot || busy}
-            >
-              Авто по рангу
-            </button>
           </div>
         </div>
 
         {error && <div className="form-error">{error}</div>}
-        {!isAdmin && myWish && (
-          <div className="field-meta">
-            <span className="hint">Скрытие пожелания админом не обходится повторным сохранением.</span>
-          </div>
-        )}
 
         <div className="modal-actions">
           {myWish && (

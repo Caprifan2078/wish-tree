@@ -17,6 +17,19 @@ export const RANK_BANDS: Record<RankId, readonly [number, number]> = {
 
 export type SpecialTier = 'crown' | 'below-star' | null;
 
+/**
+ * Default free placement for a wish without a manually chosen spot.
+ * Spreads ornaments pseudo-randomly over the whole tree with no rank hierarchy.
+ */
+export function defaultSpotForSlot(slot: number): { t: number; angle: number } {
+  const s = Math.max(0, Math.floor(slot)) + 1;
+  const frac = (s * 0.6180339887498949) % 1;
+  return {
+    t: 0.22 + frac * 0.58,
+    angle: (s * 2.399963229728653) % (Math.PI * 2),
+  };
+}
+
 export interface RankPlacement {
   /** Normalized vertical position: 0 = lowest branches, 1 = crown right under the star. */
   t: number;

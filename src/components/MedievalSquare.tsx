@@ -921,12 +921,8 @@ function TsarDais() {
               <cylinderGeometry args={[0.1, 0.1, 0.98, 18]} />
               <meshStandardMaterial {...RED} />
             </mesh>
-            <mesh position={[x, 1.16, 0.51]}>
-              <sphereGeometry args={[0.068, 16, 12]} />
-              <meshPhysicalMaterial {...GOLD} />
-            </mesh>
-            <mesh position={[x, 1.16, 0.52]} rotation-x={Math.PI / 2}>
-              <torusGeometry args={[0.085, 0.022, 8, 22]} />
+            <mesh position={[x, 1.16, 0.51]} rotation-x={Math.PI / 2}>
+              <torusGeometry args={[0.075, 0.014, 8, 22]} />
               <meshPhysicalMaterial {...GOLD} />
             </mesh>
             <mesh position={[x, 0.58, 0.37]}>
@@ -1090,27 +1086,27 @@ function TsarDais() {
           <sphereGeometry args={[0.095, 14, 12]} />
           <meshPhysicalMaterial {...STEEL} />
         </mesh>
-        <Limb a={[-0.44, 1.18, 0.1]} b={[-0.56, 1.16, 0.34]} r0={0.088} r1={0.075}>
+        <Limb a={[-0.44, 1.18, 0.1]} b={[-0.56, 1.27, 0.34]} r0={0.088} r1={0.075}>
           <meshPhysicalMaterial {...STEEL} />
         </Limb>
-        {/* articulated gauntlet resting on the armrest */}
-        <group position={[-0.56, 1.14, 0.4]}>
-          <mesh scale={[1, 0.8, 1.15]}>
-            <sphereGeometry args={[0.082, 16, 12]} />
-            <meshPhysicalMaterial color="#7c8797" roughness={0.38} metalness={0.75} />
+        {/* articulated gauntlet resting on top of the armrest */}
+        <group position={[-0.56, 1.29, 0.36]}>
+          <mesh scale={[1, 0.72, 1.15]}>
+            <sphereGeometry args={[0.084, 16, 12]} />
+            <meshPhysicalMaterial color="#9aa6b6" roughness={0.34} metalness={0.78} />
           </mesh>
-          {[-0.045, -0.015, 0.015, 0.045].map((dx, i) => (
-            <mesh key={i} position={[dx * (i === 0 || i === 3 ? 0.85 : 1), -0.055, 0.085 - Math.abs(dx) * 0.2]} rotation-x={0.55}>
-              <boxGeometry args={[0.026, 0.036, 0.1]} />
-              <meshPhysicalMaterial color="#8b97a7" roughness={0.34} metalness={0.78} />
+          {[-0.046, -0.015, 0.016, 0.046].map((dx, i) => (
+            <mesh key={i} position={[dx * (i === 0 || i === 3 ? 0.86 : 1), -0.035, 0.085 - Math.abs(dx) * 0.25]} rotation-x={0.62}>
+              <boxGeometry args={[0.026, 0.038, 0.105]} />
+              <meshPhysicalMaterial color="#aab5c3" roughness={0.32} metalness={0.8} />
             </mesh>
           ))}
-          <mesh position={[0.075, -0.015, 0.02]} rotation-z={-0.55}>
-            <boxGeometry args={[0.03, 0.04, 0.095]} />
-            <meshPhysicalMaterial color="#8b97a7" roughness={0.34} metalness={0.78} />
+          <mesh position={[0.078, -0.01, 0.015]} rotation-z={-0.55}>
+            <boxGeometry args={[0.03, 0.042, 0.1]} />
+            <meshPhysicalMaterial color="#aab5c3" roughness={0.32} metalness={0.8} />
           </mesh>
-          <mesh position={[0, 0.05, -0.02]} rotation-x={-0.25}>
-            <boxGeometry args={[0.17, 0.025, 0.16]} />
+          <mesh position={[0, 0.045, -0.025]} rotation-x={-0.25}>
+            <boxGeometry args={[0.17, 0.026, 0.16]} />
             <meshPhysicalMaterial {...STEEL} />
           </mesh>
         </group>
@@ -1123,28 +1119,28 @@ function TsarDais() {
           <sphereGeometry args={[0.095, 14, 12]} />
           <meshPhysicalMaterial {...STEEL} />
         </mesh>
-        <Limb a={[0.44, 1.2, 0.1]} b={[0.55, 1.14, 0.31]} r0={0.088} r1={0.075}>
+        <Limb a={[0.44, 1.2, 0.1]} b={[0.78, 1.14, 0.48]} r0={0.088} r1={0.075}>
           <meshPhysicalMaterial {...STEEL} />
         </Limb>
         {/* armed gauntlet gripping the spear shaft */}
-        <group position={[0.575, 1.13, 0.36]}>
+        <group position={[0.805, 1.13, 0.54]}>
           <mesh scale={[1, 0.85, 1.05]}>
-            <sphereGeometry args={[0.078, 16, 12]} />
-            <meshPhysicalMaterial color="#7c8797" roughness={0.38} metalness={0.75} />
+            <sphereGeometry args={[0.082, 16, 12]} />
+            <meshPhysicalMaterial color="#9aa6b6" roughness={0.34} metalness={0.78} />
           </mesh>
-          {[-0.04, -0.01, 0.02, 0.05].map((dx, i) => (
-            <mesh key={i} position={[dx, 0, 0.06]} rotation-y={0.35}>
-              <boxGeometry args={[0.026, 0.06, 0.085]} />
-              <meshPhysicalMaterial color="#8b97a7" roughness={0.34} metalness={0.78} />
+          {[-0.042, -0.012, 0.018, 0.048].map((dx, i) => (
+            <mesh key={i} position={[dx, 0, 0.062]} rotation-y={0.35}>
+              <boxGeometry args={[0.026, 0.062, 0.088]} />
+              <meshPhysicalMaterial color="#aab5c3" roughness={0.32} metalness={0.8} />
             </mesh>
           ))}
-          <mesh position={[-0.055, 0.015, 0.01]} rotation-z={0.55}>
-            <boxGeometry args={[0.03, 0.04, 0.09]} />
-            <meshPhysicalMaterial color="#8b97a7" roughness={0.34} metalness={0.78} />
+          <mesh position={[-0.058, 0.015, 0.01]} rotation-z={0.55}>
+            <boxGeometry args={[0.03, 0.042, 0.092]} />
+            <meshPhysicalMaterial color="#aab5c3" roughness={0.32} metalness={0.8} />
           </mesh>
         </group>
         {/* long red-pronged partisan spear planted beside the throne (like the reference) */}
-        <group position={[0.62, 0, 0.34]} rotation-z={0.04}>
+        <group position={[0.84, 0, 0.54]} rotation-z={0.04}>
           <mesh position={[0, 1.34, 0]}>
             <cylinderGeometry args={[0.028, 0.036, 2.68, 12]} />
             <meshStandardMaterial color="#9a6a42" roughness={0.68} />
@@ -1920,17 +1916,34 @@ function SquareGround() {
         <planeGeometry args={[46, 42]} />
         <meshStandardMaterial map={cobble} roughness={0.86} metalness={0.04} />
       </mesh>
-      {/* snow banks around the edges */}
+      {/* organic snow patches (clusters of uneven drifts, not perfect ovals) */}
       {[
-        [-8.4, -0.3, -6.0, 3.2, 1.2],
-        [8.4, -0.25, -6.2, 3.0, 1.1],
-        [-7.8, -0.2, 2.6, 2.6, 0.9],
-        [7.9, -0.2, 2.4, 2.7, 1.0],
-        [0.4, -0.2, -7.2, 5.0, 0.75],
-        [-11.5, -0.2, -1.5, 2.4, 1.0],
-        [11.6, -0.2, -1.4, 2.4, 1.0],
+        // left lamp snow patch (lamp stands at its center)
+        [-7.8, -0.2, 2.6, 2.2, 0.85],
+        [-8.8, -0.22, 2.05, 1.25, 0.55],
+        [-6.85, -0.22, 3.15, 1.3, 0.5],
+        [-7.15, -0.21, 1.85, 0.95, 0.42],
+        [-7.3, -0.23, 3.6, 0.7, 0.3],
+        // right lamp snow patch
+        [7.9, -0.2, 2.4, 2.1, 0.8],
+        [9.0, -0.22, 1.85, 1.2, 0.52],
+        [6.95, -0.22, 3.0, 1.25, 0.5],
+        [7.2, -0.21, 1.7, 0.92, 0.42],
+        [7.35, -0.23, 3.45, 0.68, 0.3],
+        // snow near the houses
+        [-8.4, -0.24, -6.0, 2.1, 0.9],
+        [-9.15, -0.26, -6.8, 1.3, 0.55],
+        [8.4, -0.24, -6.2, 2.0, 0.85],
+        [9.2, -0.26, -6.9, 1.25, 0.5],
+        [0.4, -0.22, -7.2, 3.4, 0.7],
+        [-1.6, -0.24, -7.5, 2.1, 0.5],
+        [2.5, -0.24, -7.45, 1.8, 0.45],
+        [-11.5, -0.24, -1.5, 1.8, 0.8],
+        [-11.2, -0.26, -0.3, 1.1, 0.45],
+        [11.6, -0.24, -1.4, 1.8, 0.78],
+        [11.3, -0.26, -0.2, 1.1, 0.45],
       ].map(([x, y, z, rx, ry], i) => (
-        <mesh key={i} position={[x, y, z]} scale={[rx, .45, ry * 1.6]}>
+        <mesh key={i} position={[x, y, z]} rotation-y={i * 1.31} scale={[rx, 0.42, ry * 1.55]}>
           <sphereGeometry args={[1, 28, 16]} />
           <meshStandardMaterial color="#c9d9ef" roughness={0.92} />
         </mesh>
@@ -1948,31 +1961,6 @@ function SquareGround() {
         <ringGeometry args={[0.9, 1.06, 72]} />
         <meshStandardMaterial color="#d2a74a" metalness={0.55} roughness={0.4} />
       </mesh>
-      {/* celebratory green ring with baubles around the dais */}
-      {Array.from({ length: 18 }, (_, i) => {
-        const a = (i / 18) * Math.PI * 2;
-        const r = 4.02;
-        return (
-          <group key={i} position={[Math.cos(a) * r, 0.1, Math.sin(a) * r]}>
-            <mesh>
-              <sphereGeometry args={[0.17, 10, 8]} />
-              <meshStandardMaterial color={i % 2 === 0 ? '#154c34' : '#1c5d40'} roughness={0.85} />
-            </mesh>
-            {i % 3 === 0 && (
-              <mesh position={[0, 0.1, 0]}>
-                <sphereGeometry args={[0.09, 12, 10]} />
-                <meshStandardMaterial
-                  color={i % 6 === 0 ? '#e13a45' : '#f6c453'}
-                  roughness={0.22}
-                  metalness={0.4}
-                  emissive={i % 6 === 0 ? '#e13a45' : '#f6c453'}
-                  emissiveIntensity={0.35}
-                />
-              </mesh>
-            )}
-          </group>
-        );
-      })}
     </group>
   );
 }
@@ -2368,8 +2356,8 @@ export default function MedievalSquare() {
       <TsarDais />
       <CrestBanner position={[-8.3, 0, -1.6]} rotationY={0.35} scale={1.05} cloth="#8e1c2a" />
       <CrestBanner position={[8.4, 0, -1.4]} rotationY={-0.35} scale={1.1} cloth="#1f5a45" crest="/clan/ornament-crest.webp" />
-      <LanternPost position={[-7.2, 0, 2.1]} intensity={12} />
-      <LanternPost position={[7.3, 0, 2.0]} intensity={12} />
+      <LanternPost position={[-7.8, 0, 2.6]} intensity={12} />
+      <LanternPost position={[7.9, 0, 2.4]} intensity={12} />
       <LanternPost position={[-3.7, 0, -5.6]} intensity={9} />
       <LanternPost position={[3.8, 0, -5.7]} intensity={9} />
       <LightGarlands />
