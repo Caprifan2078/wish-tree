@@ -11,6 +11,7 @@ import {
   type SpecialTier,
 } from '../../shared/placement';
 import MedievalSquare from './MedievalSquare';
+import CozyRoom from './Room';
 import clanShapesJson from '../data/clanShapes.json';
 
 /* ------------------------------------------------------------------ */
@@ -1650,13 +1651,18 @@ export interface HoverInfo {
   y: number;
 }
 
+export type SceneKind = 'square' | 'room';
+
 interface TreeSceneProps {
   wishes: PublicWish[];
+  scene: SceneKind;
+  snow: boolean;
   selectedId: number | null;
   onHoverChange: (info: HoverInfo | null) => void;
   onSelect: (wish: PublicWish) => void;
   onClearSelection: () => void;
   onReady?: () => void;
+  onEnterRoom?: () => void;
 }
 
 const HOME_TARGET: [number, number, number] = [0, 4.1, 0];
@@ -1680,10 +1686,12 @@ function CameraDirector({
   selectedPlacement,
   treeRef,
   interactRef,
+  scene,
 }: {
   selectedPlacement: OrnamentPlacement | null;
   treeRef: RefObject<THREE.Group | null>;
   interactRef: { current: number };
+  scene: SceneKind;
 }) {
   const camera = useThree((state) => state.camera);
   const controls = useThree((state) => state.controls) as unknown as {
@@ -1726,10 +1734,10 @@ function CameraDirector({
     goTo.current = {
       pos: homePos.clone(),
       target: new THREE.Vector3(...HOME_TARGET),
-      duration: reduceMotion ? 0 : 2.05,
+      duration: reduceMotion ? 0 : scene === 'room' ? 1.75 : 2.05,
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [homePos, reduceMotion]);
+  }, [homePos, reduceMotion, scene]);
 
   useFrame((_, delta) => {
     if (!controls) return;
@@ -1878,6 +1886,7 @@ function CameraDirector({
   return null;
 }
 
+const CozyRoomMemo = memo(CozyRoom);
 const MedievalSquareMemo = memo(MedievalSquare);
 const TreeTrunkMemo = memo(TreeTrunk);
 const DetailedTreeMemo = memo(DetailedTree);
@@ -1894,16 +1903,21 @@ const WishOrnamentMemo = memo(WishOrnament);
 
 function SceneContent({
   wishes,
+  scene,
+  snow,
   selectedId,
   onHoverChange,
   onSelect,
   onClearSelection,
   onReady,
+  onEnterRoom,
 }: TreeSceneProps) {
   const [hoveredId, setHoveredId] = useState<number | null>(null);
   const interactRef = useRef(0);
   const treeRef = useRef<THREE.Group>(null);
   const autoSpinRef = useRef(true);
+  const sceneRef = useRef(scene);
+  sceneRef.current = scene;
   const dragRef = useRef({
     mode: 'none' as 'none' | 'tree' | 'camera' | 'pan',
     pointerId: -1,
@@ -1932,6 +1946,7 @@ function SceneContent({
   const panRight = useMemo(() => new THREE.Vector3(), []);
   const panUp = useMemo(() => new THREE.Vector3(), []);
   const panMove = useMemo(() => new THREE.Vector3(), []);
+  const panTarget = useMemo(() => new THREE.Vector3(), []);
   useEffect(
     () => () => {
       treeHitMesh.geometry.dispose();
@@ -1982,17 +1997,19 @@ function SceneContent({
       if (e.pointerType !== 'mouse' && e.button !== 0) return;
       const rect = el.getBoundingClientRect();
       if (rect.width <= 0 || rect.height <= 0) return;
-      let mode: 'tree' | 'camera' | 'pan' = 'camera';
+      let mode: 'tree' | 'camera' | 'pan' | 'none' = 'camera';
       if (e.pointerType === 'mouse' && e.button === 2) {
-        mode = 'pan';
+        mode = sceneRef.current === 'room' ? 'none' : 'pan';
       } else {
         orbitNdc.set(
           ((e.clientX - rect.left) / rect.width) * 2 - 1,
           -((e.clientY - rect.top) / rect.height) * 2 + 1,
         );
         raycaster.setFromCamera(orbitNdc, camera);
-        mode = raycaster.intersectObject(treeHitMesh, false).length > 0 ? 'tree' : 'camera';
+        const onTree = raycaster.intersectObject(treeHitMesh, false).length > 0;
+        mode = onTree ? 'tree' : sceneRef.current === 'room' ? 'none' : 'camera';
       }
+      if (mode === 'none') return;
       dragRef.current = {
         mode,
         pointerId: e.pointerId,
@@ -2047,7 +2064,14 @@ function SceneContent({
             .set(0, 0, 0)
             .addScaledVector(panRight, -dx * scale)
             .addScaledVector(panUp, dy * scale);
-          controls.target.add(panMove);
+          // Keep the view anchored near the square so panning can never get lost
+          // and zooming out always returns to a full overview.
+          panTarget.copy(controls.target).add(panMove);
+          panTarget.x = THREE.MathUtils.clamp(panTarget.x, -4.8, 4.8);
+          panTarget.z = THREE.MathUtils.clamp(panTarget.z, -4.8, 4.8);
+          panTarget.y = THREE.MathUtils.clamp(panTarget.y, 2.2, 6.8);
+          panMove.copy(panTarget).sub(controls.target);
+          controls.target.copy(panTarget);
           camera.position.add(panMove);
           camera.lookAt(controls.target);
           controls.update?.();
@@ -2073,7 +2097,7 @@ function SceneContent({
       window.removeEventListener('pointerup', onUp);
       window.removeEventListener('pointercancel', onUp);
     };
-  }, [gl, camera, controls, treeHitMesh, raycaster, orbitNdc, orbitVec, orbitSph, panRight, panUp, panMove]);
+  }, [gl, camera, controls, treeHitMesh, raycaster, orbitNdc, orbitVec, orbitSph, panRight, panUp, panMove, panTarget]);
 
   useEffect(() => {
     let raf2 = 0;
@@ -2117,26 +2141,41 @@ function SceneContent({
     }
   }, [wishes, hoveredId]);
 
+  const inRoom = scene === 'room';
   return (
     <>
-      <color attach="background" args={['#050a1c']} />
-      <fog attach="fog" args={['#050a1c', 26, 88]} />
+      <color attach="background" args={[inRoom ? '#070505' : '#050a1c']} />
+      <fog attach="fog" args={[inRoom ? '#070505' : '#050a1c', 26, 88]} />
 
-      <ambientLight intensity={0.48} color="#a9c0ea" />
-      <hemisphereLight args={['#cfe0ff', '#1a2840', 0.5]} />
-      <directionalLight position={[-8, 12, 9]} intensity={1.85} color="#cfe0ff" />
-      <directionalLight position={[6, 6, -6]} intensity={0.8} color="#ffb37a" />
-      <pointLight position={[0, 3.4, 6]} intensity={20} distance={18} decay={2} color="#ffd9a0" />
-      <pointLight position={[0, 7.5, 0.8]} intensity={22} distance={12} decay={2} color="#ffcf8a" />
-      <pointLight position={[0, 2.2, 4.5]} intensity={6} distance={11} decay={2} color="#ffd0a0" />
-      <MedievalSquareMemo />
-      <group ref={treeRef}>
+      {inRoom ? (
+        <>
+          <ambientLight intensity={0.38} color="#ffd9ba" />
+          <hemisphereLight args={['#8ea6d8', '#3a1e0e', 0.34]} />
+          <directionalLight position={[-5, 8, -4]} intensity={0.55} color="#9fc4ff" />
+          <directionalLight position={[5, 8, 7]} intensity={1.15} color="#ffcf9f" />
+          <pointLight position={[0, 3.4, 5]} intensity={22} distance={16} decay={2} color="#ffd9a0" />
+          <pointLight position={[0, 2.2, 4.5]} intensity={7} distance={11} decay={2} color="#ffd0a0" />
+          <CozyRoomMemo />
+        </>
+      ) : (
+        <>
+          <ambientLight intensity={0.48} color="#a9c0ea" />
+          <hemisphereLight args={['#cfe0ff', '#1a2840', 0.5]} />
+          <directionalLight position={[-8, 12, 9]} intensity={1.85} color="#cfe0ff" />
+          <directionalLight position={[6, 6, -6]} intensity={0.8} color="#ffb37a" />
+          <pointLight position={[0, 3.4, 6]} intensity={20} distance={18} decay={2} color="#ffd9a0" />
+          <pointLight position={[0, 7.5, 0.8]} intensity={22} distance={12} decay={2} color="#ffcf8a" />
+          <pointLight position={[0, 2.2, 4.5]} intensity={6} distance={11} decay={2} color="#ffd0a0" />
+          <MedievalSquareMemo onEnterRoom={onEnterRoom} />
+        </>
+      )}
+      <group ref={treeRef} scale={inRoom ? 0.82 : 1}>
         <TreeTrunkMemo />
         <DetailedTreeMemo />
         <FrostDustMemo />
         <FairyLightsMemo />
         <LightHalosMemo />
-        <SpiralGarlandMemo />
+        {!inRoom && <SpiralGarlandMemo />}
         <TreeStarMemo />
         <StaticDecorationsMemo />
         <WishOrnamentsMemo
@@ -2149,18 +2188,21 @@ function SceneContent({
           onSelect={handleSelect}
         />
       </group>
-      <GiftsMemo />
-      <SnowfallMemo enabled />
+      <group scale={inRoom ? 0.82 : 1}>
+        <GiftsMemo />
+      </group>
+      {!inRoom && <SnowfallMemo enabled={snow} />}
 
       <OrbitControls
         makeDefault
         enablePan={false}
         enableRotate={false}
+        enableZoom={!inRoom}
         enableDamping
         dampingFactor={0.06}
         target={HOME_TARGET}
         minDistance={3.4}
-        maxDistance={24}
+        maxDistance={40}
         zoomSpeed={0.75}
         onStart={() => {
           interactRef.current = performance.now();
@@ -2173,6 +2215,7 @@ function SceneContent({
         selectedPlacement={selectedPlacement}
         treeRef={treeRef}
         interactRef={interactRef}
+        scene={scene}
       />
 
       <mesh

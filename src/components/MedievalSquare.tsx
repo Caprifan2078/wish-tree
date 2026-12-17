@@ -202,6 +202,7 @@ function MedievalHouse({
   plaster = '#d6bf9a',
   roof = '#552822',
   floors = 2,
+  doorAction,
 }: {
   position: [number, number, number];
   rotationY?: number;
@@ -211,6 +212,7 @@ function MedievalHouse({
   plaster?: string;
   roof?: string;
   floors?: number;
+  doorAction?: () => void;
 }) {
   const roofH = Math.min(width * 0.58, 2.8);
   const gable = useMemo(() => gableGeometry(width, roofH, 0.26), [width, roofH]);
@@ -271,11 +273,42 @@ function MedievalHouse({
       )}
       {height > 5.4 && <LitWindow position={[0, height + roofH * 0.36, depth / 2 + 0.06]} w={0.44} h={0.55} />}
       {/* door */}
-      <group position={[width * 0.24, 0.7, depth / 2 + 0.06]}>
+      <group
+        position={[width * 0.24, 0.7, depth / 2 + 0.06]}
+        onClick={
+          doorAction
+            ? (e) => {
+                e.stopPropagation();
+                doorAction();
+              }
+            : undefined
+        }
+        onPointerOver={
+          doorAction
+            ? (e) => {
+                e.stopPropagation();
+                document.body.style.cursor = 'pointer';
+              }
+            : undefined
+        }
+        onPointerOut={
+          doorAction
+            ? () => {
+                document.body.style.cursor = '';
+              }
+            : undefined
+        }
+      >
         <mesh>
           <boxGeometry args={[0.62, 1.32, 0.1]} />
           <meshStandardMaterial color="#4a2a14" roughness={0.7} />
         </mesh>
+        {doorAction && (
+          <mesh position={[0, 0.92, 0.1]}>
+            <sphereGeometry args={[0.065, 12, 10]} />
+            <meshBasicMaterial color="#ffd27a" toneMapped={false} />
+          </mesh>
+        )}
         <mesh position={[0, 0.68, 0.02]}>
           <cylinderGeometry args={[0.31, 0.31, 0.1, 20, 1, false, 0, Math.PI]} />
           <meshStandardMaterial color="#4a2a14" roughness={0.7} />
@@ -466,12 +499,14 @@ function CrestBanner({
   scale = 1,
   cloth = '#8e1c2a',
   crest = '/clan/ornament-festive.webp',
+  wallMount = false,
 }: {
   position: [number, number, number];
   rotationY?: number;
   scale?: number;
   cloth?: string;
   crest?: string;
+  wallMount?: boolean;
 }) {
   const tex = useTexture(crest);
   const clothGeo = useMemo(() => {
@@ -486,6 +521,45 @@ function CrestBanner({
     geo.translate(0, 0, -0.02);
     return geo;
   }, []);
+  const crestMat = (
+    <meshStandardMaterial
+      map={tex}
+      transparent
+      alphaTest={0.35}
+      roughness={0.45}
+      emissive="#ffffff"
+      emissiveMap={tex}
+      emissiveIntensity={0.28}
+    />
+  );
+  if (wallMount) {
+    return (
+      <group position={position} rotation-y={rotationY} scale={scale}>
+        {/* rod and brackets fixed to the wall */}
+        <mesh position={[0, 0.03, 0.05]} rotation-z={Math.PI / 2}>
+          <cylinderGeometry args={[0.035, 0.035, 1.58, 10]} />
+          <meshStandardMaterial color="#e2b04a" metalness={0.8} roughness={0.3} />
+        </mesh>
+        {[-0.72, 0.72].map((x) => (
+          <mesh key={x} position={[x, 0.03, 0.0]}>
+            <boxGeometry args={[0.075, 0.11, 0.16]} />
+            <meshStandardMaterial color="#2f2620" metalness={0.45} roughness={0.55} />
+          </mesh>
+        ))}
+        <mesh position={[0, -0.01, 0.055]} geometry={clothGeo}>
+          <meshStandardMaterial color={cloth} roughness={0.85} side={THREE.DoubleSide} />
+        </mesh>
+        <mesh position={[0, -0.66, 0.07]}>
+          <circleGeometry args={[0.43, 36]} />
+          {crestMat}
+        </mesh>
+        <mesh position={[0, 0.02, 0.075]}>
+          <boxGeometry args={[1.3, 0.07, 0.06]} />
+          <meshStandardMaterial color="#e2b04a" metalness={0.8} roughness={0.3} />
+        </mesh>
+      </group>
+    );
+  }
   return (
     <group position={position} rotation-y={rotationY} scale={scale}>
       <mesh position={[0, 2.0, 0]}>
@@ -505,15 +579,7 @@ function CrestBanner({
       </mesh>
       <mesh position={[0, 3.25, 0.055]}>
         <circleGeometry args={[0.43, 36]} />
-        <meshStandardMaterial
-          map={tex}
-          transparent
-          alphaTest={0.35}
-          roughness={0.45}
-          emissive="#ffffff"
-          emissiveMap={tex}
-          emissiveIntensity={0.28}
-        />
+        {crestMat}
       </mesh>
       <mesh position={[0, 3.9, 0.06]}>
         <boxGeometry args={[1.3, 0.08, 0.07]} />
@@ -2112,14 +2178,18 @@ function Church() {
         <boxGeometry args={[0.12, 1.1, 0.06]} />
         <meshStandardMaterial color="#3a2a1a" roughness={0.7} />
       </mesh>
-      {/* spire: dark slate with a snow cap and a golden cross */}
+      {/* spire: regular octagonal slate roof with a fitted snow cap and golden cross */}
+      <mesh position={[-3.25, 7.92, 1.0]}>
+        <boxGeometry args={[2.28, 0.16, 2.28]} />
+        <meshStandardMaterial color="#8f8676" roughness={0.85} />
+      </mesh>
       <mesh position={[-3.25, 9.4, 1.0]}>
-        <coneGeometry args={[1.65, 3.2, 4]} />
+        <coneGeometry args={[1.65, 3.2, 8]} />
         <meshStandardMaterial color="#37455b" roughness={0.68} />
       </mesh>
-      <mesh position={[-3.25, 9.38, 1.0]}>
-        <coneGeometry args={[0.9, 1.75, 4]} />
-        <meshStandardMaterial color="#e2ecf9" roughness={0.86} />
+      <mesh position={[-3.25, 10.2, 1.0]}>
+        <coneGeometry args={[0.87, 1.65, 8]} />
+        <meshStandardMaterial color="#e4eefb" roughness={0.86} />
       </mesh>
       <mesh position={[-3.25, 11.15, 1.0]}>
         <boxGeometry args={[0.085, 0.72, 0.085]} />
@@ -2231,11 +2301,7 @@ function Castle() {
       </mesh>
       <LitWindow position={[-1.0, 8.1, 1.18]} w={0.55} h={1.15} />
       <LitWindow position={[-1.0, 5.2, 1.18]} w={0.55} h={1.05} />
-      <mesh position={[0.62, 10.3, 1.18]}>
-        <boxGeometry args={[0.4, 0.9, 0.1]} />
-        <meshBasicMaterial color="#ffd27a" toneMapped={false} />
-      </mesh>
-      <CrestBanner position={[-1.0, 10.2, 1.35]} scale={0.55} cloth="#8e1c2a" />
+      <CrestBanner position={[-1.0, 12.12, 1.19]} scale={0.55} cloth="#8e1c2a" wallMount />
       <pointLight position={[0, 6.5, 3.0]} color="#ffcf8a" intensity={10} distance={12} decay={2} />
     </group>
   );
@@ -2327,7 +2393,7 @@ function SquareProps() {
   );
 }
 
-export default function MedievalSquare() {
+export default function MedievalSquare({ onEnterRoom }: { onEnterRoom?: () => void }) {
   return (
     <group>
       <NightSky />
@@ -2339,7 +2405,7 @@ export default function MedievalSquare() {
       <MedievalHouse position={[-3.95, 0, -9.7]} rotationY={0.04} width={3.25} height={4.9} plaster="#dcc7a2" roof="#4b2a28" />
       <MedievalHouse position={[-0.35, 0, -10.3]} rotationY={-0.03} width={3.4} height={4.5} plaster="#cdb58e" roof="#5d2e24" />
       <MedievalHouse position={[3.1, 0, -9.8]} rotationY={-0.06} width={3.15} height={4.9} plaster="#d8c29b" roof="#4d2826" />
-      <MedievalHouse position={[6.2, 0, -9.0]} rotationY={-0.12} width={2.8} height={4.3} plaster="#d0b890" roof="#592b23" />
+      <MedievalHouse position={[6.2, 0, -9.0]} rotationY={-0.12} width={2.8} height={4.3} plaster="#d0b890" roof="#592b23" doorAction={onEnterRoom} />
       {/* continuous left and right street walls so the square feels enclosed and never empty */}
       <MedievalHouse position={[-11.4, 0, -6.6]} rotationY={1.12} width={3.2} height={5.0} plaster="#d3bc96" roof="#542823" />
       <MedievalHouse position={[-11.8, 0, -3.0]} rotationY={1.38} width={3.0} height={4.7} plaster="#d9c29c" roof="#4c2926" />

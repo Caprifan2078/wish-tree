@@ -45,6 +45,9 @@ function HomePage() {
   const [modalOpen, setModalOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [sceneReady, setSceneReady] = useState(false);
+  const [scene, setScene] = useState<'square' | 'room'>('square');
+  const [snow, setSnow] = useState(true);
+  const [eggNotice, setEggNotice] = useState(false);
   const [busyLogout, setBusyLogout] = useState(false);
 
   const refresh = useCallback(async () => {
@@ -133,6 +136,26 @@ function HomePage() {
     setSceneReady(true);
   }, []);
 
+  useEffect(() => {
+    if (!eggNotice) return;
+    const timer = window.setTimeout(() => setEggNotice(false), 9000);
+    return () => window.clearTimeout(timer);
+  }, [eggNotice]);
+
+  const handleEnterRoom = useCallback(() => {
+    setScene('room');
+    setSelectedId(null);
+    setHover(null);
+    setEggNotice(true);
+  }, []);
+
+  const handleLeaveRoom = useCallback(() => {
+    setScene('square');
+    setSelectedId(null);
+    setHover(null);
+    setEggNotice(false);
+  }, []);
+
   const handleSelectWish = useCallback((wish: PublicWish) => {
     setSelectedId(wish.id);
     setHover(null);
@@ -204,14 +227,17 @@ function HomePage() {
           <span className="scene-loader-sub">зажигаем гирлянды и вешаем игрушки</span>
         </div>
       </div>
-      <div className={`scene-wrap ${hover ? 'is-hovering' : ''}`}>
+      <div className={`scene-wrap ${hover ? 'is-hovering' : ''} scene-${scene}`}>
         <TreeScene
-          wishes={data.wishes}
+          wishes={scene === 'room' ? [] : data.wishes}
+          scene={scene}
+          snow={snow}
           selectedId={selectedId}
           onHoverChange={setHover}
           onSelect={handleSelectWish}
           onClearSelection={handleClearSelection}
           onReady={handleTreeReady}
+          onEnterRoom={handleEnterRoom}
         />
       </div>
       <div className="vignette" aria-hidden="true" />
@@ -274,17 +300,44 @@ function HomePage() {
         </div>
       )}
 
-      <div className="cta-dock">
-        <button className="btn btn-primary btn-cta" onClick={handleCta} disabled={ctaDisabled}>
-          {ctaLabel}
-        </button>
-        {data.wishes.length > 0 && (
-          <div className="wish-counter">
-            {data.stats.wishes} {pluralWishes(data.stats.wishes)} на ёлке
-            {user && myWish && !myWish.hidden ? ' · твоя игрушка уже там' : ''}
-          </div>
-        )}
-      </div>
+      {scene === 'square' && (
+        <div className="controls">
+          <button
+            type="button"
+            className={`chip ${snow ? 'active' : ''}`}
+            aria-pressed={snow}
+            onClick={() => setSnow((v) => !v)}
+          >
+            <span className="chip-icon">❄</span> Снег
+          </button>
+        </div>
+      )}
+
+      {scene === 'square' ? (
+        <div className="cta-dock">
+          <button className="btn btn-primary btn-cta" onClick={handleCta} disabled={ctaDisabled}>
+            {ctaLabel}
+          </button>
+          {data.wishes.length > 0 && (
+            <div className="wish-counter">
+              {data.stats.wishes} {pluralWishes(data.stats.wishes)} на ёлке
+              {user && myWish && !myWish.hidden ? ' · твоя игрушка уже там' : ''}
+            </div>
+          )}
+        </div>
+      ) : (
+        <>
+          {eggNotice && (
+            <div className="easter-banner" role="status">
+              <span className="easter-banner-title">🎉 Пасхалка!</span>
+              <span>Ты нашёл Каминный зал — заходи погреться у камина.</span>
+            </div>
+          )}
+          <button type="button" className="btn btn-primary room-exit" onClick={handleLeaveRoom}>
+            ← На площадь
+          </button>
+        </>
+      )}
 
       {hover && !selectedWish && !modalOpen && (
         <div
@@ -318,13 +371,13 @@ function HomePage() {
         </aside>
       )}
 
-      {data.wishes.length === 0 && (
+      {scene === 'square' && data.wishes.length === 0 && (
         <div className="empty-hint">
           <span>На ёлке пока ни одной игрушки — стань первым!</span>
         </div>
       )}
 
-      {modalOpen && user && canWrite && (
+      {modalOpen && scene === 'square' && user && canWrite && (
         <WishModal
           myWish={myWish}
           isAdmin={user.isAdmin}

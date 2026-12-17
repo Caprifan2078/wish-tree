@@ -504,7 +504,7 @@ async function handleCallback(request: Request, env: Env): Promise<Response> {
       global_name?: string | null;
       avatar?: string | null;
     };
-    const member = (await memberRes.json()) as { roles?: string[] };
+    const member = (await memberRes.json()) as { roles?: string[]; nick?: string | null };
     const roles = Array.isArray(member.roles) ? member.roles : [];
     if (!roles.includes(roleId)) return redirect('/?auth=denied', clearOAuth);
 
@@ -520,7 +520,8 @@ async function handleCallback(request: Request, env: Env): Promise<Response> {
     const row = await upsertUser(env, {
       discordId: profile.id,
       username: profile.username,
-      displayName: profile.global_name || profile.username,
+      // Prefer the member's server nickname inside our Discord guild over the global profile name.
+      displayName: member.nick?.trim() || profile.global_name || profile.username,
       avatar: profile.avatar ?? null,
       rank: resolveRankFromRoles(roles, env),
       isAdmin,
