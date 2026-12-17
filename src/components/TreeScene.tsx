@@ -163,7 +163,7 @@ function seededRandom(seed: number): () => number {
   };
 }
 
-function initialCameraPosition(): [number, number, number] {
+function homeCameraPosition(): [number, number, number] {
   const aspect =
     typeof window !== 'undefined' ? window.innerWidth / Math.max(1, window.innerHeight) : 1.6;
   let distance = 16.3;
@@ -179,6 +179,16 @@ function initialCameraPosition(): [number, number, number] {
     height = 4.7;
   }
   return [0, height, distance];
+}
+
+/** Opening shot: start a bit further out and off to the side, then glide in to the tree. */
+function introCameraPosition(): [number, number, number] {
+  const [hx, hy, hz] = homeCameraPosition();
+  const angle = -0.34;
+  const scale = 1.3;
+  const x = (hx * Math.cos(angle) + hz * Math.sin(angle)) * scale;
+  const z = (-hx * Math.sin(angle) + hz * Math.cos(angle)) * scale;
+  return [x, hy + 1.35, z];
 }
 
 /* ------------------------------------------------------------------ */
@@ -1693,6 +1703,21 @@ const CHARACTER_PRESETS: Record<SceneKind, { pos: [number, number, number]; targ
   square: { pos: [-3.35, 2.38, -2.4], target: [-5.25, 2.1, -5.55] },
 };
 
+interface CameraFlight {
+  fromPos: THREE.Vector3;
+  toPos: THREE.Vector3;
+  fromTarget: THREE.Vector3;
+  toTarget: THREE.Vector3;
+  p1: THREE.Vector3;
+  p2: THREE.Vector3;
+  start: number;
+  dur: number;
+}
+
+function easeInOutCubic(t: number): number {
+  return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+}
+
 function CameraDirector({
   selectedPlacement,
   treeRef,
@@ -1719,32 +1744,55 @@ function CameraDirector({
   const savedTarget = useRef(new THREE.Vector3(0, 4.1, 0));
   const targetVec = useMemo(() => new THREE.Vector3(), []);
   const posVec = useMemo(() => new THREE.Vector3(), []);
-  const homePos = useMemo(() => new THREE.Vector3(...initialCameraPosition()), []);
-  const transition = useRef<{ pos: THREE.Vector3; target: THREE.Vector3 } | null>(null);
+  const homePos = useMemo(() => new THREE.Vector3(...homeCameraPosition()), []);
+  const reduceMotion = useMemo(
+    () =>
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+    [],
+  );
+  const flight = useRef<CameraFlight | null>(null);
+  const goTo = useRef<{ pos: THREE.Vector3; target: THREE.Vector3; duration: number } | null>(null);
+  const c1 = useMemo(() => new THREE.Vector3(), []);
+  const c2 = useMemo(() => new THREE.Vector3(), []);
+  const bez = useMemo(() => new THREE.Vector3(), []);
+  const persp = camera as THREE.PerspectiveCamera;
+
+  const resetFov = () => {
+    if ('fov' in persp && persp.fov !== 38) {
+      persp.fov = 38;
+      persp.updateProjectionMatrix();
+    }
+  };
 
   useEffect(() => {
     wasFocused.current = false;
     needsRestore.current = false;
+    flight.current = null;
+    resetFov();
     if (cameraFocus === 'character') {
       const preset = CHARACTER_PRESETS[scene];
-      transition.current = {
+      goTo.current = {
         pos: new THREE.Vector3(...preset.pos),
         target: new THREE.Vector3(...preset.target),
+        duration: reduceMotion ? 0 : 1.75,
       };
     } else {
-      transition.current = {
+      goTo.current = {
         pos: homePos.clone(),
         target: new THREE.Vector3(...HOME_TARGET),
+        duration: reduceMotion ? 0 : 2.05,
       };
     }
-  }, [cameraFocus, cameraFocusTick, scene, homePos]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cameraFocus, cameraFocusTick, scene, homePos, reduceMotion]);
 
   useFrame((_, delta) => {
     if (!controls) return;
-    const k = 1 - Math.exp(-delta * 4.2);
     const now = performance.now();
-    const interacting = now - interactRef.current < 1600;
-    const activeNow = now - interactRef.current < 110;
+    const activeNow = now - interactRef.current < 120;
+    const focusInteracting = now - interactRef.current < 900;
     const focused = selectedPlacement !== null;
 
     if (focused && selectedPlacement) {
@@ -1753,9 +1801,12 @@ function CameraDirector({
         savedTarget.current.copy(controls.target);
         wasFocused.current = true;
         needsRestore.current = false;
-        transition.current = null;
+        flight.current = null;
+        goTo.current = null;
+        resetFov();
       }
-      if (interacting) return;
+      if (focusInteracting) return;
+      const k = 1 - Math.exp(-delta * 4.2);
       const rot = treeRef.current?.rotation.y ?? 0;
       const wx = selectedPlacement.x * Math.cos(rot) + selectedPlacement.z * Math.sin(rot);
       const wz = -selectedPlacement.x * Math.sin(rot) + selectedPlacement.z * Math.cos(rot);
@@ -1773,46 +1824,111 @@ function CameraDirector({
       needsRestore.current = true;
     }
 
-    if (interacting) {
-      // While the user is turning the camera or tree, never fight their controls.
+    if (activeNow) {
+      // The user grabbed the camera or tree: cancel any automatic flight immediately.
       needsRestore.current = false;
+      flight.current = null;
+      goTo.current = null;
       savedPos.current.copy(camera.position);
       savedTarget.current.copy(controls.target);
-      if (activeNow) transition.current = null;
+      resetFov();
       return;
     }
 
     // Smoothly return to the saved camera after closing a focused wish.
     if (needsRestore.current) {
+      const k = 1 - Math.exp(-delta * 4.6);
       controls.target.lerp(savedTarget.current, k);
       camera.position.lerp(savedPos.current, k);
       camera.lookAt(controls.target);
       controls.update?.();
       if (
-        camera.position.distanceTo(savedPos.current) < 0.08 &&
-        controls.target.distanceTo(savedTarget.current) < 0.05
+        camera.position.distanceTo(savedPos.current) < 0.05 &&
+        controls.target.distanceTo(savedTarget.current) < 0.03
       ) {
+        camera.position.copy(savedPos.current);
+        controls.target.copy(savedTarget.current);
+        camera.lookAt(controls.target);
+        controls.update?.();
         needsRestore.current = false;
       }
       return;
     }
 
-    // Smoothly fly to the tree or the character preset, then hand control back to the user.
-    if (transition.current) {
-      const tr = transition.current;
-      controls.target.lerp(tr.target, k);
-      camera.position.lerp(tr.pos, k);
-      camera.lookAt(controls.target);
-      controls.update?.();
-      if (
-        camera.position.distanceTo(tr.pos) < 0.06 &&
-        controls.target.distanceTo(tr.target) < 0.035
-      ) {
-        camera.position.copy(tr.pos);
-        controls.target.copy(tr.target);
+    // Build a cinematic flight for the queued destination (tree, character or intro).
+    if (!flight.current && goTo.current) {
+      const g = goTo.current;
+      goTo.current = null;
+      const dist = camera.position.distanceTo(g.pos);
+      if (dist < 0.02 && controls.target.distanceTo(g.target) < 0.02) {
+        camera.position.copy(g.pos);
+        controls.target.copy(g.target);
         camera.lookAt(controls.target);
         controls.update?.();
-        transition.current = null;
+        return;
+      }
+      const fromPos = camera.position.clone();
+      const toPos = g.pos.clone();
+      const lift = Math.min(2.4, dist * 0.11) + 0.25;
+      const dx = toPos.x - fromPos.x;
+      const dz = toPos.z - fromPos.z;
+      const horiz = Math.hypot(dx, dz) || 1;
+      const side = Math.min(1.8, dist * 0.075);
+      const perpX = -dz / horiz;
+      const perpZ = dx / horiz;
+      const dotOut = (fromPos.x + toPos.x) * perpX + (fromPos.z + toPos.z) * perpZ;
+      const sign = dotOut >= 0 ? 1 : -1;
+      c1.copy(fromPos).lerp(toPos, 0.32);
+      c1.x += perpX * sign * side;
+      c1.y += lift * 0.85;
+      c1.z += perpZ * sign * side;
+      c2.copy(fromPos).lerp(toPos, 0.68);
+      c2.x += perpX * sign * side * 0.6;
+      c2.y += lift * 0.95;
+      c2.z += perpZ * sign * side * 0.6;
+      flight.current = {
+        fromPos,
+        toPos,
+        fromTarget: controls.target.clone(),
+        toTarget: g.target.clone(),
+        p1: c1.clone(),
+        p2: c2.clone(),
+        start: now,
+        dur: g.duration <= 0 ? 0.001 : g.duration,
+      };
+    }
+
+    if (flight.current) {
+      const f = flight.current;
+      const raw = Math.min(1, Math.max(0, (now - f.start) / (f.dur * 1000)));
+      const e = easeInOutCubic(raw);
+      const u = 1 - e;
+      const b0 = u * u * u;
+      const b1 = 3 * u * u * e;
+      const b2 = 3 * u * e * e;
+      const b3 = e * e * e;
+      bez
+        .set(0, 0, 0)
+        .addScaledVector(f.fromPos, b0)
+        .addScaledVector(f.p1, b1)
+        .addScaledVector(f.p2, b2)
+        .addScaledVector(f.toPos, b3);
+      camera.position.copy(bez);
+      controls.target.lerpVectors(f.fromTarget, f.toTarget, e);
+      camera.lookAt(controls.target);
+      if ('fov' in persp) {
+        // A subtle breath of zoom mid-flight makes the arrival feel more alive.
+        persp.fov = 38 + Math.sin(e * Math.PI) * 1.6;
+        persp.updateProjectionMatrix();
+      }
+      controls.update?.();
+      if (raw >= 1) {
+        camera.position.copy(f.toPos);
+        controls.target.copy(f.toTarget);
+        resetFov();
+        camera.lookAt(controls.target);
+        controls.update?.();
+        flight.current = null;
       }
     }
   });
@@ -2171,7 +2287,7 @@ function SceneContent({
 const SceneContentMemo = memo(SceneContent);
 
 export default function TreeScene(props: TreeSceneProps) {
-  const camera = useMemo(() => initialCameraPosition(), []);
+  const camera = useMemo(() => introCameraPosition(), []);
   return (
     <Canvas
       dpr={[1, 1.6]}
