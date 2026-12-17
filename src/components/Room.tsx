@@ -209,12 +209,7 @@ function makeWindowTexture(): THREE.CanvasTexture {
     ctx.lineTo(0, h);
     ctx.closePath();
     ctx.fill();
-    ctx.fillStyle = 'rgba(255,255,255,0.8)';
-    for (let i = 0; i < 45; i++) {
-      ctx.beginPath();
-      ctx.arc(rnd() * w, rnd() * h, 1 + rnd() * 2.4, 0, Math.PI * 2);
-      ctx.fill();
-    }
+    // (no static snow dots here — falling snow is animated by WindowSnow)
   });
 }
 
@@ -1405,7 +1400,7 @@ function letterTexture(): THREE.CanvasTexture {
 }
 
 /** Chieftain (red-bearded Chivalry 2 infantryman reference) in a Ded Moroz costume reading wish letters in the armchair. */
-function DedMorozChieftain({ onLetterClick }: { onLetterClick?: () => void }) {
+function DedMorozChieftain() {
   const headRef = useRef<THREE.Group>(null);
   const letterGroup = useRef<THREE.Group>(null);
   const tex = useMemo(letterTexture, []);
@@ -1563,34 +1558,7 @@ function DedMorozChieftain({ onLetterClick }: { onLetterClick?: () => void }) {
         </group>
       ))}
       {/* wish letter */}
-      <group
-        ref={letterGroup}
-        position={[0, 1.06, 0.36]}
-        rotation-x={-0.5}
-        onClick={
-          onLetterClick
-            ? (e) => {
-                e.stopPropagation();
-                onLetterClick();
-              }
-            : undefined
-        }
-        onPointerOver={
-          onLetterClick
-            ? (e) => {
-                e.stopPropagation();
-                document.body.style.cursor = 'pointer';
-              }
-            : undefined
-        }
-        onPointerOut={
-          onLetterClick
-            ? () => {
-                document.body.style.cursor = '';
-              }
-            : undefined
-        }
-      >
+      <group ref={letterGroup} position={[0, 1.06, 0.36]} rotation-x={-0.5}>
         <mesh>
           <boxGeometry args={[0.52, 0.355, 0.014]} />
           <meshStandardMaterial
@@ -1830,7 +1798,7 @@ function DedMorozChieftain({ onLetterClick }: { onLetterClick?: () => void }) {
   );
 }
 
-function Armchair({ onLetterClick }: { onLetterClick?: () => void }) {
+function Armchair() {
   return (
     <group position={[-4.45, 0, -1.75]} rotation-y={0.55}>
       {/* legs */}
@@ -1912,7 +1880,45 @@ function Armchair({ onLetterClick }: { onLetterClick?: () => void }) {
           <meshPhysicalMaterial color="#e2b04a" metalness={0.85} roughness={0.28} />
         </mesh>
       ))}
-      <DedMorozChieftain onLetterClick={onLetterClick} />
+      <DedMorozChieftain />
+    </group>
+  );
+}
+
+function MugSteam() {
+  const refs = useRef<Array<THREE.Mesh | null>>([]);
+  const puffs = useMemo(
+    () => Array.from({ length: 5 }, (_, i) => ({ phase: i / 5, drift: (i - 2) * 0.012 })),
+    [],
+  );
+  useFrame(({ clock }) => {
+    const t = clock.elapsedTime;
+    puffs.forEach((p, i) => {
+      const m = refs.current[i];
+      if (!m) return;
+      const life = (t * 0.2 + p.phase) % 1;
+      m.position.x = Math.sin(t * 0.85 + i * 1.7) * 0.02 + p.drift + life * 0.018;
+      m.position.y = 0.2 + life * 0.32;
+      m.position.z = Math.cos(t * 0.7 + i * 2.1) * 0.016;
+      const s = Math.max(0.001, Math.sin(Math.PI * Math.min(1, life * 1.05)) * (0.62 + life * 0.75));
+      m.scale.setScalar(s);
+      const mat = m.material as THREE.MeshBasicMaterial;
+      mat.opacity = Math.sin(Math.PI * life) * 0.26;
+    });
+  });
+  return (
+    <group>
+      {puffs.map((_, i) => (
+        <mesh
+          key={i}
+          ref={(el) => {
+            refs.current[i] = el;
+          }}
+        >
+          <sphereGeometry args={[0.042, 10, 8]} />
+          <meshBasicMaterial color="#f4efe6" transparent opacity={0.12} depthWrite={false} />
+        </mesh>
+      ))}
     </group>
   );
 }
@@ -1946,16 +1952,7 @@ function SideTable() {
           <torusGeometry args={[0.055, 0.02, 10, 20, Math.PI]} />
           <meshStandardMaterial color="#f0e6d2" roughness={0.4} />
         </mesh>
-        {[
-          [0.03, 0.25, 0],
-          [0.08, 0.32, 0],
-          [0.04, 0.39, 0],
-        ].map(([x, y, z], i) => (
-          <mesh key={i} position={[x, y, z]}>
-            <sphereGeometry args={[0.035 + i * 0.014, 10, 8]} />
-            <meshBasicMaterial color="#f4efe6" transparent opacity={0.22} depthWrite={false} />
-          </mesh>
-        ))}
+        <MugSteam />
       </group>
       {/* cookies plate */}
       <group position={[0.16, 0.68, -0.08]}>
@@ -2387,14 +2384,14 @@ function FestiveChieftainWeapon() {
   );
 }
 
-export default function CozyRoom({ onLetterClick }: { onLetterClick?: () => void }) {
+export default function CozyRoom() {
   return (
     <group>
       <FloorAndWalls />
       <WindowView />
       <Fireplace />
       <Bookcase />
-      <Armchair onLetterClick={onLetterClick} />
+      <Armchair />
       <FestiveChieftainWeapon />
       <SideTable />
       <FloorLamp />

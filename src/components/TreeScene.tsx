@@ -1418,6 +1418,7 @@ interface OrnamentProps {
   wish: PublicWish;
   hovered: boolean;
   selected: boolean;
+  swingRef: { current: OrnamentSwing };
   onHoverStart: (wish: PublicWish, event: ThreeEvent<PointerEvent>) => void;
   onHoverMove: (wish: PublicWish, event: ThreeEvent<PointerEvent>) => void;
   onHoverEnd: (wish: PublicWish) => void;
@@ -1428,6 +1429,7 @@ function WishOrnament({
   wish,
   hovered,
   selected,
+  swingRef,
   onHoverStart,
   onHoverMove,
   onHoverEnd,
@@ -1446,6 +1448,7 @@ function WishOrnament({
   const faceRef = useRef<THREE.Group>(null);
   const bornAt = useRef<number>(performance.now() + Math.min(18, Math.max(0, wish.slot)) * 45);
   const currentScale = useRef(0.05);
+  const swayRef = useRef({ angle: 0, vel: 0 });
   const active = hovered || selected;
   const hasBadge = wish.badge !== 'none';
   const badgeKind = hasBadge ? badgeInfo(wish.badge).kind : 'none';
@@ -1491,13 +1494,17 @@ function WishOrnament({
       target,
       Math.min(1, delta * 11),
     );
+    // At rest the ornament hangs still; dragging the tree adds an inertia impulse.
+    const sway = swayRef.current;
+    const swingTarget = THREE.MathUtils.clamp(-swingRef.current.velocity * 0.032, -0.34, 0.34);
+    sway.vel += ((swingTarget - sway.angle) * 32 - sway.vel * 4.1) * delta;
+    sway.angle += sway.vel * delta;
     if (groupRef.current) {
       groupRef.current.scale.setScalar(appear * currentScale.current);
       const drop = p < 1 ? (1 - p) * 0.65 : 0;
-      groupRef.current.position.y =
-        drop + Math.sin(clock.elapsedTime * 1.5 + wish.slot * 1.7) * 0.02;
-      groupRef.current.rotation.z = Math.sin(clock.elapsedTime * 1.15 + wish.slot * 1.9) * 0.04;
-      groupRef.current.rotation.x = Math.sin(clock.elapsedTime * 0.9 + wish.slot * 2.3) * 0.022;
+      groupRef.current.position.y = drop;
+      groupRef.current.rotation.z = sway.angle;
+      groupRef.current.rotation.x = sway.angle * 0.55;
     }
     if (glowRef.current) {
       glowRef.current.opacity = THREE.MathUtils.lerp(
@@ -1696,6 +1703,7 @@ function WishOrnaments({
   wishes,
   hoveredWishId,
   selectedId,
+  swingRef,
   onHoverStart,
   onHoverMove,
   onHoverEnd,
@@ -1704,6 +1712,7 @@ function WishOrnaments({
   wishes: PublicWish[];
   hoveredWishId: number | null;
   selectedId: number | null;
+  swingRef: { current: OrnamentSwing };
   onHoverStart: (wish: PublicWish, event: ThreeEvent<PointerEvent>) => void;
   onHoverMove: (wish: PublicWish, event: ThreeEvent<PointerEvent>) => void;
   onHoverEnd: (wish: PublicWish) => void;
@@ -1717,6 +1726,7 @@ function WishOrnaments({
           wish={wish}
           hovered={hoveredWishId === wish.id}
           selected={selectedId === wish.id}
+          swingRef={swingRef}
           onHoverStart={onHoverStart}
           onHoverMove={onHoverMove}
           onHoverEnd={onHoverEnd}
@@ -1743,13 +1753,19 @@ interface TreeSceneProps {
   wishes: PublicWish[];
   scene: SceneKind;
   snow: boolean;
+  autoRotate: boolean;
   selectedId: number | null;
   onHoverChange: (info: HoverInfo | null) => void;
   onSelect: (wish: PublicWish) => void;
   onClearSelection: () => void;
   onReady?: () => void;
   onEnterRoom?: () => void;
-  onOpenLetter?: () => void;
+  onManualRotate?: () => void;
+}
+
+export interface OrnamentSwing {
+  velocity: number;
+  delta: number;
 }
 
 const HOME_TARGET: [number, number, number] = [0, 4.1, 0];
@@ -1996,18 +2012,19 @@ function SceneContent({
   wishes,
   scene,
   snow,
+  autoRotate,
   selectedId,
   onHoverChange,
   onSelect,
   onClearSelection,
   onReady,
   onEnterRoom,
-  onOpenLetter,
+  onManualRotate,
 }: TreeSceneProps) {
   const [hoveredId, setHoveredId] = useState<number | null>(null);
   const interactRef = useRef(0);
   const treeRef = useRef<THREE.Group>(null);
-  const autoSpinRef = useRef(true);
+  const swingRef = useRef<OrnamentSwing>({ velocity: 0, delta: 0 });
   const sceneRef = useRef(scene);
   sceneRef.current = scene;
   const homeDistance = useMemo(() => {
@@ -2067,17 +2084,23 @@ function SceneContent({
       diff = Math.atan2(Math.sin(diff), Math.cos(diff));
       g.rotation.y += diff * Math.min(1, delta * 5.5);
     } else if (
-      autoSpinRef.current &&
+      autoRotate &&
       hoveredId === null &&
       dragRef.current.mode !== 'tree' &&
       performance.now() - interactRef.current > 1400
     ) {
       g.rotation.y += delta * 0.14;
     }
+    // Manual drag impulse → ornaments sway gently and settle back to rest.
+    const sw = swingRef.current;
+    const instant = sw.delta / Math.max(delta, 0.001);
+    sw.delta = 0;
+    sw.velocity += (instant - sw.velocity) * Math.min(1, delta * 9);
+    if (Math.abs(sw.velocity) < 0.0005) sw.velocity = 0;
   });
 
-  const callbacksRef = useRef({ onHoverChange, onSelect, onClearSelection, onReady });
-  callbacksRef.current = { onHoverChange, onSelect, onClearSelection, onReady };
+  const callbacksRef = useRef({ onHoverChange, onSelect, onClearSelection, onReady, onManualRotate });
+  callbacksRef.current = { onHoverChange, onSelect, onClearSelection, onReady, onManualRotate };
 
   // Grab the tree to spin it 360°; drag the background to orbit the camera;
   // right-drag pans, wheel zooms. Both the tree and the camera stay fully controllable.
@@ -2125,10 +2148,12 @@ function SceneContent({
       d.moved += Math.abs(dx) + Math.abs(dy);
       if (d.mode === 'tree') {
         const g = treeRef.current;
-        if (g) g.rotation.y += dx * 0.0085;
+        const dRot = dx * 0.0085;
+        if (g) g.rotation.y += dRot;
+        swingRef.current.delta += dRot;
         if (!d.notified && d.moved > 5) {
           d.notified = true;
-          autoSpinRef.current = false;
+          callbacksRef.current.onManualRotate?.();
         }
       } else if (controls) {
         if (d.mode === 'camera') {
@@ -2253,7 +2278,7 @@ function SceneContent({
           <directionalLight position={[5, 8, 7]} intensity={1.15} color="#ffcf9f" />
           <pointLight position={[0, 3.4, 5]} intensity={22} distance={16} decay={2} color="#ffd9a0" />
           <pointLight position={[0, 2.2, 4.5]} intensity={7} distance={11} decay={2} color="#ffd0a0" />
-          <CozyRoomMemo onLetterClick={onOpenLetter} />
+          <CozyRoomMemo />
         </>
       ) : (
         <>
@@ -2280,6 +2305,7 @@ function SceneContent({
           wishes={wishes}
           hoveredWishId={hoveredId}
           selectedId={selectedId}
+          swingRef={swingRef}
           onHoverStart={handleHoverStart}
           onHoverMove={handleHoverMove}
           onHoverEnd={handleHoverEnd}

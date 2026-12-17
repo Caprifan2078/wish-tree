@@ -273,34 +273,9 @@ function MedievalHouse({
       )}
       {height > 5.4 && <LitWindow position={[0, height + roofH * 0.36, depth / 2 + 0.06]} w={0.44} h={0.55} />}
       {/* door */}
-      <group
-        position={[width * 0.24, 0.7, depth / 2 + 0.06]}
-        onClick={
-          doorAction
-            ? (e) => {
-                e.stopPropagation();
-                doorAction();
-              }
-            : undefined
-        }
-        onPointerOver={
-          doorAction
-            ? (e) => {
-                e.stopPropagation();
-                document.body.style.cursor = 'pointer';
-              }
-            : undefined
-        }
-        onPointerOut={
-          doorAction
-            ? () => {
-                document.body.style.cursor = '';
-              }
-            : undefined
-        }
-      >
+      <group position={[width * 0.24, 0.7, depth / 2 + 0.06]}>
         {doorAction && (
-          <sprite position={[0, 0.25, 0.14]} scale={[2.1, 2.5, 1]}>
+          <sprite position={[0, 0.25, 0.14]} scale={[2.1, 2.5, 1]} raycast={() => null}>
             <spriteMaterial
               map={glowTexture()}
               color="#ffbf66"
@@ -372,6 +347,27 @@ function MedievalHouse({
           <boxGeometry args={[0.95, 0.1, 0.55]} />
           <meshStandardMaterial color="#6b3f23" roughness={0.75} />
         </mesh>
+        {doorAction && (
+          <mesh
+            position={[0, 0.18, 0.24]}
+            onClick={(e) => {
+              e.stopPropagation();
+              doorAction();
+            }}
+            onPointerOver={(e) => {
+              e.stopPropagation();
+              const c = document.querySelector('canvas');
+              if (c) c.style.cursor = 'pointer';
+            }}
+            onPointerOut={() => {
+              const c = document.querySelector('canvas');
+              if (c) c.style.cursor = '';
+            }}
+          >
+            <boxGeometry args={[0.7, 1.7, 0.06]} />
+            <meshBasicMaterial transparent opacity={0} depthWrite={false} />
+          </mesh>
+        )}
       </group>
       {/* roof panels */}
       {[-1, 1].map((side) => (
