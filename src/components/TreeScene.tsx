@@ -1918,6 +1918,10 @@ function SceneContent({
   const autoSpinRef = useRef(true);
   const sceneRef = useRef(scene);
   sceneRef.current = scene;
+  const homeDistance = useMemo(() => {
+    const [x, y, z] = homeCameraPosition();
+    return Math.hypot(x, y - HOME_TARGET[1], z);
+  }, []);
   const dragRef = useRef({
     mode: 'none' as 'none' | 'tree' | 'camera' | 'pan',
     pointerId: -1,
@@ -1997,19 +2001,17 @@ function SceneContent({
       if (e.pointerType !== 'mouse' && e.button !== 0) return;
       const rect = el.getBoundingClientRect();
       if (rect.width <= 0 || rect.height <= 0) return;
-      let mode: 'tree' | 'camera' | 'pan' | 'none' = 'camera';
+      let mode: 'tree' | 'camera' | 'pan' = 'camera';
       if (e.pointerType === 'mouse' && e.button === 2) {
-        mode = sceneRef.current === 'room' ? 'none' : 'pan';
+        mode = 'pan';
       } else {
         orbitNdc.set(
           ((e.clientX - rect.left) / rect.width) * 2 - 1,
           -((e.clientY - rect.top) / rect.height) * 2 + 1,
         );
         raycaster.setFromCamera(orbitNdc, camera);
-        const onTree = raycaster.intersectObject(treeHitMesh, false).length > 0;
-        mode = onTree ? 'tree' : sceneRef.current === 'room' ? 'none' : 'camera';
+        mode = raycaster.intersectObject(treeHitMesh, false).length > 0 ? 'tree' : 'camera';
       }
-      if (mode === 'none') return;
       dragRef.current = {
         mode,
         pointerId: e.pointerId,
@@ -2046,6 +2048,9 @@ function SceneContent({
             -maxTheta,
             maxTheta,
           );
+          if (sceneRef.current === 'room') {
+            orbitSph.theta = THREE.MathUtils.clamp(orbitSph.theta, -0.38, 0.38);
+          }
           orbitSph.phi = THREE.MathUtils.clamp(
             orbitSph.phi - dy * 0.0045,
             Math.PI * 0.24,
@@ -2067,9 +2072,10 @@ function SceneContent({
           // Keep the view anchored near the square so panning can never get lost
           // and zooming out always returns to a full overview.
           panTarget.copy(controls.target).add(panMove);
-          panTarget.x = THREE.MathUtils.clamp(panTarget.x, -4.8, 4.8);
-          panTarget.z = THREE.MathUtils.clamp(panTarget.z, -4.8, 4.8);
-          panTarget.y = THREE.MathUtils.clamp(panTarget.y, 2.2, 6.8);
+          const limit = sceneRef.current === 'room' ? 2.4 : 4.8;
+          panTarget.x = THREE.MathUtils.clamp(panTarget.x, -limit, limit);
+          panTarget.z = THREE.MathUtils.clamp(panTarget.z, -limit, limit);
+          panTarget.y = THREE.MathUtils.clamp(panTarget.y, 2.2, sceneRef.current === 'room' ? 6.0 : 6.8);
           panMove.copy(panTarget).sub(controls.target);
           controls.target.copy(panTarget);
           camera.position.add(panMove);
@@ -2197,12 +2203,11 @@ function SceneContent({
         makeDefault
         enablePan={false}
         enableRotate={false}
-        enableZoom={!inRoom}
         enableDamping
         dampingFactor={0.06}
         target={HOME_TARGET}
         minDistance={3.4}
-        maxDistance={40}
+        maxDistance={inRoom ? homeDistance + 0.2 : 40}
         zoomSpeed={0.75}
         onStart={() => {
           interactRef.current = performance.now();

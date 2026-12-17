@@ -732,6 +732,59 @@ function CrestPainting() {
 /* Window, walls, toys, mini tree                                      */
 /* ------------------------------------------------------------------ */
 
+function WindowSnow() {
+  const ref = useRef<THREE.Points>(null);
+  const count = 64;
+  const flakes = useMemo(() => {
+    let seed = 90210;
+    const rnd = () => {
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      return seed / 4294967296;
+    };
+    const positions = new Float32Array(count * 3);
+    const data = Array.from({ length: count }, (_, i) => {
+      positions[i * 3] = -1.0 + rnd() * 2.0;
+      positions[i * 3 + 1] = -1.52 + rnd() * 3.04;
+      positions[i * 3 + 2] = 0.02 + rnd() * 0.03;
+      return { x: positions[i * 3], speed: 0.28 + rnd() * 0.65, phase: rnd() * Math.PI * 2, drift: 0.04 + rnd() * 0.07 };
+    });
+    return { positions, data };
+  }, []);
+  useFrame(({ clock }, delta) => {
+    const { positions, data } = flakes;
+    const t = clock.elapsedTime;
+    for (let i = 0; i < count; i++) {
+      const d = data[i];
+      let y = positions[i * 3 + 1] - d.speed * delta;
+      if (y < -1.55) y += 3.1;
+      positions[i * 3] = THREE.MathUtils.clamp(d.x + Math.sin(t * 0.9 + d.phase) * d.drift, -1.02, 1.02);
+      positions[i * 3 + 1] = y;
+    }
+    if (ref.current) {
+      const attr = ref.current.geometry.getAttribute('position') as THREE.BufferAttribute;
+      attr.needsUpdate = true;
+    }
+  });
+  return (
+    <points ref={ref} position={[0, 0, 0.035]} frustumCulled={false}>
+      <bufferGeometry>
+        <bufferAttribute attach="attributes-position" args={[flakes.positions, 3]} />
+      </bufferGeometry>
+      <pointsMaterial
+        map={glowTexture()}
+        color="#eff6ff"
+        size={0.105}
+        transparent
+        opacity={0.95}
+        depthWrite={false}
+        blending={THREE.AdditiveBlending}
+        sizeAttenuation
+        toneMapped={false}
+      />
+    </points>
+  );
+}
+
 function WindowView() {
   const viewTexture = useMemo(getWindowTexture, []);
   return (
@@ -740,6 +793,7 @@ function WindowView() {
         <planeGeometry args={[2.2, 3.25]} />
         <meshBasicMaterial map={viewTexture} toneMapped={false} />
       </mesh>
+      <WindowSnow />
       {/* frame */}
       {[
         [0, 1.68, 2.5, 0.16],
@@ -1295,48 +1349,53 @@ function Limb({
 let cachedLetterTex: THREE.CanvasTexture | null = null;
 function letterTexture(): THREE.CanvasTexture {
   if (cachedLetterTex) return cachedLetterTex;
-  cachedLetterTex = makeCanvasTexture(512, 352, (ctx, w, h) => {
-    ctx.fillStyle = '#f3e4c2';
+  cachedLetterTex = makeCanvasTexture(1024, 704, (ctx, w, h) => {
+    // warm, evenly lit parchment with crisp high-contrast lettering
+    ctx.fillStyle = '#f7ead0';
     ctx.fillRect(0, 0, w, h);
-    ctx.fillStyle = 'rgba(160,110,55,0.10)';
-    for (let i = 0; i < 14; i++) {
+    ctx.fillStyle = 'rgba(150,105,55,0.05)';
+    for (let i = 0; i < 12; i++) {
       ctx.beginPath();
-      ctx.arc((i * 97) % w, (i * 173) % h, 12 + (i % 4) * 8, 0, Math.PI * 2);
+      ctx.arc((i * 197) % w, (i * 337) % h, 26 + (i % 4) * 14, 0, Math.PI * 2);
       ctx.fill();
     }
-    ctx.strokeStyle = '#c7a877';
-    ctx.lineWidth = 10;
-    ctx.strokeRect(14, 14, w - 28, h - 28);
-    ctx.strokeStyle = 'rgba(160,115,60,0.45)';
-    ctx.lineWidth = 2;
-    ctx.strokeRect(24, 24, w - 48, h - 48);
-    ctx.fillStyle = '#3d2412';
+    ctx.strokeStyle = '#b9945e';
+    ctx.lineWidth = 16;
+    ctx.strokeRect(22, 22, w - 44, h - 44);
+    ctx.strokeStyle = 'rgba(140,96,48,0.5)';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(44, 44, w - 88, h - 88);
     ctx.textAlign = 'center';
-    ctx.font = 'bold 40px Georgia, serif';
-    ctx.fillText('Письмо Деду Морозу', w / 2, 76);
+    ctx.fillStyle = '#3a1b08';
+    ctx.font = 'bold 56px Georgia, serif';
+    ctx.fillText('Красавчик, ты нашёл пасхалку!', w / 2, 150);
+    ctx.fillStyle = '#8a5a1e';
+    ctx.font = 'italic 34px Georgia, serif';
+    ctx.fillText('✧ тайное письмо из Каминного зала ✧', w / 2, 208);
     ctx.textAlign = 'left';
-    ctx.fillStyle = '#4b2d18';
-    ctx.font = '27px Georgia, serif';
+    ctx.fillStyle = '#24150b';
+    ctx.font = '46px Georgia, serif';
     const lines = [
-      'Здравствуй, Дедушка Мороз!',
-      'Пусть в новом году будет тепло,',
-      'здоровье и много радостных',
-      'встреч. А ещё — снега и чудес!',
+      'Пусть новый год будет тёплым,',
+      'а чудеса случаются почаще.',
+      'Спасибо, что заглянул в гости!',
     ];
-    lines.forEach((line, i) => ctx.fillText(line, 52, 132 + i * 42));
+    lines.forEach((line, i) => ctx.fillText(line, 96, 320 + i * 76));
     ctx.textAlign = 'right';
-    ctx.font = 'italic 24px Georgia, serif';
-    ctx.fillText('твои друзья', w - 58, 308);
+    ctx.fillStyle = '#3a1b08';
+    ctx.font = 'italic 40px Georgia, serif';
+    ctx.fillText('— твои друзья', w - 150, 604);
     // red wax seal
     ctx.fillStyle = '#a51f2b';
     ctx.beginPath();
-    ctx.arc(w - 72, h - 70, 32, 0, Math.PI * 2);
+    ctx.arc(w - 112, h - 112, 56, 0, Math.PI * 2);
     ctx.fill();
     ctx.fillStyle = '#e2b04a';
     ctx.beginPath();
-    ctx.arc(w - 72, h - 70, 13, 0, Math.PI * 2);
+    ctx.arc(w - 112, h - 112, 23, 0, Math.PI * 2);
     ctx.fill();
   });
+  cachedLetterTex.anisotropy = 8;
   return cachedLetterTex;
 }
 
@@ -1502,7 +1561,14 @@ function DedMorozChieftain() {
       <group ref={letterGroup} position={[0, 1.06, 0.36]} rotation-x={-0.5}>
         <mesh>
           <boxGeometry args={[0.44, 0.3, 0.014]} />
-          <meshStandardMaterial map={tex} roughness={0.85} metalness={0} />
+          <meshStandardMaterial
+            map={tex}
+            roughness={0.78}
+            metalness={0}
+            emissive="#ffffff"
+            emissiveMap={tex}
+            emissiveIntensity={0.16}
+          />
         </mesh>
         <mesh position={[0, 0, -0.011]}>
           <boxGeometry args={[0.45, 0.31, 0.006]} />
