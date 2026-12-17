@@ -1749,6 +1749,7 @@ interface TreeSceneProps {
   onClearSelection: () => void;
   onReady?: () => void;
   onEnterRoom?: () => void;
+  onOpenLetter?: () => void;
 }
 
 const HOME_TARGET: [number, number, number] = [0, 4.1, 0];
@@ -2001,6 +2002,7 @@ function SceneContent({
   onClearSelection,
   onReady,
   onEnterRoom,
+  onOpenLetter,
 }: TreeSceneProps) {
   const [hoveredId, setHoveredId] = useState<number | null>(null);
   const interactRef = useRef(0);
@@ -2251,7 +2253,7 @@ function SceneContent({
           <directionalLight position={[5, 8, 7]} intensity={1.15} color="#ffcf9f" />
           <pointLight position={[0, 3.4, 5]} intensity={22} distance={16} decay={2} color="#ffd9a0" />
           <pointLight position={[0, 2.2, 4.5]} intensity={7} distance={11} decay={2} color="#ffd0a0" />
-          <CozyRoomMemo />
+          <CozyRoomMemo onLetterClick={onOpenLetter} />
         </>
       ) : (
         <>

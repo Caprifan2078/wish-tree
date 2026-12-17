@@ -1367,24 +1367,29 @@ function letterTexture(): THREE.CanvasTexture {
     ctx.strokeRect(44, 44, w - 88, h - 88);
     ctx.textAlign = 'center';
     ctx.fillStyle = '#3a1b08';
-    ctx.font = 'bold 56px Georgia, serif';
-    ctx.fillText('Красавчик, ты нашёл пасхалку!', w / 2, 150);
-    ctx.fillStyle = '#8a5a1e';
-    ctx.font = 'italic 34px Georgia, serif';
-    ctx.fillText('✧ тайное письмо из Каминного зала ✧', w / 2, 208);
-    ctx.textAlign = 'left';
+    ctx.font = 'bold 92px Georgia, serif';
+    ctx.fillText('КРАСАВЧИК!', w / 2, 168);
+    ctx.fillStyle = '#7a2214';
+    ctx.font = 'bold 68px Georgia, serif';
+    ctx.fillText('Ты нашёл пасхалку!', w / 2, 268);
+    ctx.strokeStyle = '#c79a52';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(150, 312);
+    ctx.lineTo(w - 150, 312);
+    ctx.stroke();
     ctx.fillStyle = '#24150b';
-    ctx.font = '46px Georgia, serif';
+    ctx.font = '52px Georgia, serif';
     const lines = [
       'Пусть новый год будет тёплым,',
       'а чудеса случаются почаще.',
       'Спасибо, что заглянул в гости!',
     ];
-    lines.forEach((line, i) => ctx.fillText(line, 96, 320 + i * 76));
+    lines.forEach((line, i) => ctx.fillText(line, w / 2, 408 + i * 76));
     ctx.textAlign = 'right';
     ctx.fillStyle = '#3a1b08';
-    ctx.font = 'italic 40px Georgia, serif';
-    ctx.fillText('— твои друзья', w - 150, 604);
+    ctx.font = 'italic 44px Georgia, serif';
+    ctx.fillText('— твои друзья', w - 160, 648);
     // red wax seal
     ctx.fillStyle = '#a51f2b';
     ctx.beginPath();
@@ -1400,7 +1405,7 @@ function letterTexture(): THREE.CanvasTexture {
 }
 
 /** Chieftain (red-bearded Chivalry 2 infantryman reference) in a Ded Moroz costume reading wish letters in the armchair. */
-function DedMorozChieftain() {
+function DedMorozChieftain({ onLetterClick }: { onLetterClick?: () => void }) {
   const headRef = useRef<THREE.Group>(null);
   const letterGroup = useRef<THREE.Group>(null);
   const tex = useMemo(letterTexture, []);
@@ -1558,9 +1563,36 @@ function DedMorozChieftain() {
         </group>
       ))}
       {/* wish letter */}
-      <group ref={letterGroup} position={[0, 1.06, 0.36]} rotation-x={-0.5}>
+      <group
+        ref={letterGroup}
+        position={[0, 1.06, 0.36]}
+        rotation-x={-0.5}
+        onClick={
+          onLetterClick
+            ? (e) => {
+                e.stopPropagation();
+                onLetterClick();
+              }
+            : undefined
+        }
+        onPointerOver={
+          onLetterClick
+            ? (e) => {
+                e.stopPropagation();
+                document.body.style.cursor = 'pointer';
+              }
+            : undefined
+        }
+        onPointerOut={
+          onLetterClick
+            ? () => {
+                document.body.style.cursor = '';
+              }
+            : undefined
+        }
+      >
         <mesh>
-          <boxGeometry args={[0.44, 0.3, 0.014]} />
+          <boxGeometry args={[0.52, 0.355, 0.014]} />
           <meshStandardMaterial
             map={tex}
             roughness={0.78}
@@ -1571,7 +1603,7 @@ function DedMorozChieftain() {
           />
         </mesh>
         <mesh position={[0, 0, -0.011]}>
-          <boxGeometry args={[0.45, 0.31, 0.006]} />
+          <boxGeometry args={[0.53, 0.365, 0.006]} />
           <meshStandardMaterial color="#d9c49b" roughness={0.9} />
         </mesh>
       </group>
@@ -1798,7 +1830,7 @@ function DedMorozChieftain() {
   );
 }
 
-function Armchair() {
+function Armchair({ onLetterClick }: { onLetterClick?: () => void }) {
   return (
     <group position={[-4.45, 0, -1.75]} rotation-y={0.55}>
       {/* legs */}
@@ -1880,7 +1912,7 @@ function Armchair() {
           <meshPhysicalMaterial color="#e2b04a" metalness={0.85} roughness={0.28} />
         </mesh>
       ))}
-      <DedMorozChieftain />
+      <DedMorozChieftain onLetterClick={onLetterClick} />
     </group>
   );
 }
@@ -2355,14 +2387,14 @@ function FestiveChieftainWeapon() {
   );
 }
 
-export default function CozyRoom() {
+export default function CozyRoom({ onLetterClick }: { onLetterClick?: () => void }) {
   return (
     <group>
       <FloorAndWalls />
       <WindowView />
       <Fireplace />
       <Bookcase />
-      <Armchair />
+      <Armchair onLetterClick={onLetterClick} />
       <FestiveChieftainWeapon />
       <SideTable />
       <FloorLamp />

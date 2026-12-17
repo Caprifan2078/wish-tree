@@ -46,6 +46,7 @@ function HomePage() {
   const [toast, setToast] = useState<string | null>(null);
   const [sceneReady, setSceneReady] = useState(false);
   const [scene, setScene] = useState<'square' | 'room'>('square');
+  const [letterOpen, setLetterOpen] = useState(false);
   const [snow, setSnow] = useState(true);
   const [eggNotice, setEggNotice] = useState(false);
   const [busyLogout, setBusyLogout] = useState(false);
@@ -154,6 +155,7 @@ function HomePage() {
     setScene('room');
     setSelectedId(null);
     setHover(null);
+    setLetterOpen(false);
     setEggNotice(true);
   }, []);
 
@@ -161,8 +163,11 @@ function HomePage() {
     setScene('square');
     setSelectedId(null);
     setHover(null);
+    setLetterOpen(false);
     setEggNotice(false);
   }, []);
+
+  const handleOpenLetter = useCallback(() => setLetterOpen(true), []);
 
   const handleSelectWish = useCallback((wish: PublicWish) => {
     setSelectedId(wish.id);
@@ -255,6 +260,7 @@ function HomePage() {
           onClearSelection={handleClearSelection}
           onReady={handleTreeReady}
           onEnterRoom={handleEnterRoom}
+          onOpenLetter={handleOpenLetter}
         />
       </div>
       <div className="vignette" aria-hidden="true" />
@@ -354,7 +360,7 @@ function HomePage() {
           {eggNotice && (
             <div className="easter-banner" role="status">
               <span className="easter-banner-title">🎉 Пасхалка!</span>
-              <span>Ты нашёл Каминный зал — оставь здесь ещё одно поздравление на домашней ёлке.</span>
+              <span>Ты нашёл Каминный зал — нажми на письмо Деда Мороза и оставь здесь ещё одно поздравление.</span>
             </div>
           )}
           <button type="button" className="btn btn-primary room-exit" onClick={handleLeaveRoom}>
@@ -398,6 +404,37 @@ function HomePage() {
       {scene === 'square' && data.wishes.length === 0 && (
         <div className="empty-hint">
           <span>На ёлке пока ни одной игрушки — стань первым!</span>
+        </div>
+      )}
+
+      {scene === 'room' && letterOpen && (
+        <div
+          className="letter-modal-backdrop"
+          onMouseDown={(e) => e.target === e.currentTarget && setLetterOpen(false)}
+        >
+          <div className="letter-modal" role="dialog" aria-modal="true" aria-label="Письмо Деда Мороза">
+            <button
+              type="button"
+              className="icon-btn letter-modal-close"
+              onClick={() => setLetterOpen(false)}
+              aria-label="Закрыть письмо"
+            >
+              ✕
+            </button>
+            <div className="letter-paper">
+              <div className="letter-title">КРАСАВЧИК!</div>
+              <div className="letter-subtitle">Ты нашёл пасхалку!</div>
+              <div className="letter-rule" />
+              <p>
+                Пусть новый год будет тёплым,
+                <br />
+                а чудеса случаются почаще.
+              </p>
+              <p>Спасибо, что заглянул в гости!</p>
+              <div className="letter-sign">— твои друзья</div>
+              <div className="letter-seal" aria-hidden="true" />
+            </div>
+          </div>
         </div>
       )}
 
