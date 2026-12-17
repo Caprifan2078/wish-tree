@@ -45,6 +45,18 @@ describe('wish validation', () => {
     expect(cleaned).toBe('строка1\nстрока2\n\nстрока3');
   });
 
+  it('accepts and trims a nickname, falling back to null when omitted', () => {
+    const withNick = validateWishInput({ ...base, text: 'привет', nickname: '  Снежная Лиса  ' });
+    expect(withNick.ok).toBe(true);
+    if (withNick.ok) expect(withNick.value.nickname).toBe('Снежная Лиса');
+    const omitted = validateWishInput({ ...base, text: 'привет' });
+    expect(omitted.ok).toBe(true);
+    if (omitted.ok) expect(omitted.value.nickname).toBeNull();
+    expect(validateWishInput({ ...base, text: 'привет', nickname: '   ' }).ok).toBe(false);
+    expect(validateWishInput({ ...base, text: 'привет', nickname: 'а'.repeat(41) }).ok).toBe(false);
+    expect(validateWishInput({ ...base, text: 'привет', nickname: 123 }).ok).toBe(false);
+  });
+
   it('accepts an optional manual spot and normalizes its angle', () => {
     const result = validateWishInput({
       ...base,

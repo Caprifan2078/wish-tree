@@ -646,7 +646,7 @@ export function TreeTrunk() {
 }
 
 export function TreeStar() {
-  const geometry = useMemo(() => makeStarGeometry(0.52, 0.22, 0.16), []);
+  const geometry = useMemo(() => makeStarGeometry(0.62, 0.26, 0.2), []);
   const ref = useRef<THREE.Group>(null);
   useFrame(({ clock, camera }) => {
     if (!ref.current) return;
@@ -656,13 +656,24 @@ export function TreeStar() {
   });
   return (
     <group position={[0, 7.68, 0]}>
-      <pointLight color="#ffd27a" intensity={45} distance={13} decay={2} />
-      <sprite scale={[4.6, 4.6, 1]}>
+      <pointLight color="#ffd27a" intensity={55} distance={14} decay={2} />
+      <sprite scale={[8.6, 8.6, 1]}>
         <spriteMaterial
           map={glowTexture()}
-          color="#ffc56b"
+          color="#ffb65c"
           transparent
-          opacity={0.5}
+          opacity={0.22}
+          blending={THREE.AdditiveBlending}
+          depthWrite={false}
+          toneMapped={false}
+        />
+      </sprite>
+      <sprite scale={[5.6, 5.6, 1]}>
+        <spriteMaterial
+          map={glowTexture()}
+          color="#ffe08a"
+          transparent
+          opacity={0.58}
           blending={THREE.AdditiveBlending}
           depthWrite={false}
           toneMapped={false}
@@ -673,11 +684,16 @@ export function TreeStar() {
           <meshStandardMaterial
             color="#ffe7a6"
             emissive="#ffb347"
-            emissiveIntensity={2.1}
-            metalness={0.55}
-            roughness={0.22}
+            emissiveIntensity={2.6}
+            metalness={0.5}
+            roughness={0.2}
             toneMapped={false}
           />
+        </mesh>
+        {/* warm core highlight */}
+        <mesh position={[0, 0, 0.04]} scale={[0.56, 0.56, 0.3]}>
+          <sphereGeometry args={[0.32, 16, 12]} />
+          <meshBasicMaterial color="#fff5cc" transparent opacity={0.35} toneMapped={false} depthWrite={false} />
         </mesh>
       </group>
     </group>
@@ -1050,6 +1066,72 @@ const DECOR_ORNAMENTS = [
   { y: 5.8, angle: 5.3, color: '#f6c453', size: 0.065 },
   { y: 6.15, angle: 1.7, color: '#8fd8ff', size: 0.06 },
 ];
+
+function SpiralGarland() {
+  const { tubeGeo, beads } = useMemo(() => {
+    const pts: THREE.Vector3[] = [];
+    const samples = 200;
+    const turns = 4.6;
+    for (let i = 0; i <= samples; i++) {
+      const t = i / samples;
+      const y = 1.48 + Math.pow(t, 0.94) * 5.35;
+      const angle = 0.9 + t * Math.PI * 2 * turns;
+      const r = treeSurfaceRadius(y) + 0.2;
+      pts.push(new THREE.Vector3(Math.cos(angle) * r, y, Math.sin(angle) * r));
+    }
+    const tube = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 300, 0.024, 6, false);
+    const dummy = new THREE.Object3D();
+    const beadData: Array<{ matrix: THREE.Matrix4; color: THREE.Color }> = [];
+    for (let i = 6; i < samples - 3; i += 4) {
+      dummy.position.copy(pts[i]);
+      const s = 0.62 + (i % 3) * 0.14;
+      dummy.scale.setScalar(s);
+      dummy.updateMatrix();
+      beadData.push({
+        matrix: dummy.matrix.clone(),
+        color: new THREE.Color(i % 8 === 0 ? '#e9b949' : i % 8 === 4 ? '#c62b3d' : '#fff0c2'),
+      });
+    }
+    return { tubeGeo: tube, beads: beadData };
+  }, []);
+  const beadsRef = useRef<THREE.InstancedMesh>(null);
+  useEffect(() => {
+    const mesh = beadsRef.current;
+    if (!mesh) return;
+    beads.forEach((b, i) => {
+      mesh.setMatrixAt(i, b.matrix);
+      mesh.setColorAt(i, b.color);
+    });
+    mesh.instanceMatrix.needsUpdate = true;
+    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+  }, [beads]);
+  useEffect(() => () => tubeGeo.dispose(), [tubeGeo]);
+  return (
+    <group>
+      <mesh geometry={tubeGeo}>
+        <meshPhysicalMaterial
+          color="#e6b64d"
+          metalness={0.82}
+          roughness={0.28}
+          emissive="#6b3f07"
+          emissiveIntensity={0.28}
+          clearcoat={0.4}
+        />
+      </mesh>
+      <instancedMesh ref={beadsRef} args={[undefined, undefined, beads.length]} frustumCulled={false}>
+        <sphereGeometry args={[0.075, 12, 10]} />
+        <meshPhysicalMaterial
+          color="#ffffff"
+          roughness={0.22}
+          metalness={0.4}
+          clearcoat={0.7}
+          emissive="#2a1404"
+          emissiveIntensity={0.3}
+        />
+      </instancedMesh>
+    </group>
+  );
+}
 
 function StaticDecorations() {
   return (
@@ -1594,16 +1676,31 @@ interface TreeSceneProps {
   onClearSelection: () => void;
   onReady?: () => void;
   onManualRotate?: () => void;
+  cameraFocus: 'tree' | 'character';
+  cameraFocusTick: number;
 }
+
+const HOME_TARGET: [number, number, number] = [0, 4.1, 0];
+
+const CHARACTER_PRESETS: Record<SceneKind, { pos: [number, number, number]; target: [number, number, number] }> = {
+  house: { pos: [-4.05, 1.82, 1.35], target: [-4.45, 1.32, -1.72] },
+  square: { pos: [-3.35, 2.38, -2.4], target: [-5.25, 2.1, -5.55] },
+};
 
 function CameraDirector({
   selectedPlacement,
   treeRef,
   interactRef,
+  scene,
+  cameraFocus,
+  cameraFocusTick,
 }: {
   selectedPlacement: OrnamentPlacement | null;
   treeRef: RefObject<THREE.Group | null>;
   interactRef: { current: number };
+  scene: SceneKind;
+  cameraFocus: 'tree' | 'character';
+  cameraFocusTick: number;
 }) {
   const camera = useThree((state) => state.camera);
   const controls = useThree((state) => state.controls) as unknown as {
@@ -1612,27 +1709,45 @@ function CameraDirector({
   } | null;
   const wasFocused = useRef(false);
   const needsRestore = useRef(false);
-  const hasFree = useRef(false);
-  const freePos = useRef(new THREE.Vector3());
   const savedPos = useRef(new THREE.Vector3());
   const savedTarget = useRef(new THREE.Vector3(0, 4.1, 0));
   const targetVec = useMemo(() => new THREE.Vector3(), []);
   const posVec = useMemo(() => new THREE.Vector3(), []);
+  const homePos = useMemo(() => new THREE.Vector3(...initialCameraPosition()), []);
+  const transition = useRef<{ pos: THREE.Vector3; target: THREE.Vector3 } | null>(null);
+
+  useEffect(() => {
+    wasFocused.current = false;
+    needsRestore.current = false;
+    if (cameraFocus === 'character') {
+      const preset = CHARACTER_PRESETS[scene];
+      transition.current = {
+        pos: new THREE.Vector3(...preset.pos),
+        target: new THREE.Vector3(...preset.target),
+      };
+    } else {
+      transition.current = {
+        pos: homePos.clone(),
+        target: new THREE.Vector3(...HOME_TARGET),
+      };
+    }
+  }, [cameraFocus, cameraFocusTick, scene, homePos]);
 
   useFrame((_, delta) => {
     if (!controls) return;
     const k = 1 - Math.exp(-delta * 4.2);
-    const interacting = performance.now() - interactRef.current < 1600;
+    const now = performance.now();
+    const interacting = now - interactRef.current < 1600;
+    const activeNow = now - interactRef.current < 110;
     const focused = selectedPlacement !== null;
 
     if (focused && selectedPlacement) {
       if (!wasFocused.current) {
         savedPos.current.copy(camera.position);
         savedTarget.current.copy(controls.target);
-        freePos.current.copy(camera.position);
-        hasFree.current = true;
         wasFocused.current = true;
         needsRestore.current = false;
+        transition.current = null;
       }
       if (interacting) return;
       const rot = treeRef.current?.rotation.y ?? 0;
@@ -1653,10 +1768,11 @@ function CameraDirector({
     }
 
     if (interacting) {
-      // If the user grabs the canvas during the return transition, accept the new view.
+      // While the user is turning the camera or tree, never fight their controls.
       needsRestore.current = false;
       savedPos.current.copy(camera.position);
       savedTarget.current.copy(controls.target);
+      if (activeNow) transition.current = null;
       return;
     }
 
@@ -1675,6 +1791,24 @@ function CameraDirector({
       return;
     }
 
+    // Smoothly fly to the tree or the character preset, then hand control back to the user.
+    if (transition.current) {
+      const tr = transition.current;
+      controls.target.lerp(tr.target, k);
+      camera.position.lerp(tr.pos, k);
+      camera.lookAt(controls.target);
+      controls.update?.();
+      if (
+        camera.position.distanceTo(tr.pos) < 0.06 &&
+        controls.target.distanceTo(tr.target) < 0.035
+      ) {
+        camera.position.copy(tr.pos);
+        controls.target.copy(tr.target);
+        camera.lookAt(controls.target);
+        controls.update?.();
+        transition.current = null;
+      }
+    }
   });
   return null;
 }
@@ -1686,6 +1820,7 @@ const DetailedTreeMemo = memo(DetailedTree);
 const FrostDustMemo = memo(FrostDust);
 const FairyLightsMemo = memo(FairyLights);
 const LightHalosMemo = memo(LightHalos);
+const SpiralGarlandMemo = memo(SpiralGarland);
 const TreeStarMemo = memo(TreeStar);
 const GiftsMemo = memo(Gifts);
 const StaticDecorationsMemo = memo(StaticDecorations);
@@ -1704,12 +1839,49 @@ function SceneContent({
   onClearSelection,
   onReady,
   onManualRotate,
+  cameraFocus,
+  cameraFocusTick,
 }: TreeSceneProps) {
   const [hoveredId, setHoveredId] = useState<number | null>(null);
   const interactRef = useRef(0);
   const treeRef = useRef<THREE.Group>(null);
-  const dragRef = useRef({ active: false, lastX: 0, moved: 0, notified: false });
+  const sceneRef = useRef(scene);
+  sceneRef.current = scene;
+  const dragRef = useRef({
+    mode: 'none' as 'none' | 'tree' | 'camera' | 'pan',
+    pointerId: -1,
+    lastX: 0,
+    lastY: 0,
+    moved: 0,
+    notified: false,
+  });
   const gl = useThree((state) => state.gl);
+  const camera = useThree((state) => state.camera);
+  const controls = useThree((state) => state.controls) as unknown as {
+    target: THREE.Vector3;
+    update?: () => void;
+  } | null;
+  const treeHitMesh = useMemo(() => {
+    const geo = new THREE.ConeGeometry(2.95, 6.8, 18, 1, true);
+    geo.translate(0, 4.55, 0);
+    const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial());
+    mesh.updateMatrixWorld(true);
+    return mesh;
+  }, []);
+  const raycaster = useMemo(() => new THREE.Raycaster(), []);
+  const orbitNdc = useMemo(() => new THREE.Vector2(), []);
+  const orbitVec = useMemo(() => new THREE.Vector3(), []);
+  const orbitSph = useMemo(() => new THREE.Spherical(), []);
+  const panRight = useMemo(() => new THREE.Vector3(), []);
+  const panUp = useMemo(() => new THREE.Vector3(), []);
+  const panMove = useMemo(() => new THREE.Vector3(), []);
+  useEffect(
+    () => () => {
+      treeHitMesh.geometry.dispose();
+      (treeHitMesh.material as THREE.Material).dispose();
+    },
+    [treeHitMesh],
+  );
 
   const selectedPlacement = useMemo(() => {
     if (selectedId == null) return null;
@@ -1738,7 +1910,7 @@ function SceneContent({
     } else if (
       autoRotate &&
       hoveredId === null &&
-      !dragRef.current.active &&
+      dragRef.current.mode !== 'tree' &&
       performance.now() - interactRef.current > 1400
     ) {
       g.rotation.y += delta * 0.14;
@@ -1748,46 +1920,112 @@ function SceneContent({
   const callbacksRef = useRef({ onHoverChange, onSelect, onClearSelection, onReady, onManualRotate });
   callbacksRef.current = { onHoverChange, onSelect, onClearSelection, onReady, onManualRotate };
 
-  // Drag anywhere on the scene to spin the tree a full 360°. The camera stays
-  // in the room/plaza, so walls and houses never block the view of the tree.
+  // Grab the tree to spin it 360°; drag the background to orbit the camera;
+  // right-drag pans, wheel zooms. Both the tree and the camera stay fully controllable.
   useEffect(() => {
     const el = gl.domElement;
+    const onContextMenu = (e: Event) => e.preventDefault();
     const onDown = (e: PointerEvent) => {
-      if (e.pointerType === 'mouse' && e.button !== 0) return;
-      dragRef.current = { active: true, lastX: e.clientX, moved: 0, notified: false };
+      if (!e.isPrimary) {
+        dragRef.current.mode = 'none';
+        return;
+      }
+      if (e.pointerType === 'mouse' && e.button !== 0 && e.button !== 2) return;
+      if (e.pointerType !== 'mouse' && e.button !== 0) return;
+      const rect = el.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return;
+      let mode: 'tree' | 'camera' | 'pan' = 'camera';
+      if (e.pointerType === 'mouse' && e.button === 2) {
+        mode = 'pan';
+      } else {
+        orbitNdc.set(
+          ((e.clientX - rect.left) / rect.width) * 2 - 1,
+          -((e.clientY - rect.top) / rect.height) * 2 + 1,
+        );
+        raycaster.setFromCamera(orbitNdc, camera);
+        mode = raycaster.intersectObject(treeHitMesh, false).length > 0 ? 'tree' : 'camera';
+      }
+      dragRef.current = {
+        mode,
+        pointerId: e.pointerId,
+        lastX: e.clientX,
+        lastY: e.clientY,
+        moved: 0,
+        notified: false,
+      };
       interactRef.current = performance.now();
     };
     const onMove = (e: PointerEvent) => {
       const d = dragRef.current;
-      if (!d.active) return;
+      if (d.mode === 'none' || e.pointerId !== d.pointerId) return;
       const dx = e.clientX - d.lastX;
-      if (dx === 0) return;
+      const dy = e.clientY - d.lastY;
+      if (dx === 0 && dy === 0) return;
       d.lastX = e.clientX;
-      d.moved += Math.abs(dx);
-      const g = treeRef.current;
-      if (g) g.rotation.y += dx * 0.0085;
-      interactRef.current = performance.now();
-      if (!d.notified && d.moved > 5) {
-        d.notified = true;
-        callbacksRef.current.onManualRotate?.();
+      d.lastY = e.clientY;
+      d.moved += Math.abs(dx) + Math.abs(dy);
+      if (d.mode === 'tree') {
+        const g = treeRef.current;
+        if (g) g.rotation.y += dx * 0.0085;
+        if (!d.notified && d.moved > 5) {
+          d.notified = true;
+          callbacksRef.current.onManualRotate?.();
+        }
+      } else if (controls) {
+        if (d.mode === 'camera') {
+          orbitVec.copy(camera.position).sub(controls.target);
+          orbitSph.setFromVector3(orbitVec);
+          const maxTheta = sceneRef.current === 'house' ? 0.95 : 1.1;
+          orbitSph.theta = THREE.MathUtils.clamp(
+            orbitSph.theta - dx * 0.0055,
+            -maxTheta,
+            maxTheta,
+          );
+          orbitSph.phi = THREE.MathUtils.clamp(
+            orbitSph.phi - dy * 0.0045,
+            Math.PI * 0.24,
+            Math.PI * 0.56,
+          );
+          orbitVec.setFromSpherical(orbitSph);
+          camera.position.copy(controls.target).add(orbitVec);
+          camera.lookAt(controls.target);
+          controls.update?.();
+        } else {
+          const dist = camera.position.distanceTo(controls.target);
+          const scale = dist * 0.0014;
+          panRight.setFromMatrixColumn(camera.matrixWorld, 0);
+          panUp.setFromMatrixColumn(camera.matrixWorld, 1);
+          panMove
+            .set(0, 0, 0)
+            .addScaledVector(panRight, -dx * scale)
+            .addScaledVector(panUp, dy * scale);
+          controls.target.add(panMove);
+          camera.position.add(panMove);
+          camera.lookAt(controls.target);
+          controls.update?.();
+        }
       }
-    };
-    const onUp = () => {
-      if (!dragRef.current.active) return;
-      dragRef.current.active = false;
       interactRef.current = performance.now();
     };
+    const onUp = (e: PointerEvent) => {
+      if (dragRef.current.mode === 'none') return;
+      if (e.pointerId !== dragRef.current.pointerId) return;
+      dragRef.current.mode = 'none';
+      interactRef.current = performance.now();
+    };
+    el.addEventListener('contextmenu', onContextMenu);
     el.addEventListener('pointerdown', onDown);
     window.addEventListener('pointermove', onMove);
     window.addEventListener('pointerup', onUp);
     window.addEventListener('pointercancel', onUp);
     return () => {
+      el.removeEventListener('contextmenu', onContextMenu);
       el.removeEventListener('pointerdown', onDown);
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', onUp);
       window.removeEventListener('pointercancel', onUp);
     };
-  }, [gl]);
+  }, [gl, camera, controls, treeHitMesh, raycaster, orbitNdc, orbitVec, orbitSph, panRight, panUp, panMove]);
 
   useEffect(() => {
     let raf2 = 0;
@@ -1869,6 +2107,7 @@ function SceneContent({
         <FrostDustMemo />
         <FairyLightsMemo />
         <LightHalosMemo />
+        <SpiralGarlandMemo />
         <TreeStarMemo />
         <StaticDecorationsMemo />
         <WishOrnamentsMemo
@@ -1890,10 +2129,10 @@ function SceneContent({
         enableRotate={false}
         enableDamping
         dampingFactor={0.06}
-        target={[0, 4.1, 0]}
-        minDistance={9}
-        maxDistance={21}
-        zoomSpeed={0.7}
+        target={HOME_TARGET}
+        minDistance={3.4}
+        maxDistance={24}
+        zoomSpeed={0.75}
         onStart={() => {
           interactRef.current = performance.now();
         }}
@@ -1905,6 +2144,9 @@ function SceneContent({
         selectedPlacement={selectedPlacement}
         treeRef={treeRef}
         interactRef={interactRef}
+        scene={scene}
+        cameraFocus={cameraFocus}
+        cameraFocusTick={cameraFocusTick}
       />
 
       <mesh

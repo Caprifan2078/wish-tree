@@ -1,5 +1,6 @@
 import {
   BADGE_IDS,
+  NICKNAME_MAX,
   PALETTE_HEX,
   SHAPES,
   WISH_MAX,
@@ -9,6 +10,7 @@ import {
 } from './types';
 
 export interface WishInput {
+  nickname: string | null;
   text: string;
   color: string;
   shape: Shape;
@@ -61,12 +63,28 @@ function validateSpot(
 }
 
 export function validateWishInput(input: {
+  nickname?: unknown;
   text?: unknown;
   color?: unknown;
   shape?: unknown;
   badge?: unknown;
   spot?: unknown;
 }): WishValidation {
+  let nickname: string | null = null;
+  if (input.nickname !== undefined && input.nickname !== null) {
+    if (typeof input.nickname !== 'string') {
+      return { ok: false, error: 'Некорректный никнейм' };
+    }
+    const cleaned = cleanWishText(input.nickname).replace(/\n+/g, ' ').trim();
+    const nickLength = charCount(cleaned);
+    if (nickLength === 0) {
+      return { ok: false, error: 'Укажи никнейм' };
+    }
+    if (nickLength > NICKNAME_MAX) {
+      return { ok: false, error: `Никнейм не должен быть длиннее ${NICKNAME_MAX} символов` };
+    }
+    nickname = cleaned;
+  }
   if (typeof input.text !== 'string') {
     return { ok: false, error: 'Текст пожелания обязателен' };
   }
@@ -95,6 +113,7 @@ export function validateWishInput(input: {
   return {
     ok: true,
     value: {
+      nickname,
       text,
       color,
       shape: shape as Shape,

@@ -49,6 +49,8 @@ function HomePage() {
   const [toast, setToast] = useState<string | null>(null);
   const [sceneReady, setSceneReady] = useState(false);
   const [transitionTick, setTransitionTick] = useState(0);
+  const [cameraFocus, setCameraFocus] = useState<'tree' | 'character'>('tree');
+  const [cameraFocusTick, setCameraFocusTick] = useState(0);
   const [busyLogout, setBusyLogout] = useState(false);
   const [mode, setMode] = useState<'3d' | '2d'>(() => {
     try {
@@ -65,31 +67,41 @@ function HomePage() {
     }
   });
 
-  const switchMode = useCallback((next: '3d' | '2d') => {
-    setMode(next);
-    setSelectedId(null);
-    setHover(null);
-    setSceneReady(false);
-    setTransitionTick((t) => t + 1);
-    try {
-      window.localStorage.setItem('wish-tree-mode', next);
-    } catch {
-      /* localStorage may be unavailable */
-    }
-  }, []);
+  const switchMode = useCallback(
+    (next: '3d' | '2d') => {
+      if (next === mode) return;
+      setMode(next);
+      setSelectedId(null);
+      setHover(null);
+      setSceneReady(false);
+      setCameraFocus('tree');
+      setTransitionTick((t) => t + 1);
+      try {
+        window.localStorage.setItem('wish-tree-mode', next);
+      } catch {
+        /* localStorage may be unavailable */
+      }
+    },
+    [mode],
+  );
 
-  const switchBackground = useCallback((next: 'house' | 'square') => {
-    setBackground(next);
-    setSelectedId(null);
-    setHover(null);
-    setSceneReady(false);
-    setTransitionTick((t) => t + 1);
-    try {
-      window.localStorage.setItem('wish-tree-bg', next);
-    } catch {
-      /* localStorage may be unavailable */
-    }
-  }, []);
+  const switchBackground = useCallback(
+    (next: 'house' | 'square') => {
+      if (next === background) return;
+      setBackground(next);
+      setSelectedId(null);
+      setHover(null);
+      setSceneReady(false);
+      setCameraFocus('tree');
+      setTransitionTick((t) => t + 1);
+      try {
+        window.localStorage.setItem('wish-tree-bg', next);
+      } catch {
+        /* localStorage may be unavailable */
+      }
+    },
+    [background],
+  );
 
   const refresh = useCallback(async () => {
     try {
@@ -122,6 +134,13 @@ function HomePage() {
     const timer = window.setTimeout(() => setToast(null), 6500);
     return () => window.clearTimeout(timer);
   }, [toast]);
+
+  // Safety net: never leave the "decorating the tree" loader covering the scene forever.
+  useEffect(() => {
+    if (mode !== '3d' || sceneReady) return;
+    const timer = window.setTimeout(() => setSceneReady(true), 18000);
+    return () => window.clearTimeout(timer);
+  }, [mode, sceneReady, transitionTick]);
 
   const selectedWish = useMemo(
     () => data?.wishes.find((w) => w.id === selectedId) ?? null,
@@ -168,6 +187,13 @@ function HomePage() {
 
   const handleTreeReady = useCallback(() => {
     setSceneReady(true);
+  }, []);
+
+  const focusCamera = useCallback((next: 'tree' | 'character') => {
+    setSelectedId(null);
+    setHover(null);
+    setCameraFocus(next);
+    setCameraFocusTick((t) => t + 1);
   }, []);
 
   const handleSelectWish = useCallback((wish: PublicWish) => {
@@ -259,6 +285,8 @@ function HomePage() {
               onClearSelection={handleClearSelection}
               onReady={handleTreeReady}
               onManualRotate={() => setAutoRotate(false)}
+              cameraFocus={cameraFocus}
+              cameraFocusTick={cameraFocusTick}
             />
           </div>
           <div className="vignette" aria-hidden="true" />
@@ -381,7 +409,26 @@ function HomePage() {
       {mode === '3d' && (
         <>
           <div className="hint-bar">
-            Крути ёлку мышью или пальцем на 360° · колесо — приблизить · наведи на игрушку, чтобы прочитать пожелание
+            Тяни ёлку — вращается ёлка · тяни фон — вращается камера · колесо — зум · ПКМ — сдвиг камеры
+          </div>
+          <div className="camera-presets" role="group" aria-label="Камера">
+            <button
+              type="button"
+              className={`chip ${cameraFocus === 'tree' ? 'active' : ''}`}
+              onClick={() => focusCamera('tree')}
+              title="Вернуть камеру к ёлке"
+            >
+              <span className="chip-icon">🎄</span> К ёлке
+            </button>
+            <button
+              type="button"
+              className={`chip ${cameraFocus === 'character' ? 'active' : ''}`}
+              onClick={() => focusCamera('character')}
+              title={background === 'house' ? 'Приблизить Деда Мороза' : 'Приблизить царя'}
+            >
+              <span className="chip-icon">{background === 'house' ? '🎅' : '👑'}</span>{' '}
+              {background === 'house' ? 'К Деду Морозу' : 'К царю'}
+            </button>
           </div>
           <div className="controls">
             <button
@@ -548,6 +595,7 @@ function HomePage() {
           myWish={myWish}
           isAdmin={user.isAdmin}
           rank={user.rank}
+          defaultNickname={user.nickname}
           onClose={() => setModalOpen(false)}
           onSaved={(wish) => void handleSaved(wish)}
           onDeleted={() => void handleDeleted()}

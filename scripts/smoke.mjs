@@ -57,17 +57,28 @@ assert(res.data.user?.nickname === 'Гость' && res.data.user.isAdmin === fal
 res = await guest.request('/api/wishes/me', {
   method: 'PUT',
   body: JSON.stringify({
+    nickname: '  Снеговик  ',
     text: '  Пусть сбудется! 🎄  ',
     color: '#7fd8ff',
     shape: 'star',
     badge: 'crest',
+    spot: { t: 0.4, angle: 1.2 },
   }),
 });
 assert(
-  res.status === 200 && res.data.wish.text === 'Пусть сбудется! 🎄' && res.data.wish.badge === 'crest',
-  'create wish with clan badge',
+  res.status === 200 &&
+    res.data.wish.text === 'Пусть сбудется! 🎄' &&
+    res.data.wish.badge === 'crest' &&
+    res.data.wish.nickname === 'Снеговик' &&
+    Math.abs(res.data.wish.spot.t - 0.4) < 0.0001,
+  'create wish with clan badge, nickname and spot',
 );
 const myWishId = res.data.wish.id;
+res = await guest.request('/api/wishes/me', {
+  method: 'PUT',
+  body: JSON.stringify({ nickname: '   ', text: 'hack', color: '#7fd8ff', shape: 'star' }),
+});
+assert(res.status === 400, 'rejects empty nickname');
 
 res = await guest.request('/api/wishes/me', {
   method: 'PUT',

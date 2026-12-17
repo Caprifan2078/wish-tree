@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   CLAN_BADGES,
   PALETTE,
+  NICKNAME_MAX,
   SHAPES,
   SHAPE_LABELS,
   WISH_MAX,
@@ -21,6 +22,7 @@ interface WishModalProps {
   myWish: PublicWish | null;
   isAdmin: boolean;
   rank?: RankId;
+  defaultNickname?: string;
   onClose: () => void;
   onSaved: (wish: PublicWish) => void;
   onDeleted: () => void;
@@ -53,7 +55,8 @@ function spotToPoint(spot: WishSpot): { x: number; y: number } {
   return { x, y };
 }
 
-export default function WishModal({ myWish, isAdmin, rank, onClose, onSaved, onDeleted }: WishModalProps) {
+export default function WishModal({ myWish, isAdmin, rank, defaultNickname, onClose, onSaved, onDeleted }: WishModalProps) {
+  const [nickname, setNickname] = useState(myWish?.nickname ?? defaultNickname ?? '');
   const [text, setText] = useState(myWish?.text ?? '');
   const [color, setColor] = useState(myWish?.color ?? PALETTE[0].hex);
   const [shape, setShape] = useState<Shape>(myWish?.shape ?? 'ball');
@@ -85,7 +88,7 @@ export default function WishModal({ myWish, isAdmin, rank, onClose, onSaved, onD
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
-    const validation = validateWishInput({ text, color, shape, badge, spot });
+    const validation = validateWishInput({ nickname, text, color, shape, badge, spot });
     if (!validation.ok) {
       setError(validation.error);
       return;
@@ -158,6 +161,30 @@ export default function WishModal({ myWish, isAdmin, rank, onClose, onSaved, onD
             Пожелание скрыто модератором — после изменения оно останется скрытым до решения админа.
           </div>
         )}
+
+        <label className="field-label" htmlFor="wish-nickname">
+          Никнейм
+        </label>
+        <input
+          id="wish-nickname"
+          className="wish-input"
+          type="text"
+          value={nickname}
+          onChange={(e) => {
+            setNickname(e.target.value);
+            setError(null);
+          }}
+          placeholder="Как тебя показать на ёлке"
+          maxLength={NICKNAME_MAX}
+          autoComplete="nickname"
+          spellCheck={false}
+        />
+        <div className="field-meta">
+          <span className="hint">Так тебя увидят гости ёлки рядом с пожеланием</span>
+          <span className="counter">
+            {Array.from(nickname.trim()).length} / {NICKNAME_MAX}
+          </span>
+        </div>
 
         <label className="field-label" htmlFor="wish-text">
           Пожелание

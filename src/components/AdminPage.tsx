@@ -9,6 +9,7 @@ import {
   type Bootstrap,
 } from '../../shared/types';
 import { api, ApiError } from '../lib/api';
+import { downloadWishArchive } from '../lib/exportHtml';
 import Avatar from './Avatar';
 
 type Tab = 'wishes' | 'users' | 'settings' | 'audit';
@@ -57,6 +58,7 @@ export default function AdminPage() {
   const [search, setSearch] = useState('');
   const [toast, setToast] = useState<string | null>(null);
   const [busyKey, setBusyKey] = useState<string | null>(null);
+  const [exporting, setExporting] = useState(false);
   const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null);
   const [banTarget, setBanTarget] = useState<AdminUser | null>(null);
   const [banReason, setBanReason] = useState('');
@@ -283,6 +285,19 @@ export default function AdminPage() {
     );
   };
 
+  const handleExportArchive = async () => {
+    if (!overview || exporting) return;
+    setExporting(true);
+    try {
+      await downloadWishArchive(overview.wishes);
+      showToast('Архив с 2D-ёлкой скачан — файл открывается без интернета');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Не удалось собрать архив');
+    } finally {
+      setExporting(false);
+    }
+  };
+
   const tabs: Array<{ id: Tab; label: string; count?: number }> = [
     { id: 'wishes', label: 'Пожелания', count: overview.stats.wishes },
     { id: 'users', label: 'Пользователи', count: overview.stats.users },
@@ -301,9 +316,19 @@ export default function AdminPage() {
             <h1 className="admin-title">Админ-панель</h1>
             <p className="admin-subtitle">Управление пожеланиями, пользователями и порядком на ёлке</p>
           </div>
-          <button className="btn btn-ghost btn-small" onClick={() => void handleLogout()}>
-            Выйти
-          </button>
+          <div className="admin-header-actions">
+            <button
+              className="btn btn-primary btn-small"
+              onClick={() => void handleExportArchive()}
+              disabled={exporting}
+              title="Скачать один HTML-файл с 2D-ёлкой и всеми пожеланиями — откроется офлайн"
+            >
+              {exporting ? 'Собираю архив…' : '⬇ Скачать 2D-ёлку (HTML)'}
+            </button>
+            <button className="btn btn-ghost btn-small" onClick={() => void handleLogout()}>
+              Выйти
+            </button>
+          </div>
         </header>
 
         <section className="stat-grid" aria-label="Статистика">

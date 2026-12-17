@@ -56,6 +56,7 @@ export function badgeInfo(id: string | null | undefined) {
 }
 
 export const WISH_MAX = 1000;
+export const NICKNAME_MAX = 40;
 
 /** Clan ranks ordered from the lowest (bottom of the tree) to the highest (crown). */
 export const RANKS = [
