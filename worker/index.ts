@@ -560,7 +560,10 @@ async function handleCallback(request: Request, env: Env): Promise<Response> {
 async function handleDevLogin(request: Request, env: Env): Promise<Response> {
   const url = new URL(request.url);
   const localHosts = new Set(['localhost', '127.0.0.1', '::1', '[::1]']);
-  if (env.DEV_AUTH !== '1' || !localHosts.has(url.hostname)) {
+  // DEV_AUTH lives only in local .dev.vars; allow it also through a quick Cloudflare
+  // tunnel so the shared test link can use demo entry. Production never sets DEV_AUTH.
+  const devTunnel = url.hostname.endsWith('.trycloudflare.com');
+  if (env.DEV_AUTH !== '1' || !(localHosts.has(url.hostname) || devTunnel)) {
     return json({ error: 'Not found' }, 404);
   }
   const asParam = (url.searchParams.get('as') || 'user').trim().toLowerCase();
