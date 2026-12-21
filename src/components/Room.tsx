@@ -1345,54 +1345,31 @@ let cachedLetterTex: THREE.CanvasTexture | null = null;
 function letterTexture(): THREE.CanvasTexture {
   if (cachedLetterTex) return cachedLetterTex;
   cachedLetterTex = makeCanvasTexture(1024, 704, (ctx, w, h) => {
-    // warm, evenly lit parchment with crisp high-contrast lettering
-    ctx.fillStyle = '#f7ead0';
+    // warm parchment with very short bold lettering: it must stay readable at 3D hand scale
+    ctx.fillStyle = '#fbf0d8';
     ctx.fillRect(0, 0, w, h);
-    ctx.fillStyle = 'rgba(150,105,55,0.05)';
-    for (let i = 0; i < 12; i++) {
-      ctx.beginPath();
-      ctx.arc((i * 197) % w, (i * 337) % h, 26 + (i % 4) * 14, 0, Math.PI * 2);
-      ctx.fill();
-    }
     ctx.strokeStyle = '#b9945e';
-    ctx.lineWidth = 16;
-    ctx.strokeRect(22, 22, w - 44, h - 44);
-    ctx.strokeStyle = 'rgba(140,96,48,0.5)';
-    ctx.lineWidth = 4;
-    ctx.strokeRect(44, 44, w - 88, h - 88);
+    ctx.lineWidth = 18;
+    ctx.strokeRect(24, 24, w - 48, h - 48);
+    ctx.strokeStyle = 'rgba(140,96,48,0.55)';
+    ctx.lineWidth = 5;
+    ctx.strokeRect(52, 52, w - 104, h - 104);
     ctx.textAlign = 'center';
-    ctx.fillStyle = '#3a1b08';
-    ctx.font = 'bold 92px Georgia, serif';
-    ctx.fillText('КРАСАВЧИК!', w / 2, 168);
     ctx.fillStyle = '#7a2214';
-    ctx.font = 'bold 68px Georgia, serif';
-    ctx.fillText('Ты нашёл пасхалку!', w / 2, 268);
-    ctx.strokeStyle = '#c79a52';
-    ctx.lineWidth = 4;
-    ctx.beginPath();
-    ctx.moveTo(150, 312);
-    ctx.lineTo(w - 150, 312);
-    ctx.stroke();
-    ctx.fillStyle = '#24150b';
-    ctx.font = '52px Georgia, serif';
-    const lines = [
-      'Пусть новый год будет тёплым,',
-      'а чудеса случаются почаще.',
-      'Спасибо, что заглянул в гости!',
-    ];
-    lines.forEach((line, i) => ctx.fillText(line, w / 2, 408 + i * 76));
-    ctx.textAlign = 'right';
+    ctx.font = 'bold 136px Georgia, serif';
+    ctx.fillText('С НОВЫМ', w / 2, 275);
+    ctx.fillText('ГОДОМ!', w / 2, 430);
     ctx.fillStyle = '#3a1b08';
-    ctx.font = 'italic 44px Georgia, serif';
-    ctx.fillText('— твои друзья', w - 160, 648);
+    ctx.font = 'bold 76px Georgia, serif';
+    ctx.fillText('★ ★ ★', w / 2, 570);
     // red wax seal
     ctx.fillStyle = '#a51f2b';
     ctx.beginPath();
-    ctx.arc(w - 112, h - 112, 56, 0, Math.PI * 2);
+    ctx.arc(w - 118, h - 118, 58, 0, Math.PI * 2);
     ctx.fill();
     ctx.fillStyle = '#e2b04a';
     ctx.beginPath();
-    ctx.arc(w - 112, h - 112, 23, 0, Math.PI * 2);
+    ctx.arc(w - 118, h - 118, 24, 0, Math.PI * 2);
     ctx.fill();
   });
   cachedLetterTex.anisotropy = 8;
@@ -1567,7 +1544,7 @@ function DedMorozChieftain() {
             metalness={0}
             emissive="#ffffff"
             emissiveMap={tex}
-            emissiveIntensity={0.16}
+            emissiveIntensity={0.42}
           />
         </mesh>
         <mesh position={[0, 0, -0.011]}>

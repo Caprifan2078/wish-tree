@@ -322,8 +322,8 @@ function HomePage() {
         </div>
       )}
 
-      {scene === 'square' && (
-        <div className="controls">
+      <div className="controls">
+        {scene === 'square' && (
           <button
             type="button"
             className={`chip ${snow ? 'active' : ''}`}
@@ -332,16 +332,16 @@ function HomePage() {
           >
             <span className="chip-icon">❄</span> Снег
           </button>
-          <button
-            type="button"
-            className={`chip ${autoRotate ? 'active' : ''}`}
-            aria-pressed={autoRotate}
-            onClick={() => setAutoRotate((v) => !v)}
-          >
-            <span className="chip-icon">⟳</span> Вращение
-          </button>
-        </div>
-      )}
+        )}
+        <button
+          type="button"
+          className={`chip ${autoRotate ? 'active' : ''}`}
+          aria-pressed={autoRotate}
+          onClick={() => setAutoRotate((v) => !v)}
+        >
+          <span className="chip-icon">⟳</span> Вращение
+        </button>
+      </div>
 
       <div className="cta-dock">
         <button className="btn btn-primary btn-cta" onClick={handleCta} disabled={ctaDisabled}>
