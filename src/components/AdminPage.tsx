@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   badgeInfo,
-  rankInfo,
   type AdminOverview,
   type AdminUser,
   type AdminWish,
@@ -431,7 +430,6 @@ export default function AdminPage() {
                         </td>
                         <td>
                           <div className="badge-row">
-                            <span className="badge badge-muted">{rankInfo(wish.rank).label}</span>
                             {wish.hidden ? (
                               <span className="badge badge-muted">скрыто</span>
                             ) : (
@@ -514,7 +512,6 @@ export default function AdminPage() {
                         <td className="cell-mono">{user.discordId}</td>
                         <td>
                           <div className="badge-row">
-                            <span className="badge badge-muted">{rankInfo(user.rank).label}</span>
                             {user.isAdmin && <span className="badge badge-gold">админ</span>}
                             {user.banned ? (
                               <span className="badge badge-danger">забанен</span>
