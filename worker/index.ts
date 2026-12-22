@@ -491,8 +491,11 @@ async function handleCallback(request: Request, env: Env): Promise<Response> {
   const clientId = env.DISCORD_CLIENT_ID?.trim();
   const clientSecret = env.DISCORD_CLIENT_SECRET?.trim();
   const guildId = env.DISCORD_GUILD_ID?.trim();
-  const roleId = env.DISCORD_ROLE_ID?.trim();
-  if (!clientId || !clientSecret || !guildId || !roleId) {
+  const roleIds = (env.DISCORD_ROLE_ID ?? '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+  if (!clientId || !clientSecret || !guildId || roleIds.length === 0) {
     return redirect('/?auth=error', clearOAuth);
   }
 
@@ -529,7 +532,7 @@ async function handleCallback(request: Request, env: Env): Promise<Response> {
     };
     const member = (await memberRes.json()) as { roles?: string[]; nick?: string | null };
     const roles = Array.isArray(member.roles) ? member.roles : [];
-    if (!roles.includes(roleId)) return redirect('/?auth=denied', clearOAuth);
+    if (!roles.some((r) => roleIds.includes(r))) return redirect('/?auth=denied', clearOAuth);
 
     const adminIds = new Set(
       (env.ADMIN_DISCORD_IDS ?? '')
