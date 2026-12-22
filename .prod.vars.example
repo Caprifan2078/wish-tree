@@ -9,4 +9,3 @@ ADMIN_ROLE_ID=
 # Звание → ID роли Discord через запятую (или JSON). Порядок снизу вверх:
 # recruit, militia, guard, senior_guard, elite_guard, chieftain, tsar.
 # Пример: recruit=111111111111111111,militia=222222222222222222,guard=333333333333333333,senior_guard=444444444444444444,elite_guard=555555555555555555,chieftain=666666666666666666,tsar=777777777777777777
-DISCORD_RANK_ROLES=

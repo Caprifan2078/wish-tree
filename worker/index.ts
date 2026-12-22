@@ -1,6 +1,5 @@
 import {
   PALETTE_HEX,
-  RANKS,
   RANK_IDS,
   rankInfo,
   WISH_MAX,
@@ -26,8 +25,6 @@ export interface Env {
   DISCORD_ROLE_ID?: string;
   ADMIN_DISCORD_IDS?: string;
   ADMIN_ROLE_ID?: string;
-  /** Rank → Discord role ID mapping: "tsar:123,chieftain:456,elite_guard:789,..." or JSON. */
-  DISCORD_RANK_ROLES?: string;
   DEV_AUTH?: string;
 }
 
@@ -153,33 +150,6 @@ function avatarUrl(discordId: string, avatar: string | null): string | null {
 
 function asRank(value: unknown): RankId {
   return typeof value === 'string' && RANK_IDS.includes(value) ? (value as RankId) : 'recruit';
-}
-
-/** Resolve the clan rank from Discord role IDs using the DISCORD_RANK_ROLES env mapping. */
-function resolveRankFromRoles(roles: string[], env: Env): RankId {
-  const raw = env.DISCORD_RANK_ROLES?.trim();
-  if (!raw) return 'recruit';
-  const map = new Map<string, string>();
-  if (raw.startsWith('{')) {
-    try {
-      const parsed = JSON.parse(raw) as Record<string, unknown>;
-      for (const [key, value] of Object.entries(parsed)) {
-        if (typeof value === 'string' && value.trim()) map.set(key.toLowerCase(), value.trim());
-      }
-    } catch {
-      return 'recruit';
-    }
-  } else {
-    for (const part of raw.split(/[,\s;]+/)) {
-      const match = part.match(/^([a-z_]+)[:=](.+)$/i);
-      if (match) map.set(match[1].toLowerCase(), match[2].trim());
-    }
-  }
-  for (const rank of [...RANKS].reverse()) {
-    const roleId = map.get(rank.id);
-    if (roleId && roles.includes(roleId)) return rank.id;
-  }
-  return 'recruit';
 }
 
 function sessionUser(row: UserRow): SessionUser {
@@ -549,7 +519,7 @@ async function handleCallback(request: Request, env: Env): Promise<Response> {
       // Prefer the member's server nickname inside our Discord guild over the global profile name.
       displayName: member.nick?.trim() || profile.global_name || profile.username,
       avatar: profile.avatar ?? null,
-      rank: resolveRankFromRoles(roles, env),
+      rank: 'guard',
       isAdmin,
     });
     const sessionCookie = await createSession(request, env, row.id);
