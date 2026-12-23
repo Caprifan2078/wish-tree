@@ -27,8 +27,8 @@ export default function NewYearCountdown() {
   const seconds = totalSec % 60;
 
   return (
-    <div className="ny-countdown" role="timer" aria-label="До Нового года по Москве">
-      <span className="ny-countdown-label">До Нового года · МСК</span>
+    <div className="ny-countdown" role="timer" title="До Нового года по московскому времени" aria-label="До Нового года осталось (МСК)">
+      <span className="ny-countdown-label">До Нового года осталось</span>
       <span className="ny-countdown-time">
         {days} д {pad2(hours)}:{pad2(minutes)}:{pad2(seconds)}
       </span>
