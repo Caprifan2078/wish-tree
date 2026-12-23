@@ -60,7 +60,6 @@ interface WishRow {
   spot_t: number | null;
   spot_angle: number | null;
   hidden: number;
-  created_at: string;
   updated_at: string;
   display_name: string;
   username: string;
@@ -333,7 +332,7 @@ async function getOwnWishRow(env: Env, userId: number): Promise<WishRow | null> 
 
 function roomWishSelect(): string {
   return `SELECT w.id, w.user_id, w.text, w.color, w.shape, w.badge, w.nickname, w.id AS slot, w.spot_t, w.spot_angle, w.hidden,
-                 w.created_at, w.updated_at,
+                 w.updated_at,
                  u.display_name, u.username, u.avatar, u.discord_id, u.rank, u.banned_at
           FROM room_wishes w JOIN users u ON u.id = w.user_id`;
 }
@@ -679,7 +678,7 @@ async function handleDeleteOwnRoomWish(env: Env, auth: { user: UserRow }): Promi
 
 async function handleAdminOverview(env: Env): Promise<Response> {
   const [wishesRes, usersRes, settings, auditRes] = await Promise.all([
-    env.DB.prepare(`${publicWishSelect()} ORDER BY w.slot ASC`).all<WishRow>(),
+    env.DB.prepare(`${publicWishSelect()} ORDER BY w.slot ASC`).all<WishRow & { created_at: string }>(),
     env.DB.prepare(
       `SELECT u.*, CASE WHEN w.id IS NULL THEN 0 ELSE 1 END AS has_wish
        FROM users u LEFT JOIN wishes w ON w.user_id = u.id
