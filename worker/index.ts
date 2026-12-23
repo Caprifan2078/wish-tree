@@ -31,6 +31,7 @@ export interface Env {
 }
 
 const SESSION_COOKIE = 'wt_session';
+const GUEST_COOKIE = 'wt_guest';
 const STATE_COOKIE = 'wt_oauth_state';
 const NEXT_COOKIE = 'wt_oauth_next';
 const SESSION_TTL_DAYS = 7;
@@ -202,6 +203,40 @@ async function getSessionUser(
     .first<UserRow>();
   if (!row) return null;
   return { user: row, tokenHash };
+}
+
+async function getGuestUser(request: Request, env: Env): Promise<UserRow | null> {
+  const token = getCookie(request, GUEST_COOKIE);
+  if (!token) return null;
+  const hash = await sha256Hex(token);
+  const row = await env.DB.prepare('SELECT * FROM users WHERE discord_id = ?')
+    .bind(`guest:${hash.slice(0, 24)}`)
+    .first<UserRow>();
+  return row ?? null;
+}
+
+async function createGuestUser(request: Request, env: Env): Promise<{ user: UserRow; cookie: string }> {
+  const token = randomToken(24);
+  const hash = await sha256Hex(token);
+  const discordId = `guest:${hash.slice(0, 24)}`;
+  const username = `guest_${hash.slice(0, 8)}`;
+  await env.DB.prepare(
+    `INSERT INTO users (discord_id, username, display_name, avatar, rank, is_admin, last_login_at)
+     VALUES (?, ?, 'Гость', NULL, 'guard', 0, ?)`,
+  )
+    .bind(discordId, username, new Date().toISOString())
+    .run();
+  const user = await env.DB.prepare('SELECT * FROM users WHERE discord_id = ?')
+    .bind(discordId)
+    .first<UserRow>();
+  if (!user) throw new Error('guest user insert failed');
+  return { user, cookie: cookieString(request, GUEST_COOKIE, token, { maxAge: 60 * 60 * 24 * 180 }) };
+}
+
+function withSetCookie(response: Response, setCookie: string): Response {
+  const headers = new Headers(response.headers);
+  headers.append('Set-Cookie', setCookie);
+  return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
 }
 
 function isSecureRequest(request: Request): boolean {
@@ -897,7 +932,11 @@ async function handleAdminSettings(
 async function handleApi(request: Request, env: Env, url: URL): Promise<Response> {
   const path = url.pathname.replace(/\/+$/, '') || '/';
   const method = request.method.toUpperCase();
-  const auth = await getSessionUser(request, env);
+  let auth: { user: UserRow } | null = await getSessionUser(request, env);
+  if (!auth && !DISCORD_OAUTH_ENABLED) {
+    const guestUser = await getGuestUser(request, env);
+    if (guestUser) auth = { user: guestUser };
+  }
 
   if (path === '/api/health' && method === 'GET') return json({ ok: true });
 
@@ -930,14 +969,26 @@ async function handleApi(request: Request, env: Env, url: URL): Promise<Response
 
   if (path === '/api/wishes/me' && (method === 'PUT' || method === 'DELETE')) {
     if (!checkOrigin(request, env)) return json({ error: 'Forbidden' }, 403);
-    if (!auth) return json({ error: 'Нужно войти через Discord' }, 401);
+    if (!auth) {
+      if (DISCORD_OAUTH_ENABLED) return json({ error: 'Нужно войти через Discord' }, 401);
+      if (method === 'DELETE') return json({ ok: true });
+      const guest = await createGuestUser(request, env);
+      const saved = await handleSaveWish(request, env, { user: guest.user });
+      return withSetCookie(saved, guest.cookie);
+    }
     if (method === 'PUT') return handleSaveWish(request, env, auth);
     return handleDeleteOwnWish(env, auth);
   }
 
   if (path === '/api/room-wishes/me' && (method === 'PUT' || method === 'DELETE')) {
     if (!checkOrigin(request, env)) return json({ error: 'Forbidden' }, 403);
-    if (!auth) return json({ error: 'Нужно войти через Discord' }, 401);
+    if (!auth) {
+      if (DISCORD_OAUTH_ENABLED) return json({ error: 'Нужно войти через Discord' }, 401);
+      if (method === 'DELETE') return json({ ok: true });
+      const guest = await createGuestUser(request, env);
+      const saved = await handleSaveRoomWish(request, env, { user: guest.user });
+      return withSetCookie(saved, guest.cookie);
+    }
     if (method === 'PUT') return handleSaveRoomWish(request, env, auth);
     return handleDeleteOwnRoomWish(env, auth);
   }
