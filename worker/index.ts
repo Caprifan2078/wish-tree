@@ -361,6 +361,7 @@ async function handleBootstrap(env: Env, auth: { user: UserRow } | null): Promis
   const body: {
     user: SessionUser | null;
     devMode: boolean;
+    loginEnabled: boolean;
     wishes: PublicWish[];
     roomWishes: PublicWish[];
     myWish: (PublicWish & { hidden?: boolean }) | null;
