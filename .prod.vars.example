@@ -3,7 +3,6 @@
 DISCORD_CLIENT_ID=
 DISCORD_CLIENT_SECRET=
 DISCORD_GUILD_ID=
-DISCORD_ROLE_ID=
 ADMIN_DISCORD_IDS=
 ADMIN_ROLE_ID=
 # Звание → ID роли Discord через запятую (или JSON). Порядок снизу вверх:

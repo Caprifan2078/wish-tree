@@ -2017,6 +2017,7 @@ function SceneContent({
 }: TreeSceneProps) {
   const [hoveredId, setHoveredId] = useState<number | null>(null);
   const interactRef = useRef(0);
+  const treeInteractRef = useRef(0);
   const treeRef = useRef<THREE.Group>(null);
   const swingRef = useRef<OrnamentSwing>({ velocity: 0, delta: 0 });
   const sceneRef = useRef(scene);
@@ -2081,7 +2082,7 @@ function SceneContent({
       autoRotate &&
       hoveredId === null &&
       dragRef.current.mode !== 'tree' &&
-      performance.now() - interactRef.current > 1400
+      performance.now() - treeInteractRef.current > 1400
     ) {
       g.rotation.y += delta * 0.14;
     }
@@ -2130,6 +2131,7 @@ function SceneContent({
         notified: false,
       };
       interactRef.current = performance.now();
+      if (mode === 'tree') treeInteractRef.current = interactRef.current;
     };
     const onMove = (e: PointerEvent) => {
       const d = dragRef.current;
@@ -2195,12 +2197,15 @@ function SceneContent({
         }
       }
       interactRef.current = performance.now();
+      if (d.mode === 'tree') treeInteractRef.current = interactRef.current;
     };
     const onUp = (e: PointerEvent) => {
       if (dragRef.current.mode === 'none') return;
       if (e.pointerId !== dragRef.current.pointerId) return;
+      const endedMode = dragRef.current.mode;
       dragRef.current.mode = 'none';
       interactRef.current = performance.now();
+      if (endedMode === 'tree') treeInteractRef.current = interactRef.current;
     };
     el.addEventListener('contextmenu', onContextMenu);
     el.addEventListener('pointerdown', onDown);

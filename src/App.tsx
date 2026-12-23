@@ -4,6 +4,7 @@ import Avatar from './components/Avatar';
 import TreeScene, { type HoverInfo } from './components/TreeScene';
 import WishModal from './components/WishModal';
 import { isOfflineArchive } from './lib/export3d';
+import NewYearCountdown from './components/NewYearCountdown';
 import AdminPage from './components/AdminPage';
 import { api } from './lib/api';
 
@@ -313,6 +314,8 @@ function HomePage() {
           )}
         </div>
       </header>
+
+      <NewYearCountdown />
 
       {settings.announcement && (
         <div className="announcement" role="status">
