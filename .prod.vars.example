@@ -4,8 +4,5 @@ DISCORD_CLIENT_ID=
 DISCORD_CLIENT_SECRET=
 DISCORD_GUILD_ID=
 DISCORD_ROLE_ID=
-ADMIN_DISCORD_IDS=
-ADMIN_ROLE_ID=
-# Звание → ID роли Discord через запятую (или JSON). Порядок снизу вверх:
-# recruit, militia, guard, senior_guard, elite_guard, chieftain, tsar.
-# Пример: recruit=111111111111111111,militia=222222222222222222,guard=333333333333333333,senior_guard=444444444444444444,elite_guard=555555555555555555,chieftain=666666666666666666,tsar=777777777777777777
+# ID ролей Discord, дающих доступ к админке, через запятую (необязательно)
+ADMIN_ROLE_IDS=

@@ -23,8 +23,7 @@ export interface Env {
   DISCORD_CLIENT_SECRET?: string;
   DISCORD_GUILD_ID?: string;
   DISCORD_ROLE_ID?: string;
-  ADMIN_DISCORD_IDS?: string;
-  ADMIN_ROLE_ID?: string;
+  ADMIN_ROLE_IDS?: string;
   DEV_AUTH?: string;
 }
 
@@ -444,6 +443,10 @@ async function upsertUser(
   return row;
 }
 
+function parseRoleIds(value = ''): string[] {
+  return value.split(',').map((id) => id.trim()).filter(Boolean);
+}
+
 async function handleCallback(request: Request, env: Env): Promise<Response> {
   const url = new URL(request.url);
   const clearOAuth = [
@@ -461,10 +464,7 @@ async function handleCallback(request: Request, env: Env): Promise<Response> {
   const clientId = env.DISCORD_CLIENT_ID?.trim();
   const clientSecret = env.DISCORD_CLIENT_SECRET?.trim();
   const guildId = env.DISCORD_GUILD_ID?.trim();
-  const roleIds = (env.DISCORD_ROLE_ID ?? '')
-    .split(',')
-    .map((s) => s.trim())
-    .filter(Boolean);
+  const roleIds = parseRoleIds(env.DISCORD_ROLE_ID);
   if (!clientId || !clientSecret || !guildId || roleIds.length === 0) {
     return redirect('/?auth=error', clearOAuth);
   }
@@ -504,14 +504,8 @@ async function handleCallback(request: Request, env: Env): Promise<Response> {
     const roles = Array.isArray(member.roles) ? member.roles : [];
     if (!roles.some((r) => roleIds.includes(r))) return redirect('/?auth=denied', clearOAuth);
 
-    const adminIds = new Set(
-      (env.ADMIN_DISCORD_IDS ?? '')
-        .split(',')
-        .map((s) => s.trim())
-        .filter(Boolean),
-    );
-    const adminRole = env.ADMIN_ROLE_ID?.trim();
-    const isAdmin = adminIds.has(profile.id) || (!!adminRole && roles.includes(adminRole));
+    const adminRoleIds = parseRoleIds(env.ADMIN_ROLE_IDS);
+    const isAdmin = roles.some((roleId) => adminRoleIds.includes(roleId));
 
     const row = await upsertUser(env, {
       discordId: profile.id,

@@ -210,8 +210,7 @@ export default function AdminPage() {
             )}
           </div>
           <p className="admin-note">
-            Администраторы задаются переменной <code>ADMIN_DISCORD_IDS</code> или ролью{' '}
-            <code>ADMIN_ROLE_ID</code> на сервере.
+            Доступ к админке даёт любая роль Discord из списка <code>ADMIN_ROLE_IDS</code>.
           </p>
         </div>
       </div>

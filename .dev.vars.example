@@ -7,7 +7,5 @@ DISCORD_CLIENT_ID=
 DISCORD_CLIENT_SECRET=
 DISCORD_GUILD_ID=
 DISCORD_ROLE_ID=
-# Список Discord ID администраторов через запятую (необязательно, если задан ADMIN_ROLE_ID)
-ADMIN_DISCORD_IDS=
-# Роль администратора на сервере (необязательно)
-ADMIN_ROLE_ID=
+# ID ролей Discord, дающих доступ к админке, через запятую (необязательно)
+ADMIN_ROLE_IDS=
