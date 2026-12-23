@@ -3,6 +3,7 @@ import { type Bootstrap, type PublicWish } from '../shared/types';
 import Avatar from './components/Avatar';
 import TreeScene, { type HoverInfo } from './components/TreeScene';
 import WishModal from './components/WishModal';
+import { isOfflineArchive } from './lib/export3d';
 import AdminPage from './components/AdminPage';
 import { api } from './lib/api';
 
@@ -238,6 +239,8 @@ function HomePage() {
 
   const suggestedSlot = activeWishes.reduce((max, w) => Math.max(max, w.slot), -1) + 1;
 
+  const offlineArchive = isOfflineArchive();
+
   return (
     <div className="home mode-3d">
       <div className={`scene-loader ${sceneReady ? 'is-hidden' : ''}`} aria-hidden={sceneReady}>
@@ -274,7 +277,9 @@ function HomePage() {
         </div>
 
         <div className="auth-area">
-          {user ? (
+          {offlineArchive ? (
+            <span className="brand-sub">офлайн-архив</span>
+          ) : user ? (
             <div className={`user-chip ${user.banned ? 'is-banned' : ''}`}>
               <Avatar url={user.avatarUrl} nickname={user.nickname} size={34} />
               <span className="user-name">{user.nickname}</span>
@@ -344,9 +349,11 @@ function HomePage() {
       </div>
 
       <div className="cta-dock">
-        <button className="btn btn-primary btn-cta" onClick={handleCta} disabled={ctaDisabled}>
-          {ctaLabel}
-        </button>
+        {!offlineArchive && (
+          <button className="btn btn-primary btn-cta" onClick={handleCta} disabled={ctaDisabled}>
+            {ctaLabel}
+          </button>
+        )}
         {scene === 'square' && data.wishes.length > 0 && (
           <div className="wish-counter">
             {data.stats.wishes} {pluralWishes(data.stats.wishes)} на ёлке

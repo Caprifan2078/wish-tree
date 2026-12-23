@@ -12,7 +12,8 @@
     "worker": "wrangler dev",
     "local": "npm run build && wrangler d1 migrations apply wish-tree --local && wrangler d1 execute wish-tree --local --file=seed/dev-seed.sql && wrangler dev",
     "deploy": "wrangler deploy",
-    "test": "vitest run"
+    "test": "vitest run",
+    "offline3d": "node scripts/build-offline3d.mts"
   },
   "dependencies": {
     "@react-three/drei": "^10.7.9",

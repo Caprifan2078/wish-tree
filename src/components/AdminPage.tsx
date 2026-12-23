@@ -9,6 +9,7 @@ import {
 } from '../../shared/types';
 import { api, ApiError } from '../lib/api';
 import { downloadWishArchive } from '../lib/exportHtml';
+import { download3DWishArchive } from '../lib/export3d';
 import Avatar from './Avatar';
 
 type Tab = 'wishes' | 'users' | 'settings' | 'audit';
@@ -58,6 +59,7 @@ export default function AdminPage() {
   const [toast, setToast] = useState<string | null>(null);
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [exporting, setExporting] = useState(false);
+  const [exporting3d, setExporting3d] = useState(false);
   const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null);
   const [banTarget, setBanTarget] = useState<AdminUser | null>(null);
   const [banReason, setBanReason] = useState('');
@@ -284,6 +286,19 @@ export default function AdminPage() {
     );
   };
 
+  const handleExport3dArchive = async () => {
+    if (exporting3d) return;
+    setExporting3d(true);
+    try {
+      await download3DWishArchive();
+      showToast('3D-архив скачан — один HTML-файл со всеми пожеланиями, откроется без интернета');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Не удалось собрать 3D-архив');
+    } finally {
+      setExporting3d(false);
+    }
+  };
+
   const handleExportArchive = async () => {
     if (!overview || exporting) return;
     setExporting(true);
@@ -323,6 +338,14 @@ export default function AdminPage() {
               title="Скачать один HTML-файл с 2D-ёлкой и всеми пожеланиями — откроется офлайн"
             >
               {exporting ? 'Собираю архив…' : '⬇ Скачать 2D-ёлку (HTML)'}
+            </button>
+            <button
+              className="btn btn-primary btn-small"
+              onClick={() => void handleExport3dArchive()}
+              disabled={exporting3d}
+              title="Скачать один HTML-файл с 3D-ёлкой и всеми пожеланиями — откроется офлайн"
+            >
+              {exporting3d ? 'Собираю 3D-архив…' : '⬇ Скачать 3D-ёлку (HTML)'}
             </button>
             <button className="btn btn-ghost btn-small" onClick={() => void handleLogout()}>
               Выйти
