@@ -16,6 +16,9 @@ import {
 } from '../shared/types';
 import { validateWishInput } from '../shared/wish';
 
+/** Discord OAuth is temporarily disabled; flip to true when keys/roles are ready. */
+const DISCORD_OAUTH_ENABLED = false;
+
 export interface Env {
   DB: D1Database;
   ASSETS: Fetcher;
@@ -372,7 +375,7 @@ async function handleBootstrap(env: Env, auth: { user: UserRow } | null): Promis
     user: auth ? sessionUser(auth.user) : null,
     devMode: env.DEV_AUTH === '1',
     loginEnabled:
-      env.DEV_AUTH === '1' ||
+      DISCORD_OAUTH_ENABLED &&
       Boolean(env.DISCORD_CLIENT_ID?.trim() && env.DISCORD_CLIENT_SECRET?.trim() && env.DISCORD_GUILD_ID?.trim()),
     wishes,
     roomWishes,
@@ -903,10 +906,10 @@ async function handleApi(request: Request, env: Env, url: URL): Promise<Response
   }
 
   if (path === '/api/auth/login' && method === 'GET') {
-    return handleLogin(request, env);
+    return DISCORD_OAUTH_ENABLED ? handleLogin(request, env) : redirect('/?auth=disabled');
   }
   if (path === '/api/auth/callback' && method === 'GET') {
-    return handleCallback(request, env);
+    return DISCORD_OAUTH_ENABLED ? handleCallback(request, env) : redirect('/?auth=disabled');
   }
   if (path === '/api/auth/dev' && method === 'GET') {
     return handleDevLogin(request, env);
