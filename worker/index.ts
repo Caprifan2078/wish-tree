@@ -370,6 +370,9 @@ async function handleBootstrap(env: Env, auth: { user: UserRow } | null): Promis
   } = {
     user: auth ? sessionUser(auth.user) : null,
     devMode: env.DEV_AUTH === '1',
+    loginEnabled:
+      env.DEV_AUTH === '1' ||
+      Boolean(env.DISCORD_CLIENT_ID?.trim() && env.DISCORD_CLIENT_SECRET?.trim() && env.DISCORD_GUILD_ID?.trim()),
     wishes,
     roomWishes,
     myWish,

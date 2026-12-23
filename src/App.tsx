@@ -196,6 +196,7 @@ function HomePage() {
   }
 
   const { user, settings, devMode, myWish } = data;
+  const loginEnabled = data.loginEnabled ?? devMode;
   const canWrite =
     !!user && !user.banned && (settings.submissionsOpen || user.isAdmin);
   const tipWidth = Math.min(340, window.innerWidth - 24);
@@ -307,11 +308,11 @@ function HomePage() {
                 Админ
               </a>
             </div>
-          ) : (
+          ) : loginEnabled ? (
             <a className="btn btn-ghost btn-small" href={loginHref()}>
               Войти через Discord
             </a>
-          )}
+          ) : null}
         </div>
       </header>
 
@@ -352,7 +353,7 @@ function HomePage() {
       </div>
 
       <div className="cta-dock">
-        {!offlineArchive && (
+        {!offlineArchive && (user || devMode || loginEnabled) && (
           <button className="btn btn-primary btn-cta" onClick={handleCta} disabled={ctaDisabled}>
             {ctaLabel}
           </button>
