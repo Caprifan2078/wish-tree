@@ -25,7 +25,6 @@ afterAll(() => db.close());
 
 test("Vercel dispatches the original and rewritten URLs with the same API rules", async () => {
   vi.stubEnv("DEV_AUTH", "1");
-  vi.stubEnv("DISCORD_OAUTH_ENABLED", "false");
   const { default: api } = await import("../api/index.ts");
   const request = (path: string, init?: RequestInit) => api.fetch(new Request(appOrigin + path, init));
 
@@ -41,7 +40,14 @@ test("Vercel dispatches the original and rewritten URLs with the same API rules"
     expect(res.headers.getSetCookie()).toEqual([]);
   }
   const callback = await request("/api/index?__wt_path=auth%2Fcallback&code=sample&state=sample");
-  expect(callback.headers.get("location")).toBe("/?auth=disabled");
+  expect(callback.headers.get("location")).toBe("/?auth=error");
+  for (const path of ["/api/wishes/me", "/api/index?__wt_path=room-wishes%2Fme"]) {
+    for (const method of ["PUT", "DELETE"]) {
+      const res = await request(path, { method, headers: { Cookie: "wt_guest=legacy" } });
+      expect(res.status).toBe(401);
+      expect(res.headers.getSetCookie()).toEqual([]);
+    }
+  }
   const moderation = "/api/index?__wt_path=admin%2Fwishes%2F123%2Fhide";
   expect((await request(moderation, { method: "POST" })).status).toBe(401);
   expect((await request(moderation, { method: "POST", headers: { Origin: "https://other.invalid" } })).status).toBe(403);
@@ -51,7 +57,6 @@ test("Vercel dispatches the original and rewritten URLs with the same API rules"
 test("OAuth keeps the canonical callback, role checks and separate HTTPS cookies", async () => {
   const vars = {
     APP_ORIGIN: appOrigin,
-    DISCORD_OAUTH_ENABLED: "true",
     DISCORD_CLIENT_ID: "test-id",
     DISCORD_CLIENT_SECRET: "test-secret",
     DISCORD_GUILD_ID: "test-guild",
@@ -124,6 +129,7 @@ test("OAuth keeps the canonical callback, role checks and separate HTTPS cookies
     const bootstrap = await res.json();
     expect(bootstrap.user).toMatchObject({ isAdmin, discordId: "123456789012345678", nickname: "Ник на сервере" });
     expect(bootstrap.devMode).toBe(false);
+    expect(bootstrap.loginEnabled).toBe(true);
     expect((await request("/api/admin/overview", init, config)).status).toBe(isAdmin ? 200 : 403);
     return init;
   }

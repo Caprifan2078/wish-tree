@@ -8,10 +8,8 @@ function assert(cond, message) {
 }
 
 class Client {
-  constructor(cookieName = 'wt_session') {
-    this.cookieName = cookieName;
-    this.cookie = '';
-  }
+  cookie = '';
+
   async request(path, options = {}) {
     const headers = new Headers(options.headers ?? {});
     if (this.cookie) headers.set('Cookie', this.cookie);
@@ -21,7 +19,7 @@ class Client {
     for (const sc of setCookies) {
       const pair = sc.split(';')[0];
       const [name, value] = pair.split('=');
-      if (name === this.cookieName) {
+      if (name === 'wt_session') {
         this.cookie = value ? pair : '';
       }
     }
@@ -36,35 +34,53 @@ class Client {
   }
 }
 
-const guest = new Client();
-let res = await guest.request('/api/bootstrap');
-assert(res.status === 200, 'bootstrap as guest');
+const anonymous = new Client();
+let res = await anonymous.request('/api/bootstrap');
+assert(res.status === 200 && res.data.user === null, 'bootstrap without signing in');
 assert(res.data.devMode === true, 'devMode enabled locally');
-assert(res.data.loginEnabled === false && res.data.user === null, 'Discord login is disabled');
 assert(res.data.wishes.length >= 7, 'seeded wishes visible');
 const wishesBefore = res.data.wishes.length;
 const legacyWish = res.data.wishes.find((wish) => wish.nickname === 'Снежная Лиса');
 assert(legacyWish?.spot === null && typeof legacyWish.slot === 'number', 'legacy wish has fallback nickname and no spot');
 
-const anonymous = new Client('wt_guest');
-res = await anonymous.request('/api/auth/login');
-assert(res.status === 302 && res.location === '/?auth=disabled', 'Discord login redirects while disabled');
+const wish = { text: 'Тестовое пожелание', color: '#f6c453', shape: 'ball' };
+for (const path of ['/api/wishes/me', '/api/room-wishes/me']) {
+  res = await anonymous.request(path, { method: 'PUT', body: JSON.stringify(wish) });
+  assert(res.status === 401, `sign-in required to save a wish at ${path}`);
+  res = await anonymous.request(path, { method: 'DELETE' });
+  assert(res.status === 401, `sign-in required to delete a wish at ${path}`);
+}
+
+res = await anonymous.request('/api/admin/overview');
+assert(res.status === 401, 'sign-in required for admin access');
+
+res = await anonymous.request('/api/wishes/me', {
+  method: 'PUT',
+  headers: { Origin: 'https://other.invalid' },
+  body: JSON.stringify(wish),
+});
+assert(res.status === 403, 'foreign Origin blocked');
+
+const guest = new Client();
+res = await guest.request('/api/auth/dev?as=user');
+assert(res.status === 302 && guest.cookie, 'dev login sets session cookie');
+res = await guest.request('/api/bootstrap');
+assert(res.data.user?.nickname === 'Гость' && res.data.user.isAdmin === false, 'demo user session active');
 
 for (const [path, ownWish] of [
   ['/api/wishes/me', 'myWish'],
   ['/api/room-wishes/me', 'myRoomWish'],
 ]) {
-  const wish = { text: 'без входа', color: '#f6c453', shape: 'ball' };
-  res = await anonymous.request(path, { method: 'PUT', body: JSON.stringify(wish) });
+  res = await guest.request(path, { method: 'PUT', body: JSON.stringify(wish) });
   assert(
-    res.status === 200 && anonymous.cookie && res.data.wish.nickname === 'Гость',
-    `guest creates wish at ${path} with default nickname`,
+    res.status === 200 && res.data.wish.nickname === 'Гость',
+    `demo user creates wish at ${path} with default nickname`,
   );
   const id = res.data.wish.id;
   const slot = res.data.wish.slot;
 
   const edits = ['изменённое пожелание', 'повторное пожелание'];
-  const saved = await Promise.all(edits.map((text) => anonymous.request(path, {
+  const saved = await Promise.all(edits.map((text) => guest.request(path, {
     method: 'PUT',
     body: JSON.stringify({ ...wish, text }),
   })));
@@ -73,33 +89,17 @@ for (const [path, ownWish] of [
     `concurrent edits keep the original ID and slot at ${path}`,
   );
 
-  res = await anonymous.request('/api/bootstrap');
+  res = await guest.request('/api/bootstrap');
   const sceneWishes = ownWish === 'myWish' ? res.data.wishes : res.data.roomWishes;
   assert(
-    edits.includes(res.data[ownWish]?.text) && sceneWishes.filter((item) => item.nickname === 'Гость').length === 1,
-    `bootstrap returns one ${ownWish} for guest`,
+    edits.includes(res.data[ownWish]?.text) && sceneWishes.filter((item) => item.id === id).length === 1,
+    `bootstrap returns one ${ownWish} for the demo user`,
   );
-  res = await anonymous.request(path, { method: 'DELETE' });
-  assert(res.status === 200, `guest deletes own wish at ${path}`);
-  res = await anonymous.request('/api/bootstrap');
+  res = await guest.request(path, { method: 'DELETE' });
+  assert(res.status === 200, `demo user deletes own wish at ${path}`);
+  res = await guest.request('/api/bootstrap');
   assert(res.data[ownWish] === null, `bootstrap confirms ${ownWish} was deleted`);
 }
-
-res = await anonymous.request('/api/admin/overview');
-assert(res.status === 403, 'guest cookie grants no admin access');
-
-res = await anonymous.request('/api/wishes/me', {
-  method: 'PUT',
-  headers: { Origin: 'https://other.invalid' },
-  body: JSON.stringify({ text: 'другой сайт', color: '#f6c453', shape: 'ball' }),
-});
-assert(res.status === 403, 'foreign Origin blocked');
-
-// Dev login as user
-res = await guest.request('/api/auth/dev?as=user');
-assert(res.status === 302 && guest.cookie, 'dev login sets session cookie');
-res = await guest.request('/api/bootstrap');
-assert(res.data.user?.nickname === 'Гость' && res.data.user.isAdmin === false, 'guest session active');
 
 res = await guest.request('/api/wishes/me', {
   method: 'PUT',

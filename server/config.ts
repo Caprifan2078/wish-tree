@@ -15,7 +15,6 @@ export function authConfig(vars: NodeJS.ProcessEnv, local = false) {
   return {
     appOrigin: origin?.origin,
     devAuth: local && vars.DEV_AUTH === "1",
-    discordOAuthEnabled: vars.DISCORD_OAUTH_ENABLED?.trim() === "true",
     discordClientId: vars.DISCORD_CLIENT_ID?.trim(),
     discordClientSecret: vars.DISCORD_CLIENT_SECRET?.trim(),
     discordGuildId: vars.DISCORD_GUILD_ID?.trim(),
