@@ -13,21 +13,14 @@ import {
   type RankId,
   type SessionUser,
   type Shape,
-} from '../shared/types';
-import { validateWishInput } from '../shared/wish';
+} from '../shared/types.ts';
+import { validateWishInput } from '../shared/wish.ts';
+import type { Client } from '@libsql/client/web';
+import { isLoopbackHost, type authConfig } from './config.ts';
+import { all, first, statement, writeTransaction } from './database.ts';
 
-/** Discord OAuth is temporarily disabled; flip to true when keys/roles are ready. */
-const DISCORD_OAUTH_ENABLED = false;
-
-export interface Env {
-  DB: D1Database;
-  ASSETS: Fetcher;
-  DISCORD_CLIENT_ID?: string;
-  DISCORD_CLIENT_SECRET?: string;
-  DISCORD_GUILD_ID?: string;
-  DISCORD_ROLE_ID?: string;
-  ADMIN_ROLE_IDS?: string;
-  DEV_AUTH?: string;
+interface Env extends ReturnType<typeof authConfig> {
+  getDatabase: () => Client;
 }
 
 const SESSION_COOKIE = 'wt_session';
@@ -194,12 +187,12 @@ async function getSessionUser(
   const token = getCookie(request, SESSION_COOKIE);
   if (!token) return null;
   const tokenHash = await sha256Hex(token);
-  const row = await env.DB.prepare(
+  const row = await first<UserRow>(
+    env.getDatabase(),
     `SELECT u.* FROM sessions s JOIN users u ON u.id = s.user_id
      WHERE s.token_hash = ? AND s.expires_at > ?`,
-  )
-    .bind(tokenHash, new Date().toISOString())
-    .first<UserRow>();
+    [tokenHash, new Date().toISOString()],
+  );
   if (!row) return null;
   return { user: row, tokenHash };
 }
@@ -208,10 +201,9 @@ async function getGuestUser(request: Request, env: Env): Promise<UserRow | null>
   const token = getCookie(request, GUEST_COOKIE);
   if (!token) return null;
   const hash = await sha256Hex(token);
-  const row = await env.DB.prepare('SELECT * FROM users WHERE discord_id = ?')
-    .bind(`guest:${hash.slice(0, 24)}`)
-    .first<UserRow>();
-  return row ?? null;
+  return first<UserRow>(env.getDatabase(), 'SELECT * FROM users WHERE discord_id = ?', [
+    `guest:${hash.slice(0, 24)}`,
+  ]);
 }
 
 async function createGuestUser(request: Request, env: Env): Promise<{ user: UserRow; cookie: string }> {
@@ -219,15 +211,13 @@ async function createGuestUser(request: Request, env: Env): Promise<{ user: User
   const hash = await sha256Hex(token);
   const discordId = `guest:${hash.slice(0, 24)}`;
   const username = `guest_${hash.slice(0, 8)}`;
-  await env.DB.prepare(
+  const user = await first<UserRow>(
+    env.getDatabase(),
     `INSERT INTO users (discord_id, username, display_name, avatar, rank, is_admin, last_login_at)
-     VALUES (?, ?, 'Гость', NULL, 'guard', 0, ?)`,
-  )
-    .bind(discordId, username, new Date().toISOString())
-    .run();
-  const user = await env.DB.prepare('SELECT * FROM users WHERE discord_id = ?')
-    .bind(discordId)
-    .first<UserRow>();
+     VALUES (?, ?, 'Гость', NULL, 'guard', 0, ?)
+     RETURNING *`,
+    [discordId, username, new Date().toISOString()],
+  );
   if (!user) throw new Error('guest user insert failed');
   return { user, cookie: cookieString(request, GUEST_COOKIE, token, { maxAge: 60 * 60 * 24 * 180 }) };
 }
@@ -238,10 +228,6 @@ function withSetCookie(response: Response, setCookie: string): Response {
   return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
 }
 
-function isSecureRequest(request: Request): boolean {
-  return new URL(request.url).protocol === 'https:';
-}
-
 async function createSession(
   request: Request,
   env: Env,
@@ -250,44 +236,35 @@ async function createSession(
   const token = randomToken(32);
   const tokenHash = await sha256Hex(token);
   const expiresAt = new Date(Date.now() + SESSION_TTL_DAYS * 86400_000).toISOString();
-  await env.DB.prepare('DELETE FROM sessions WHERE expires_at <= ?')
-    .bind(new Date().toISOString())
-    .run();
-  await env.DB.prepare(
-    'INSERT INTO sessions (token_hash, user_id, expires_at) VALUES (?, ?, ?)',
-  )
-    .bind(tokenHash, userId, expiresAt)
-    .run();
+  await env.getDatabase().batch([
+    statement('DELETE FROM sessions WHERE expires_at <= ?', new Date().toISOString()),
+    statement('INSERT INTO sessions (token_hash, user_id, expires_at) VALUES (?, ?, ?)', tokenHash, userId, expiresAt),
+  ], 'write');
   return cookieString(request, SESSION_COOKIE, token, {
     maxAge: SESSION_TTL_DAYS * 86400,
   });
 }
 
 async function loadSettings(env: Env): Promise<PublicSettings> {
-  const rows = await env.DB.prepare('SELECT key, value FROM settings').all<{
-    key: string;
-    value: string;
-  }>();
+  const rows = await all<{ key: string; value: string }>(env.getDatabase(), 'SELECT key, value FROM settings');
   const map: Record<string, string> = {};
-  for (const row of rows.results ?? []) map[row.key] = row.value;
+  for (const row of rows) map[row.key] = row.value;
   return {
     announcement: (map.announcement ?? '').slice(0, 300),
     submissionsOpen: map.submissions_open !== '0',
   };
 }
 
-async function writeAudit(
-  env: Env,
+function auditEntry(
   actor: string,
   action: string,
   target: string | null,
   details: string | null,
-): Promise<void> {
-  await env.DB.prepare(
+) {
+  return statement(
     'INSERT INTO audit_log (actor, action, target, details) VALUES (?, ?, ?, ?)',
-  )
-    .bind(actor, action, target, details)
-    .run();
+    actor, action, target, details,
+  );
 }
 
 function actorName(user: UserRow): string {
@@ -314,7 +291,7 @@ function safeNextPath(raw: string | null | undefined): string | null {
   if (raw.includes('\\') || /[\u0000-\u001F\u007F]/.test(raw)) return null;
   try {
     const url = new URL(raw, 'https://same-origin.invalid');
-    if (url.origin !== 'https://same-origin.invalid') return null;
+    if (url.origin !== 'https://same-origin.invalid' || url.pathname.startsWith('//')) return null;
     return url.pathname + url.search + url.hash;
   } catch {
     return null;
@@ -338,17 +315,10 @@ function addSecurityHeaders(request: Request, headers: Headers): void {
 function checkOrigin(request: Request, env: Env): boolean {
   const origin = request.headers.get('Origin');
   if (!origin) return true;
-  const requestOrigin = new URL(request.url).origin;
-  if (origin === requestOrigin) return true;
-  if (env.DEV_AUTH === '1') {
-    try {
-      const host = new URL(origin).hostname;
-      return host === 'localhost' || host === '127.0.0.1';
-    } catch {
-      return false;
-    }
-  }
-  return false;
+  const url = new URL(request.url);
+  if (origin === url.origin) return true;
+  const originUrl = URL.parse(origin);
+  return env.devAuth && isLoopbackHost(url.hostname) && originUrl !== null && isLoopbackHost(originUrl.hostname);
 }
 
 function cleanText(value: string, max: number): string {
@@ -363,9 +333,7 @@ function publicWishSelect(): string {
 }
 
 async function getOwnWishRow(env: Env, userId: number): Promise<WishRow | null> {
-  return env.DB.prepare(`${publicWishSelect()} WHERE w.user_id = ?`)
-    .bind(userId)
-    .first<WishRow>();
+  return first<WishRow>(env.getDatabase(), `${publicWishSelect()} WHERE w.user_id = ?`, [userId]);
 }
 
 function roomWishSelect(): string {
@@ -376,20 +344,21 @@ function roomWishSelect(): string {
 }
 
 async function getOwnRoomWishRow(env: Env, userId: number): Promise<WishRow | null> {
-  return env.DB.prepare(`${roomWishSelect()} WHERE w.user_id = ?`)
-    .bind(userId)
-    .first<WishRow>();
+  return first<WishRow>(env.getDatabase(), `${roomWishSelect()} WHERE w.user_id = ?`, [userId]);
 }
 
-async function handleBootstrap(env: Env, auth: { user: UserRow } | null): Promise<Response> {
-  const rows = await env.DB.prepare(
+async function handleBootstrap(request: Request, env: Env, auth: { user: UserRow } | null): Promise<Response> {
+  const db = env.getDatabase();
+  const rows = await all<WishRow>(
+    db,
     `${publicWishSelect()} WHERE w.hidden = 0 AND u.banned_at IS NULL ORDER BY w.slot ASC`,
-  ).all<WishRow>();
-  const wishes = (rows.results ?? []).map(publicWish);
-  const roomRows = await env.DB.prepare(
+  );
+  const wishes = rows.map(publicWish);
+  const roomRows = await all<WishRow>(
+    db,
     `${roomWishSelect()} WHERE w.hidden = 0 AND u.banned_at IS NULL ORDER BY w.id ASC`,
-  ).all<WishRow>();
-  const roomWishes = (roomRows.results ?? []).map(publicWish);
+  );
+  const roomWishes = roomRows.map(publicWish);
   const settings = await loadSettings(env);
   const myRow = auth ? await getOwnWishRow(env, auth.user.id) : null;
   const myWish = myRow ? { ...publicWish(myRow), hidden: myRow.hidden === 1 } : null;
@@ -407,10 +376,10 @@ async function handleBootstrap(env: Env, auth: { user: UserRow } | null): Promis
     stats: { wishes: number; people: number };
   } = {
     user: auth ? sessionUser(auth.user) : null,
-    devMode: env.DEV_AUTH === '1',
+    devMode: env.devAuth && isLoopbackHost(new URL(request.url).hostname),
     loginEnabled:
-      DISCORD_OAUTH_ENABLED &&
-      Boolean(env.DISCORD_CLIENT_ID?.trim() && env.DISCORD_CLIENT_SECRET?.trim() && env.DISCORD_GUILD_ID?.trim()),
+      env.discordOAuthEnabled &&
+      Boolean(env.appOrigin && env.discordClientId && env.discordClientSecret && env.discordGuildId),
     wishes,
     roomWishes,
     myWish,
@@ -421,14 +390,19 @@ async function handleBootstrap(env: Env, auth: { user: UserRow } | null): Promis
   return json(body);
 }
 
-async function handleLogin(request: Request, env: Env): Promise<Response> {
-  const url = new URL(request.url);
-  const clientId = env.DISCORD_CLIENT_ID?.trim();
-  if (!clientId) {
+function handleLogin(request: Request, env: Env, url: URL): Response {
+  const { appOrigin, discordClientId: clientId } = env;
+  if (!appOrigin || !clientId) {
     return redirect('/?auth=unconfigured');
   }
+  const safeNext = safeNextPath(url.searchParams.get('next'));
+  if (appOrigin !== url.origin) {
+    const login = new URL('/api/auth/login', appOrigin);
+    if (safeNext) login.searchParams.set('next', safeNext);
+    return redirect(login.href);
+  }
   const state = randomToken(24);
-  const redirectUri = `${url.origin}/api/auth/callback`;
+  const redirectUri = `${appOrigin}/api/auth/callback`;
   const params = new URLSearchParams({
     client_id: clientId,
     response_type: 'code',
@@ -437,7 +411,6 @@ async function handleLogin(request: Request, env: Env): Promise<Response> {
     state,
   });
   const cookies = [cookieString(request, STATE_COOKIE, state, { maxAge: 600 })];
-  const safeNext = safeNextPath(url.searchParams.get('next'));
   if (safeNext) {
     cookies.push(cookieString(request, NEXT_COOKIE, safeNext, { maxAge: 600 }));
   }
@@ -456,7 +429,8 @@ async function upsertUser(
   },
 ): Promise<UserRow> {
   const now = new Date().toISOString();
-  await env.DB.prepare(
+  const row = await first<UserRow>(
+    env.getDatabase(),
     `INSERT INTO users (discord_id, username, display_name, avatar, rank, is_admin, last_login_at)
      VALUES (?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT(discord_id) DO UPDATE SET
@@ -465,9 +439,9 @@ async function upsertUser(
        avatar = excluded.avatar,
        rank = excluded.rank,
        is_admin = excluded.is_admin,
-       last_login_at = excluded.last_login_at`,
-  )
-    .bind(
+       last_login_at = excluded.last_login_at
+     RETURNING *`,
+    [
       profile.discordId,
       profile.username,
       profile.displayName,
@@ -475,11 +449,8 @@ async function upsertUser(
       profile.rank,
       profile.isAdmin ? 1 : 0,
       now,
-    )
-    .run();
-  const row = await env.DB.prepare('SELECT * FROM users WHERE discord_id = ?')
-    .bind(profile.discordId)
-    .first<UserRow>();
+    ],
+  );
   if (!row) throw new Error('Failed to upsert user');
   return row;
 }
@@ -488,8 +459,7 @@ function parseRoleIds(value = ''): string[] {
   return value.split(',').map((id) => id.trim()).filter(Boolean);
 }
 
-async function handleCallback(request: Request, env: Env): Promise<Response> {
-  const url = new URL(request.url);
+async function handleCallback(request: Request, env: Env, url: URL): Promise<Response> {
   const clearOAuth = [
     cookieString(request, STATE_COOKIE, '', { maxAge: 0 }),
     cookieString(request, NEXT_COOKIE, '', { maxAge: 0 }),
@@ -502,15 +472,13 @@ async function handleCallback(request: Request, env: Env): Promise<Response> {
   if (!code || !state || !cookieState || state !== cookieState) {
     return redirect('/?auth=error', clearOAuth);
   }
-  const clientId = env.DISCORD_CLIENT_ID?.trim();
-  const clientSecret = env.DISCORD_CLIENT_SECRET?.trim();
-  const guildId = env.DISCORD_GUILD_ID?.trim();
-  if (!clientId || !clientSecret || !guildId) {
+  const { appOrigin, discordClientId: clientId, discordClientSecret: clientSecret, discordGuildId: guildId } = env;
+  if (!appOrigin || appOrigin !== url.origin || !clientId || !clientSecret || !guildId) {
     return redirect('/?auth=error', clearOAuth);
   }
 
   try {
-    const redirectUri = `${url.origin}/api/auth/callback`;
+    const redirectUri = `${appOrigin}/api/auth/callback`;
     const tokenRes = await fetch(`${DISCORD_API}/oauth2/token`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
@@ -542,12 +510,12 @@ async function handleCallback(request: Request, env: Env): Promise<Response> {
     };
     const member = (await memberRes.json()) as { roles?: string[]; nick?: string | null };
     const roles = Array.isArray(member.roles) ? member.roles : [];
-    const roleIds = parseRoleIds(env.DISCORD_ROLE_ID);
+    const roleIds = parseRoleIds(env.discordRoleIds);
     if (roleIds.length > 0 && !roles.some((roleId) => roleIds.includes(roleId))) {
       return redirect('/?auth=denied', clearOAuth);
     }
 
-    const adminRoleIds = parseRoleIds(env.ADMIN_ROLE_IDS);
+    const adminRoleIds = parseRoleIds(env.adminRoleIds);
     const isAdmin = roles.some((roleId) => adminRoleIds.includes(roleId));
 
     const row = await upsertUser(env, {
@@ -569,13 +537,6 @@ async function handleCallback(request: Request, env: Env): Promise<Response> {
 
 async function handleDevLogin(request: Request, env: Env): Promise<Response> {
   const url = new URL(request.url);
-  const localHosts = new Set(['localhost', '127.0.0.1', '::1', '[::1]']);
-  // DEV_AUTH lives only in local .dev.vars; allow it also through a quick Cloudflare
-  // tunnel so the shared test link can use demo entry. Production never sets DEV_AUTH.
-  const devTunnel = url.hostname.endsWith('.trycloudflare.com');
-  if (env.DEV_AUTH !== '1' || !(localHosts.has(url.hostname) || devTunnel)) {
-    return json({ error: 'Not found' }, 404);
-  }
   const asParam = (url.searchParams.get('as') || 'user').trim().toLowerCase();
   let profile: {
     discordId: string;
@@ -641,23 +602,14 @@ async function handleSaveWish(request: Request, env: Env, auth: { user: UserRow 
     return json({ error: 'Приём пожеланий сейчас закрыт' }, 403);
   }
 
-  const existing = await env.DB.prepare('SELECT id FROM wishes WHERE user_id = ?')
-    .bind(user.id)
-    .first<{ id: number }>();
-  if (existing) {
-    await env.DB.prepare(
-      `UPDATE wishes SET nickname = ?, text = ?, color = ?, shape = ?, badge = ?, spot_t = ?, spot_angle = ?, updated_at = datetime('now') WHERE id = ?`,
-    )
-      .bind(nickname, text, color, shape, badge, spot?.t ?? null, spot?.angle ?? null, existing.id)
-      .run();
-  } else {
-    await env.DB.prepare(
-      `INSERT INTO wishes (user_id, nickname, text, color, shape, badge, slot, spot_t, spot_angle)
-       VALUES (?, ?, ?, ?, ?, ?, (SELECT COALESCE(MAX(slot), -1) + 1 FROM wishes), ?, ?)`,
-    )
-      .bind(user.id, nickname, text, color, shape, badge, spot?.t ?? null, spot?.angle ?? null)
-      .run();
-  }
+  await env.getDatabase().execute(statement(
+    `INSERT INTO wishes (user_id, nickname, text, color, shape, badge, slot, spot_t, spot_angle)
+     VALUES (?, ?, ?, ?, ?, ?, (SELECT COALESCE(MAX(slot), -1) + 1 FROM wishes), ?, ?)
+     ON CONFLICT(user_id) DO UPDATE SET nickname = excluded.nickname, text = excluded.text,
+       color = excluded.color, shape = excluded.shape, badge = excluded.badge,
+       spot_t = excluded.spot_t, spot_angle = excluded.spot_angle, updated_at = datetime('now')`,
+    user.id, nickname, text, color, shape, badge, spot?.t ?? null, spot?.angle ?? null,
+  ));
   const row = await getOwnWishRow(env, user.id);
   if (!row) return json({ error: 'Не удалось сохранить пожелание' }, 500);
   return json({
@@ -668,7 +620,7 @@ async function handleSaveWish(request: Request, env: Env, auth: { user: UserRow 
 }
 
 async function handleDeleteOwnWish(env: Env, auth: { user: UserRow }): Promise<Response> {
-  await env.DB.prepare('DELETE FROM wishes WHERE user_id = ?').bind(auth.user.id).run();
+  await env.getDatabase().execute(statement('DELETE FROM wishes WHERE user_id = ?', auth.user.id));
   return json({ ok: true });
 }
 
@@ -694,55 +646,46 @@ async function handleSaveRoomWish(request: Request, env: Env, auth: { user: User
   if (!settings.submissionsOpen && user.is_admin !== 1) {
     return json({ error: 'Приём пожеланий сейчас закрыт' }, 403);
   }
-  const existing = await env.DB.prepare('SELECT id FROM room_wishes WHERE user_id = ?')
-    .bind(user.id)
-    .first<{ id: number }>();
-  if (existing) {
-    await env.DB.prepare(
-      `UPDATE room_wishes SET nickname = ?, text = ?, color = ?, shape = ?, badge = ?, spot_t = ?, spot_angle = ?, updated_at = datetime('now') WHERE id = ?`,
-    )
-      .bind(nickname, text, color, shape, badge, spot?.t ?? null, spot?.angle ?? null, existing.id)
-      .run();
-  } else {
-    await env.DB.prepare(
-      `INSERT INTO room_wishes (user_id, nickname, text, color, shape, badge, spot_t, spot_angle)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-    )
-      .bind(user.id, nickname, text, color, shape, badge, spot?.t ?? null, spot?.angle ?? null)
-      .run();
-  }
+  await env.getDatabase().execute(statement(
+    `INSERT INTO room_wishes (user_id, nickname, text, color, shape, badge, spot_t, spot_angle)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+     ON CONFLICT(user_id) DO UPDATE SET nickname = excluded.nickname, text = excluded.text,
+       color = excluded.color, shape = excluded.shape, badge = excluded.badge,
+       spot_t = excluded.spot_t, spot_angle = excluded.spot_angle, updated_at = datetime('now')`,
+    user.id, nickname, text, color, shape, badge, spot?.t ?? null, spot?.angle ?? null,
+  ));
   const row = await getOwnRoomWishRow(env, user.id);
   if (!row) return json({ error: 'Не удалось сохранить поздравление' }, 500);
   return json({ wish: { ...publicWish(row), hidden: row.hidden === 1 } });
 }
 
 async function handleDeleteOwnRoomWish(env: Env, auth: { user: UserRow }): Promise<Response> {
-  await env.DB.prepare('DELETE FROM room_wishes WHERE user_id = ?').bind(auth.user.id).run();
+  await env.getDatabase().execute(statement('DELETE FROM room_wishes WHERE user_id = ?', auth.user.id));
   return json({ ok: true });
 }
 
 async function handleAdminOverview(env: Env): Promise<Response> {
-  const [wishesRes, usersRes, settings, auditRes] = await Promise.all([
-    env.DB.prepare(`${publicWishSelect()} ORDER BY w.slot ASC`).all<WishRow & { created_at: string }>(),
-    env.DB.prepare(
+  const db = env.getDatabase();
+  const [wishRows, userRows, settings, auditRows] = await Promise.all([
+    all<WishRow & { created_at: string }>(db, `${publicWishSelect()} ORDER BY w.slot ASC`),
+    all<UserRow & { has_wish: number }>(
+      db,
       `SELECT u.*, CASE WHEN w.id IS NULL THEN 0 ELSE 1 END AS has_wish
        FROM users u LEFT JOIN wishes w ON w.user_id = u.id
        ORDER BY u.created_at DESC`,
-    ).all<UserRow & { has_wish: number }>(),
+    ),
     loadSettings(env),
-    env.DB.prepare(
-      'SELECT id, actor, action, target, details, created_at FROM audit_log ORDER BY id DESC LIMIT 150',
-    ).all<{
+    all<{
       id: number;
       actor: string;
       action: string;
       target: string | null;
       details: string | null;
       created_at: string;
-    }>(),
+    }>(db, 'SELECT id, actor, action, target, details, created_at FROM audit_log ORDER BY id DESC LIMIT 150'),
   ]);
 
-  const wishes: AdminWish[] = (wishesRes.results ?? []).map((row) => ({
+  const wishes: AdminWish[] = wishRows.map((row) => ({
     id: row.id,
     userId: row.user_id,
     text: row.text,
@@ -765,7 +708,7 @@ async function handleAdminOverview(env: Env): Promise<Response> {
     updatedAt: row.updated_at,
   }));
 
-  const users: AdminUser[] = (usersRes.results ?? []).map((row) => ({
+  const users: AdminUser[] = userRows.map((row) => ({
     id: row.id,
     discordId: row.discord_id,
     nickname: row.display_name,
@@ -780,7 +723,7 @@ async function handleAdminOverview(env: Env): Promise<Response> {
     hasWish: row.has_wish === 1,
   }));
 
-  const audit: AuditEntry[] = (auditRes.results ?? []).map((row) => ({
+  const audit: AuditEntry[] = auditRows.map((row) => ({
     id: row.id,
     actor: row.actor,
     action: row.action,
@@ -816,23 +759,18 @@ async function handleAdminHide(
     return json({ error: 'Укажи hidden: true/false' }, 400);
   }
   const hidden = body.hidden;
-  const wish = await env.DB.prepare(
-    `${publicWishSelect()} WHERE w.id = ?`,
-  )
-    .bind(wishId)
-    .first<WishRow>();
-  if (!wish) return json({ error: 'Пожелание не найдено' }, 404);
-  await env.DB.prepare('UPDATE wishes SET hidden = ? WHERE id = ?')
-    .bind(hidden ? 1 : 0, wishId)
-    .run();
-  await writeAudit(
-    env,
-    actorName(actor),
-    hidden ? 'wish.hide' : 'wish.unhide',
-    `wish#${wishId}`,
-    `${wish.display_name}: ${wish.text.slice(0, 80)}`,
-  );
-  return json({ ok: true, hidden });
+  return writeTransaction(env.getDatabase(), async (tx) => {
+    const wish = await first<WishRow>(tx, `${publicWishSelect()} WHERE w.id = ?`, [wishId]);
+    if (!wish) return json({ error: 'Пожелание не найдено' }, 404);
+    await tx.execute(statement('UPDATE wishes SET hidden = ? WHERE id = ?', hidden ? 1 : 0, wishId));
+    await tx.execute(auditEntry(
+      actorName(actor),
+      hidden ? 'wish.hide' : 'wish.unhide',
+      `wish#${wishId}`,
+      `${wish.display_name}: ${wish.text.slice(0, 80)}`,
+    ));
+    return json({ ok: true, hidden });
+  });
 }
 
 async function handleAdminDelete(
@@ -840,21 +778,18 @@ async function handleAdminDelete(
   actor: UserRow,
   wishId: number,
 ): Promise<Response> {
-  const wish = await env.DB.prepare(
-    `${publicWishSelect()} WHERE w.id = ?`,
-  )
-    .bind(wishId)
-    .first<WishRow>();
-  if (!wish) return json({ error: 'Пожелание не найдено' }, 404);
-  await env.DB.prepare('DELETE FROM wishes WHERE id = ?').bind(wishId).run();
-  await writeAudit(
-    env,
-    actorName(actor),
-    'wish.delete',
-    `wish#${wishId}`,
-    `${wish.display_name}: ${wish.text.slice(0, 80)}`,
-  );
-  return json({ ok: true });
+  return writeTransaction(env.getDatabase(), async (tx) => {
+    const wish = await first<WishRow>(tx, `${publicWishSelect()} WHERE w.id = ?`, [wishId]);
+    if (!wish) return json({ error: 'Пожелание не найдено' }, 404);
+    await tx.execute(statement('DELETE FROM wishes WHERE id = ?', wishId));
+    await tx.execute(auditEntry(
+      actorName(actor),
+      'wish.delete',
+      `wish#${wishId}`,
+      `${wish.display_name}: ${wish.text.slice(0, 80)}`,
+    ));
+    return json({ ok: true });
+  });
 }
 
 async function handleAdminBan(
@@ -869,33 +804,25 @@ async function handleAdminBan(
   }
   const ban = body.ban;
   const reason = typeof body.reason === 'string' ? cleanText(body.reason, 200) : '';
-  const target = await env.DB.prepare('SELECT * FROM users WHERE id = ?')
-    .bind(userId)
-    .first<UserRow>();
-  if (!target) return json({ error: 'Пользователь не найден' }, 404);
-  if (target.discord_id === actor.discord_id) {
-    return json({ error: 'Нельзя забанить самого себя' }, 400);
-  }
-  if (ban) {
-    await env.DB.prepare(
-      `UPDATE users SET banned_at = ?, ban_reason = ? WHERE id = ?`,
-    )
-      .bind(new Date().toISOString(), reason || null, userId)
-      .run();
-    await env.DB.prepare('DELETE FROM sessions WHERE user_id = ?').bind(userId).run();
-  } else {
-    await env.DB.prepare('UPDATE users SET banned_at = NULL, ban_reason = NULL WHERE id = ?')
-      .bind(userId)
-      .run();
-  }
-  await writeAudit(
-    env,
-    actorName(actor),
-    ban ? 'user.ban' : 'user.unban',
-    `${target.display_name} (@${target.username})`,
-    reason || null,
-  );
-  return json({ ok: true, banned: ban });
+  return writeTransaction(env.getDatabase(), async (tx) => {
+    const target = await first<UserRow>(tx, 'SELECT * FROM users WHERE id = ?', [userId]);
+    if (!target) return json({ error: 'Пользователь не найден' }, 404);
+    if (target.discord_id === actor.discord_id) {
+      return json({ error: 'Нельзя забанить самого себя' }, 400);
+    }
+    await tx.execute(statement(
+      'UPDATE users SET banned_at = ?, ban_reason = ? WHERE id = ?',
+      ban ? new Date().toISOString() : null, ban ? reason || null : null, userId,
+    ));
+    if (ban) await tx.execute(statement('DELETE FROM sessions WHERE user_id = ?', userId));
+    await tx.execute(auditEntry(
+      actorName(actor),
+      ban ? 'user.ban' : 'user.unban',
+      `${target.display_name} (@${target.username})`,
+      reason || null,
+    ));
+    return json({ ok: true, banned: ban });
+  });
 }
 
 async function handleAdminSettings(
@@ -913,54 +840,53 @@ async function handleAdminSettings(
     updates.push(['submissions_open', body.submissionsOpen ? '1' : '0']);
   }
   if (updates.length === 0) return json({ error: 'Нет изменений' }, 400);
-  for (const [key, value] of updates) {
-    await env.DB.prepare(
+  await env.getDatabase().batch([
+    ...updates.map(([key, value]) => statement(
       `INSERT INTO settings (key, value) VALUES (?, ?)
        ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
-    )
-      .bind(key, value)
-      .run();
-  }
-  await writeAudit(
-    env,
-    actorName(actor),
-    'settings.update',
-    null,
-    updates.map(([k, v]) => `${k}=${k === 'announcement' ? `"${v.slice(0, 60)}"` : v}`).join(', '),
-  );
+      key, value,
+    )),
+    auditEntry(
+      actorName(actor),
+      'settings.update',
+      null,
+      updates.map(([k, v]) => `${k}=${k === 'announcement' ? `"${v.slice(0, 60)}"` : v}`).join(', '),
+    ),
+  ], 'write');
   return json({ settings: await loadSettings(env) });
 }
 
 async function handleApi(request: Request, env: Env, url: URL): Promise<Response> {
   const path = url.pathname.replace(/\/+$/, '') || '/';
   const method = request.method.toUpperCase();
+  if (path === '/api/health' && method === 'GET') return json({ ok: true });
+  if (path === '/api/auth/dev' && method === 'GET') {
+    if (!env.devAuth || !isLoopbackHost(url.hostname)) return json({ error: 'Not found' }, 404);
+    return handleDevLogin(request, env);
+  }
+  if (path === '/api/auth/login' && method === 'GET') {
+    return env.discordOAuthEnabled ? handleLogin(request, env, url) : redirect('/?auth=disabled');
+  }
+  if (path === '/api/auth/callback' && method === 'GET') {
+    return env.discordOAuthEnabled ? handleCallback(request, env, url) : redirect('/?auth=disabled');
+  }
+
   let auth: { user: UserRow } | null = await getSessionUser(request, env);
-  if (!auth && !DISCORD_OAUTH_ENABLED) {
+  if (!auth && !env.discordOAuthEnabled) {
     const guestUser = await getGuestUser(request, env);
     if (guestUser) auth = { user: guestUser };
   }
 
-  if (path === '/api/health' && method === 'GET') return json({ ok: true });
-
   if (path === '/api/bootstrap' && method === 'GET') {
-    return handleBootstrap(env, auth);
+    return handleBootstrap(request, env, auth);
   }
 
-  if (path === '/api/auth/login' && method === 'GET') {
-    return DISCORD_OAUTH_ENABLED ? handleLogin(request, env) : redirect('/?auth=disabled');
-  }
-  if (path === '/api/auth/callback' && method === 'GET') {
-    return DISCORD_OAUTH_ENABLED ? handleCallback(request, env) : redirect('/?auth=disabled');
-  }
-  if (path === '/api/auth/dev' && method === 'GET') {
-    return handleDevLogin(request, env);
-  }
   if (path === '/api/auth/logout' && method === 'POST') {
     if (!checkOrigin(request, env)) return json({ error: 'Forbidden' }, 403);
     const token = getCookie(request, SESSION_COOKIE);
     if (token) {
       const tokenHash = await sha256Hex(token);
-      await env.DB.prepare('DELETE FROM sessions WHERE token_hash = ?').bind(tokenHash).run();
+      await env.getDatabase().execute(statement('DELETE FROM sessions WHERE token_hash = ?', tokenHash));
     }
     return json(
       { ok: true },
@@ -972,7 +898,7 @@ async function handleApi(request: Request, env: Env, url: URL): Promise<Response
   if (path === '/api/wishes/me' && (method === 'PUT' || method === 'DELETE')) {
     if (!checkOrigin(request, env)) return json({ error: 'Forbidden' }, 403);
     if (!auth) {
-      if (DISCORD_OAUTH_ENABLED) return json({ error: 'Нужно войти через Discord' }, 401);
+      if (env.discordOAuthEnabled) return json({ error: 'Нужно войти через Discord' }, 401);
       if (method === 'DELETE') return json({ ok: true });
       const guest = await createGuestUser(request, env);
       const saved = await handleSaveWish(request, env, { user: guest.user });
@@ -985,7 +911,7 @@ async function handleApi(request: Request, env: Env, url: URL): Promise<Response
   if (path === '/api/room-wishes/me' && (method === 'PUT' || method === 'DELETE')) {
     if (!checkOrigin(request, env)) return json({ error: 'Forbidden' }, 403);
     if (!auth) {
-      if (DISCORD_OAUTH_ENABLED) return json({ error: 'Нужно войти через Discord' }, 401);
+      if (env.discordOAuthEnabled) return json({ error: 'Нужно войти через Discord' }, 401);
       if (method === 'DELETE') return json({ ok: true });
       const guest = await createGuestUser(request, env);
       const saved = await handleSaveRoomWish(request, env, { user: guest.user });
@@ -996,67 +922,39 @@ async function handleApi(request: Request, env: Env, url: URL): Promise<Response
   }
 
   if (path.startsWith('/api/admin/')) {
+    const overview = path === '/api/admin/overview' && method === 'GET';
+    const settings = path === '/api/admin/settings' && method === 'PUT';
+    const hide = method === 'POST' && path.match(/^\/api\/admin\/wishes\/(\d+)\/hide$/);
+    const wish = method === 'DELETE' && path.match(/^\/api\/admin\/wishes\/(\d+)$/);
+    const ban = method === 'POST' && path.match(/^\/api\/admin\/users\/(\d+)\/ban$/);
+    if (!overview && !settings && !hide && !wish && !ban) return json({ error: 'Не найдено' }, 404);
     if (!checkOrigin(request, env)) return json({ error: 'Forbidden' }, 403);
     if (!auth) return json({ error: 'Нужно войти через Discord' }, 401);
     if (auth.user.is_admin !== 1) return json({ error: 'Недостаточно прав' }, 403);
     const actor = auth.user;
 
-    if (path === '/api/admin/overview' && method === 'GET') {
-      return handleAdminOverview(env);
-    }
-    if (path === '/api/admin/settings' && method === 'PUT') {
-      return handleAdminSettings(request, env, actor);
-    }
-
-    const hideMatch = path.match(/^\/api\/admin\/wishes\/(\d+)\/hide$/);
-    if (hideMatch && method === 'POST') {
-      return handleAdminHide(env, actor, Number(hideMatch[1]), request);
-    }
-    const wishMatch = path.match(/^\/api\/admin\/wishes\/(\d+)$/);
-    if (wishMatch && method === 'DELETE') {
-      return handleAdminDelete(env, actor, Number(wishMatch[1]));
-    }
-    const banMatch = path.match(/^\/api\/admin\/users\/(\d+)\/ban$/);
-    if (banMatch && method === 'POST') {
-      return handleAdminBan(env, actor, Number(banMatch[1]), request);
-    }
-    return json({ error: 'Не найдено' }, 404);
+    if (overview) return handleAdminOverview(env);
+    if (settings) return handleAdminSettings(request, env, actor);
+    if (hide) return handleAdminHide(env, actor, Number(hide[1]), request);
+    if (wish) return handleAdminDelete(env, actor, Number(wish[1]));
+    if (ban) return handleAdminBan(env, actor, Number(ban[1]), request);
   }
 
   return json({ error: 'Не найдено' }, 404);
 }
 
-export default {
-  async fetch(request: Request, env: Env): Promise<Response> {
-    const url = new URL(request.url);
-    if (!url.pathname.startsWith('/api/')) {
-      const assetResponse = await env.ASSETS.fetch(request);
-      const headers = new Headers(assetResponse.headers);
-      addSecurityHeaders(request, headers);
-      return new Response(assetResponse.body, {
-        status: assetResponse.status,
-        statusText: assetResponse.statusText,
-        headers,
-      });
-    }
-    let response: Response;
-    try {
-      response = await handleApi(request, env, url);
-    } catch (err) {
-      console.error('Unhandled API error', err);
-      response = json({ error: 'Внутренняя ошибка сервера' }, 500);
-    }
-    try {
-      addSecurityHeaders(request, response.headers);
-      return response;
-    } catch {
-      const headers = new Headers(response.headers);
-      addSecurityHeaders(request, headers);
-      return new Response(response.body, {
-        status: response.status,
-        statusText: response.statusText,
-        headers,
-      });
-    }
-  },
-} satisfies ExportedHandler<Env>;
+export async function handleRequest(
+  request: Request,
+  env: Env,
+  url = new URL(request.url),
+): Promise<Response> {
+  let response: Response;
+  try {
+    response = await handleApi(request, env, url);
+  } catch (error) {
+    console.error('Unhandled API error', error);
+    response = json({ error: 'Внутренняя ошибка сервера' }, 500);
+  }
+  addSecurityHeaders(request, response.headers);
+  return response;
+}

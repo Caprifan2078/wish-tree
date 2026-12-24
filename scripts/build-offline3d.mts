@@ -1,7 +1,7 @@
 import { writeFileSync } from 'node:fs';
 import { buildOffline3dFromBase } from '../src/lib/export3d.ts';
 
-const base = process.argv[2] ?? 'http://127.0.0.1:8787';
+const base = process.argv[2] ?? 'http://localhost:4173';
 const out = process.argv[3] ?? 'wish-tree-3d-offline.html';
 const res = await fetch(base.replace(/\/+$/, '') + '/api/bootstrap');
 const boot = res.ok ? await res.json() : null;

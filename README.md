@@ -2,7 +2,7 @@
 
 Красивая интерактивная 3D-ёлка в браузере: гости крутят её мышью/пальцем, наводят на игрушку и читают пожелание (сверху ник, ниже текст). Пока вход через Discord отключён, пожелания можно оставлять в гостевом режиме. Есть админ-панель, скрытие/удаление пожеланий, бан пользователей, настройки и журнал действий.
 
-**Стек:** React 19 + TypeScript + Three.js (React Three Fiber) + Vite; бекенд — Cloudflare Worker + D1 (SQLite). Хостинг бесплатный, свой сервер и домен не нужны — сайт получает адрес `https://wish-tree.<ваш-поддомен>.workers.dev`.
+**Стек:** React 19, TypeScript, Three.js и Vite. В продакшене Vercel раздаёт фронтенд и запускает API на Node.js 24, а Turso Cloud хранит данные. Локально API использует файл SQLite.
 
 ## Возможности
 
@@ -21,72 +21,52 @@
 - Админка `/admin`: статистика, поиск и чтение всех пожеланий, скрытие/показ, удаление в два клика, бан/разбан с причиной отзыва сессий, объявление на главной, закрытие приёма пожеланий, журнал действий.
 - Защита: HttpOnly/SameSite/Secure cookie, OAuth state, проверка Origin на изменениях, параметризованный SQL, экранирование текста, аудит, до 1000 code points на пожелание.
 
-## Локальный запуск (демо без Discord)
+## Локальный запуск
 
-Нужен Node.js 20+ (проверено на 26) и npm.
-
-```bash
-npm install
-npm run db:local      # создать локальную БД D1
-npm run seed:local    # 7 демо-пожеланий (необязательно)
-npm run build
-npm run worker        # http://127.0.0.1:8787
-```
-
-Для локального демо уже создан `.dev.vars` с `DEV_AUTH=1`: в шапке сайта появятся кнопки **Гость** и **Админ** (демо-вход). В продакшене `DEV_AUTH` не задаётся — этой лазейки там нет. Для проверки конкретного звания можно открыть `/api/auth/dev?as=recruit`, `militia`, `guard`, `senior_guard`, `elite_guard`, `chieftain` или `tsar` (гость получает звание Гвардия, админ — Царь).
-
-Проверки:
+Нужны Node.js 24.x и npm. Скопируй `.env.example` в `.env.local` и задай `DEV_AUTH=1` для демо-входа. При желании укажи `LOCAL_DATABASE_PATH`. По умолчанию используется `.data/wish-tree.sqlite`.
 
 ```bash
-npm test                     # юнит-тесты валидации (Vitest)
-node scripts/smoke.mjs       # API-сценарий против запущенного wrangler dev
+npm ci
+npm run db:migrate
+npm run db:seed       # семь демо-пожеланий
+npm run dev:api       # HTTP API на 127.0.0.1:8787
 ```
 
-Для фронтенд-разработки с горячей перезагрузкой: в одном терминале `npm run worker`, в другом `npm run dev` (Vite на `http://localhost:5173` проксирует `/api` на 8787).
+Во втором терминале запусти `npm run dev` и открой `http://localhost:5173`. Vite проксирует `/api` на локальный Node.js. Демо-вход даёт кнопки **Гость** и **Админ**, а `/api/auth/dev?as=recruit` позволяет проверить конкретный ранг. Для проверки готовой сборки запусти `npm run build` и `npm run preview` вместо `npm run dev`.
 
-## Деплой на Cloudflare (бесплатно, ~10 минут)
+```bash
+npm test
+node scripts/smoke.mjs
+npm run offline3d -- http://localhost:4173 wish-tree-3d-offline.html
+```
 
-1. Зарегистрируйся на [dash.cloudflare.com](https://dash.cloudflare.com) и войди через CLI:
-   ```bash
-   npx wrangler login
-   ```
-2. Создай базу D1 и вставь её `database_id` в `wrangler.jsonc` вместо `00000000-0000-0000-0000-000000000000`:
-   ```bash
-   npx wrangler d1 create wish-tree
-   ```
-3. Примени миграции к облачной БД:
-   ```bash
-   npx wrangler d1 migrations apply wish-tree --remote
-   ```
-4. Собери и задеплой (пока без секретов — сайт уже откроется, но вход будет не настроен):
-   ```bash
-   npm run build
-   npx wrangler deploy
-   ```
-   Wrangler выведет адрес вида `https://wish-tree.<поддомен>.workers.dev`.
-5. Создай приложение в [Discord Developer Portal](https://discord.com/developers/applications):
-   - **New Application** → вкладка **OAuth2**;
-   - **Redirects** → добавь `https://<твой-адрес>.workers.dev/api/auth/callback` (и `http://localhost:8787/api/auth/callback`, если хочешь тестировать локально);
-   - скопируй **Client ID** и **Client Secret**.
-6. В Discord включи **Настройки → Расширенные → Режим разработчика**, затем:
-   - правый клик по значку сервера → **Копировать ID сервера** → это `DISCORD_GUILD_ID`;
-   - чтобы ограничить вход по ролям, скопируй их ID для `DISCORD_ROLE_ID`;
-   - скопируй ID ролей, которые должны давать доступ к админке, для `ADMIN_ROLE_IDS`.
-7. Скопируй `.prod.vars.example` в `.prod.vars`, заполни значения и загрузи секреты:
-   ```bash
-   cp .prod.vars.example .prod.vars     # Windows: copy .prod.vars.example .prod.vars
-   npx wrangler secret bulk .prod.vars
-   npx wrangler deploy                  # чтобы применить обновлённый конфиг воркера
-   ```
-   Файл `.prod.vars` исключён из Git. В `DISCORD_ROLE_ID` и `ADMIN_ROLE_IDS` перечисляй ID ролей через запятую.
-8. Чтобы включить вход, установи `DISCORD_OAUTH_ENABLED = true` в `worker/index.ts` и задеплой Worker. Войди через Discord. Кнопку **Админка** увидят пользователи с любой ролью из `ADMIN_ROLE_IDS`. Права обновляются при повторном входе через Discord.
+Смоук-тест создаёт и удаляет записи. Запускай его с отдельной базой, подготовленной командами миграции и заполнения, и с включённым `DEV_AUTH=1`. По умолчанию он обращается к `http://127.0.0.1:8787`. Адрес меняется через `BASE_URL`. Для CLI-экспорта указывай адрес с HTML, ассетами и API. Для команды выше это Vite Preview с запущенным локальным API.
 
-### Как проверяется вход
+## Развёртывание на Vercel и Turso
 
-- Вход идёт через OAuth2 со scope `identify guilds.members.read` (бот на сервер не нужен).
-- Worker проверяет, что пользователь состоит на сервере `DISCORD_GUILD_ID`. Если в `DISCORD_ROLE_ID` указан список ролей, для входа нужна хотя бы одна роль из списка. С пустым списком войти может любой участник сервера.
-- Если условия входа не выполнены, Worker возвращает пользователя на главную с сообщением. Просмотр ёлки доступен всем.
-- Сессия — 7 дней в HttpOnly-cookie (`wt_session`, хэш токена хранится в D1). При бане все сессии пользователя удаляются.
+1. Создай пустую базу `wish-tree` в Turso Cloud Free и отдельную базу для Preview. Получи URL каждой базы и токен с правами чтения и записи. [Создание базы и команды Turso CLI](https://docs.turso.tech/cli/db/create)
+2. В окружении терминала задай `TURSO_DATABASE_URL` и `TURSO_AUTH_TOKEN` для выбранной базы и запусти `npm run db:migrate -- --target=remote`. Повтори для второй базы. Миграции применяются по имени файла и помечаются в `schema_migrations` в той же транзакции. Выполняй этот шаг до выкладки зависимого кода. Для локальных демо-данных используй `npm run db:seed`.
+3. Подключи репозиторий к одному проекту Vercel Hobby для личного или некоммерческого использования. До первой выкладки укажи согласованную ветку для Production и настрой серверные переменные отдельно для Preview и Production. Используй разные URL базы и токены. Vercel получает Node.js 24.x из `package.json`, а команды сборки, маршруты и заголовки из `vercel.json`. [Vercel Hobby](https://vercel.com/docs/plans/hobby) · [Переменные окружения Vercel](https://vercel.com/docs/environment-variables)
+4. Проверь Preview, затем выложи на Production. Открой `/` и `/admin` напрямую, проверь `/api/health`, `/api/bootstrap`, JSON 404 у неизвестного пути и у `/api/auth/dev`, обе сцены, текстуры и экспорты. Стабильный адрес проекта вида `https://<проект>.vercel.app` подходит для первого публичного теста. Проверочное пожелание должно остаться после повторного деплоя с той же базой. [Vite на Vercel](https://vercel.com/docs/frameworks/frontend/vite)
+
+### Серверные переменные
+
+| Переменная | Значение |
+| --- | --- |
+| `TURSO_DATABASE_URL` и `TURSO_AUTH_TOKEN` | URL базы и токен записи для соответствующего окружения Vercel. |
+| `APP_ORIGIN` | Канонический origin, например `https://<проект>.vercel.app`. Для локального OAuth можно использовать `http://localhost:5173`. Укажи только origin, без завершающего слэша. |
+| `DISCORD_OAUTH_ENABLED` | По умолчанию выключен, как в исходном `0ba1f2e`. Включай значением `true` после согласования режима входа и проверки настроек. При выключенном OAuth доступны гостевые пожелания по cookie. |
+| `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`, `DISCORD_GUILD_ID` | Данные приложения Discord и ID сервера. Client Secret и токен Turso храни в серверных переменных. |
+| `DISCORD_ROLE_ID` и `ADMIN_ROLE_IDS` | Списки ID ролей через запятую. Участнику сервера нужна одна из ролей первого списка, если он задан. Одна из ролей второго списка даёт права администратора. |
+| `LOCAL_DATABASE_PATH` и `DEV_AUTH` | Локальный путь к SQLite и переключатель демо-входа. Демо-вход доступен только при `DEV_AUTH=1` через локальную точку запуска. |
+
+В Discord Developer Portal зарегистрируй точный redirect URI `${APP_ORIGIN}/api/auth/callback`. При начале входа через другой адрес приложение сначала перенаправит пользователя на канонический хост. Discord проверяет членство на сервере через scope `guilds.members.read`. Сессия живёт семь дней, а бан отзывает сессии пользователя. [Discord OAuth2](https://docs.discord.com/developers/topics/oauth2)
+
+### Внешний домен
+
+Добавь hostname в **Vercel → Settings → Domains**, затем внеси DNS-записи, которые показывает Vercel. Для `<имя>.duckdns.org` укажи IPv4, если Vercel предлагает A-запись. При требовании CNAME используй домен с поддержкой этой записи или адрес Vercel. После проверки HTTPS зарегистрируй callback нового домена, обнови `APP_ORIGIN` и задеплой заново. При смене hostname пользователи войдут повторно. [Домены Vercel](https://vercel.com/docs/domains/working-with-domains/add-a-domain) · [DuckDNS](https://www.duckdns.org/spec.jsp)
+
+Для исторических данных D1 есть отдельная [инструкция переноса](docs/vercel-turso-migration.md).
 
 ## Админ-панель `/admin`
 
@@ -100,18 +80,19 @@ node scripts/smoke.mjs       # API-сценарий против запущен�
 ```
 index.html                 HTML-точка входа
 vite.config.ts             Vite + прокси /api
-wrangler.jsonc             Worker, ассеты, D1
-migrations/0001_init.sql   Схема D1 (users, wishes, sessions, settings, audit_log)
-migrations/0002_badges.sql Колонка badge (символ клана) у пожеланий
-migrations/0003_ranks.sql  Колонка rank (звание клана) у пользователей
+vercel.json                Сборка, маршрутизация и защитные заголовки Vercel
+api/index.ts               Единственная функция Vercel
+server/api.ts              Общий API и правила доступа
+server/local.ts            Локальный HTTP-запуск
+migrations/                SQL-схема и последовательность миграций
+wrangler.jsonc             Привязка исторической D1 для экспорта
 public/clan/               Символы клана: шары, развёртки orb-*.webp, пряничные маскоты gingerbread-*.webp
 src/data/clanShapes.json   Контуры маскотов для объёмных пряничных фигурок
 shared/placement.ts        Распределение игрушек по званиям (3D и 2D)
 public/tree/               CC0-текстуры хвои и коры для 3D-ели
 src/components/Room.tsx    Каминный зал: камин, царский герб, окно, мебель, полки с игрушками
 src/components/MedievalSquare.tsx  Средневековая площадь: дома, башня, лавки, царь, рыцари
-shared/                    Типы, палитра, символы клана, валидация пожеланий (общие для фронта и Worker)
-worker/index.ts            API: OAuth, bootstrap, пожелания, админка, аудит
+shared/                    Типы, палитра, символы клана, валидация пожеланий (общие для фронтенда и API)
 src/App.tsx                Главная страница, переключатель 3D/2D и логика ёлки
 src/components/TreeScene.tsx  3D-сцена (Three.js/R3F): детализированная ёлка, снег, игрушки, hover/click
 src/components/FlatTree.tsx   2D-ёлка (SVG-иллюстрация) и витрина всех игрушек
@@ -134,10 +115,9 @@ tests/placement.test.ts    Тесты распределения игрушек 
 
 ## Если что-то не работает
 
-- **Вход через Discord недоступен** — проверь `DISCORD_OAUTH_ENABLED`, секреты (`.prod.vars` / `wrangler secret bulk`) и повторный `npx wrangler deploy`.
-- **Локально не видно демо-кнопок** — проверь, что в `.dev.vars` есть `DEV_AUTH=1`, и запусти `npm run build` перед `npm run worker`.
-- **После обновления кода ошибка про колонку `badge`** — примени миграции: локально `npm run db:local`, на Cloudflare `npx wrangler d1 migrations apply wish-tree --remote` (затем `npm run deploy`).
-- **Данные в прод-БД** — `npx wrangler d1 execute wish-tree --remote --command "SELECT * FROM wishes;"`.
+- **Вход через Discord недоступен.** Проверь `DISCORD_OAUTH_ENABLED`, `APP_ORIGIN`, серверные переменные Discord и зарегистрированный callback, затем обнови деплой.
+- **Локально не видно демо-кнопок.** Проверь `DEV_AUTH=1` в `.env.local`, перезапусти `npm run dev:api` и открой сайт на `localhost` или `127.0.0.1`.
+- **API сообщает об отсутствующей таблице или колонке.** Примени миграции для той базы, к которой подключён этот экземпляр API.
 
 ## Управление ёлкой и место игрушки
 
@@ -151,11 +131,9 @@ tests/placement.test.ts    Тесты распределения игрушек 
 - В форме пожелания сверху появилось поле «Никнейм» (до 40 символов, хранится в `wishes.nickname`, миграция `migrations/0005_wish_nickname.sql`), ниже — текст пожелания. Если никнейм не передан API, показывается Discord-имя.
 - В админ-панели кнопка «⬇ Скачать 2D-ёлку (HTML)» сохраняет один автономный HTML-файл со всеми пожеланиями (включая скрытые, с пометкой), 2D-ёлкой, поиском и карточками. Файл открывается без интернета и сервера; картинки значков встроены в файл.
 
-## Безопасность и проверка
+## Защитные заголовки
 
-- Воркер добавляет ко всем ответам (HTML, ассеты, API) `Content-Security-Policy`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, `Permissions-Policy`, а на HTTPS — `Strict-Transport-Security`.
-- Dev-вход `/api/auth/dev` работает только при `DEV_AUTH=1` и только на localhost/127.0.0.1. Редиректы после входа принимают только относительные пути того же сайта (защита от open redirect). `public/robots.txt` закрывает `/admin` и `/api/` от индексации.
-- Проверка: `npm test`, `node scripts/smoke.mjs`, Lighthouse (Accessibility / Best Practices / SEO — 100), `npm audit` — 0 уязвимостей.
+API и Vercel задают `Content-Security-Policy`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy` и `Permissions-Policy`. На HTTPS включён `Strict-Transport-Security`. Для API и OAuth-редиректов действует `Cache-Control: no-store`. После входа разрешены только относительные пути этого сайта. `public/robots.txt` закрывает `/admin` и `/api/` от индексации.
 
 ## Упрощение интерфейса (фидбек клана, 17.12.2026)
 

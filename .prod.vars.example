@@ -1,9 +1,0 @@
-# Скопируй в .prod.vars, заполни и загрузи: npx wrangler secret bulk .prod.vars
-# DEV_AUTH в продакшене не задаётся!
-DISCORD_CLIENT_ID=
-DISCORD_CLIENT_SECRET=
-DISCORD_GUILD_ID=
-# Если задано, для входа нужна любая из этих ролей Discord (ID через запятую)
-DISCORD_ROLE_ID=
-# ID ролей Discord, дающих доступ к админке, через запятую (необязательно)
-ADMIN_ROLE_IDS=

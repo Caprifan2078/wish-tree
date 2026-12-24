@@ -7,7 +7,7 @@ import {
   type BadgeId,
   type Shape,
   type WishSpot,
-} from './types';
+} from './types.ts';
 
 export interface WishInput {
   nickname: string | null;

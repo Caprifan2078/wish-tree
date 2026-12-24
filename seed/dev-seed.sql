@@ -1,4 +1,4 @@
-﻿-- Демо-данные только для локального просмотра (npm run seed:local).
+﻿-- Демо-данные только для локального просмотра (npm run db:seed).
 INSERT OR IGNORE INTO users (discord_id, username, display_name, avatar, is_admin, rank)
 VALUES
   ('sample-1', 'snowfox', 'Снежная Лиса', NULL, 0, 'senior_guard'),

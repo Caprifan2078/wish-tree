@@ -9,8 +9,7 @@
     "skipLibCheck": true,
     "allowImportingTsExtensions": true,
     "isolatedModules": true,
-    "resolveJsonModule": true,
-    "types": ["@cloudflare/workers-types"]
+    "types": ["node"]
   },
-  "include": ["worker", "shared"]
+  "include": ["api", "server", "scripts/db.ts", "shared"]
 }

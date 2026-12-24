@@ -1,4 +1,4 @@
-// Простой смоук-тест API на локальном wrangler dev (127.0.0.1:8787).
+// Смоук-тест локального Node.js API. Запускать только с тестовой базой.
 // Запуск: node scripts/smoke.mjs
 const BASE = process.env.BASE_URL ?? 'http://127.0.0.1:8787';
 
@@ -43,6 +43,8 @@ assert(res.data.devMode === true, 'devMode enabled locally');
 assert(res.data.loginEnabled === false && res.data.user === null, 'Discord login is disabled');
 assert(res.data.wishes.length >= 7, 'seeded wishes visible');
 const wishesBefore = res.data.wishes.length;
+const legacyWish = res.data.wishes.find((wish) => wish.nickname === 'Снежная Лиса');
+assert(legacyWish?.spot === null && typeof legacyWish.slot === 'number', 'legacy wish has fallback nickname and no spot');
 
 const anonymous = new Client('wt_guest');
 res = await anonymous.request('/api/auth/login');
@@ -59,13 +61,24 @@ for (const [path, ownWish] of [
     `guest creates wish at ${path} with default nickname`,
   );
   const id = res.data.wish.id;
+  const slot = res.data.wish.slot;
 
-  wish.text = 'изменённое пожелание';
-  res = await anonymous.request(path, { method: 'PUT', body: JSON.stringify(wish) });
-  assert(res.status === 200 && res.data.wish.id === id, `guest edits own wish at ${path}`);
+  const edits = ['изменённое пожелание', 'повторное пожелание'];
+  const saved = await Promise.all(edits.map((text) => anonymous.request(path, {
+    method: 'PUT',
+    body: JSON.stringify({ ...wish, text }),
+  })));
+  assert(
+    saved.every(({ status, data }) => status === 200 && data.wish.id === id && data.wish.slot === slot),
+    `concurrent edits keep the original ID and slot at ${path}`,
+  );
 
   res = await anonymous.request('/api/bootstrap');
-  assert(res.data[ownWish]?.text === wish.text, `bootstrap returns ${ownWish} for guest`);
+  const sceneWishes = ownWish === 'myWish' ? res.data.wishes : res.data.roomWishes;
+  assert(
+    edits.includes(res.data[ownWish]?.text) && sceneWishes.filter((item) => item.nickname === 'Гость').length === 1,
+    `bootstrap returns one ${ownWish} for guest`,
+  );
   res = await anonymous.request(path, { method: 'DELETE' });
   assert(res.status === 200, `guest deletes own wish at ${path}`);
   res = await anonymous.request('/api/bootstrap');
@@ -74,6 +87,13 @@ for (const [path, ownWish] of [
 
 res = await anonymous.request('/api/admin/overview');
 assert(res.status === 403, 'guest cookie grants no admin access');
+
+res = await anonymous.request('/api/wishes/me', {
+  method: 'PUT',
+  headers: { Origin: 'https://other.invalid' },
+  body: JSON.stringify({ text: 'другой сайт', color: '#f6c453', shape: 'ball' }),
+});
+assert(res.status === 403, 'foreign Origin blocked');
 
 // Dev login as user
 res = await guest.request('/api/auth/dev?as=user');
@@ -156,6 +176,13 @@ assert(res.status === 200 && res.data.hidden === true, 'admin hides wish');
 
 res = await guest.request('/api/bootstrap');
 assert(res.data.wishes.every((w) => w.id !== myWishId), 'hidden wish excluded from public');
+
+await guest.request('/api/auth/dev?as=user');
+res = await guest.request('/api/wishes/me', {
+  method: 'PUT',
+  body: JSON.stringify({ text: 'изменение скрытого пожелания', color: '#f6c453', shape: 'ball' }),
+});
+assert(res.status === 200 && res.data.wish.id === myWishId && res.data.wish.hidden, 'editing preserves moderation status');
 
 res = await admin.request(`/api/admin/wishes/${myWishId}/hide`, {
   method: 'POST',

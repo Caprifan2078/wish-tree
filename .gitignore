@@ -5,3 +5,16 @@ dist/
 .prod.vars
 *.local
 .DS_Store
+.data/
+.vercel/
+.env
+.env.*
+!.env.example
+.dev.vars.*
+.prod.vars.*
+*.sqlite*
+*.db
+*.db-*
+*.sql
+!migrations/*.sql
+!seed/dev-seed.sql
