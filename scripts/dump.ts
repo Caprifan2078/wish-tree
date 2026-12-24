@@ -27,10 +27,16 @@ if (restoreLocal) args.shift();
 const [outputDirectory = join(import.meta.dirname, '..', 'dumps'), ...extra] = args;
 if (extra.length) throw new Error('Usage: node scripts/dump.ts [--restore-local] [output directory]');
 
+try {
+  process.loadEnvFile('.env');
+} catch (error) {
+  if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+}
+
 const database = URL.parse((process.env.TURSO_DATABASE_URL?.trim() ?? '').replace(/^libsql:\/\//i, 'https://'));
 const token = process.env.TURSO_AUTH_TOKEN?.trim();
 if (database?.protocol !== 'https:' || !token) {
-  throw new Error('Set TURSO_DATABASE_URL (libsql:// or https://) and TURSO_AUTH_TOKEN in .env.db.production or the environment.');
+  throw new Error('Set TURSO_DATABASE_URL (libsql:// or https://) and TURSO_AUTH_TOKEN in .env or the environment.');
 }
 
 const endpoint = new URL('/dump', database.origin);
@@ -65,13 +71,6 @@ try {
 console.log(`SQL dump saved to ${path}`);
 
 if (restoreLocal) {
-  // Load local settings only after downloading with the production configuration.
-  try {
-    process.loadEnvFile('.env.local');
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
-  }
-
   const { localDatabasePath } = await import('../server/local-database.ts');
   const { backup, DatabaseSync } = await import('node:sqlite');
   const localPath = localDatabasePath();

@@ -9,12 +9,12 @@
     "preview": "vite preview",
     "test": "vitest run",
     "offline3d": "node scripts/build-offline3d.mts",
-    "dev:api": "node --env-file-if-exists=.env.local server/local.ts",
-    "db:migrate": "node --env-file-if-exists=.env.local scripts/db.ts migrate",
-    "db:migrate:production": "node --env-file-if-exists=.env.db.production scripts/db.ts migrate --target=remote",
-    "db:dump": "node --env-file-if-exists=.env.db.production scripts/dump.ts",
-    "db:pull:production": "node --env-file-if-exists=.env.db.production scripts/dump.ts --restore-local",
-    "db:seed": "node --env-file-if-exists=.env.local scripts/db.ts seed"
+    "dev:api": "node --env-file-if-exists=.env server/local.ts",
+    "db:migrate": "node scripts/db.ts migrate",
+    "db:migrate:production": "node --env-file-if-exists=.env scripts/db.ts migrate --target=remote",
+    "db:dump": "node scripts/dump.ts",
+    "db:pull:production": "node scripts/dump.ts --restore-local",
+    "db:seed": "node scripts/db.ts seed"
   },
   "dependencies": {
     "@libsql/client": "^0.18.0",

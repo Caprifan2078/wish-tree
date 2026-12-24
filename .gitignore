@@ -11,7 +11,6 @@ dist/
 .env
 .env.*
 !.env.example
-!.env.db.production.example
 .dev.vars.*
 .prod.vars.*
 *.sqlite*

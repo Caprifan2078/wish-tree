@@ -22,6 +22,14 @@ if (!migrate && !seed) {
   throw new Error('Use npm run db:migrate [-- --database-path <path> | -- --target=remote] or npm run db:seed');
 }
 
+if (!remote) {
+  try {
+    process.loadEnvFile('.env');
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+  }
+}
+
 const db = remote ? tursoDatabase() : localDatabase(localPath);
 try {
   if (remote) {
