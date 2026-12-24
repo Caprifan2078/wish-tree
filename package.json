@@ -13,6 +13,7 @@
     "db:migrate": "node --env-file-if-exists=.env.local scripts/db.ts migrate",
     "db:migrate:production": "node --env-file-if-exists=.env.db.production.local scripts/db.ts migrate --target=remote",
     "db:dump": "node --env-file-if-exists=.env.db.production.local scripts/dump.ts",
+    "db:pull:production": "node --env-file-if-exists=.env.db.production.local scripts/dump.ts --restore-local",
     "db:seed": "node --env-file-if-exists=.env.local scripts/db.ts seed"
   },
   "dependencies": {
