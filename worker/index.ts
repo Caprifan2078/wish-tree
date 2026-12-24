@@ -16,6 +16,9 @@ import {
 } from '../shared/types';
 import { validateWishInput } from '../shared/wish';
 
+/** Discord OAuth is temporarily disabled; flip to true when keys/roles are ready. */
+const DISCORD_OAUTH_ENABLED = false;
+
 export interface Env {
   DB: D1Database;
   ASSETS: Fetcher;
@@ -28,6 +31,7 @@ export interface Env {
 }
 
 const SESSION_COOKIE = 'wt_session';
+const GUEST_COOKIE = 'wt_guest';
 const STATE_COOKIE = 'wt_oauth_state';
 const NEXT_COOKIE = 'wt_oauth_next';
 const SESSION_TTL_DAYS = 7;
@@ -200,6 +204,40 @@ async function getSessionUser(
   return { user: row, tokenHash };
 }
 
+async function getGuestUser(request: Request, env: Env): Promise<UserRow | null> {
+  const token = getCookie(request, GUEST_COOKIE);
+  if (!token) return null;
+  const hash = await sha256Hex(token);
+  const row = await env.DB.prepare('SELECT * FROM users WHERE discord_id = ?')
+    .bind(`guest:${hash.slice(0, 24)}`)
+    .first<UserRow>();
+  return row ?? null;
+}
+
+async function createGuestUser(request: Request, env: Env): Promise<{ user: UserRow; cookie: string }> {
+  const token = randomToken(24);
+  const hash = await sha256Hex(token);
+  const discordId = `guest:${hash.slice(0, 24)}`;
+  const username = `guest_${hash.slice(0, 8)}`;
+  await env.DB.prepare(
+    `INSERT INTO users (discord_id, username, display_name, avatar, rank, is_admin, last_login_at)
+     VALUES (?, ?, 'Гость', NULL, 'guard', 0, ?)`,
+  )
+    .bind(discordId, username, new Date().toISOString())
+    .run();
+  const user = await env.DB.prepare('SELECT * FROM users WHERE discord_id = ?')
+    .bind(discordId)
+    .first<UserRow>();
+  if (!user) throw new Error('guest user insert failed');
+  return { user, cookie: cookieString(request, GUEST_COOKIE, token, { maxAge: 60 * 60 * 24 * 180 }) };
+}
+
+function withSetCookie(response: Response, setCookie: string): Response {
+  const headers = new Headers(response.headers);
+  headers.append('Set-Cookie', setCookie);
+  return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
+}
+
 function isSecureRequest(request: Request): boolean {
   return new URL(request.url).protocol === 'https:';
 }
@@ -360,6 +398,7 @@ async function handleBootstrap(env: Env, auth: { user: UserRow } | null): Promis
   const body: {
     user: SessionUser | null;
     devMode: boolean;
+    loginEnabled: boolean;
     wishes: PublicWish[];
     roomWishes: PublicWish[];
     myWish: (PublicWish & { hidden?: boolean }) | null;
@@ -369,6 +408,9 @@ async function handleBootstrap(env: Env, auth: { user: UserRow } | null): Promis
   } = {
     user: auth ? sessionUser(auth.user) : null,
     devMode: env.DEV_AUTH === '1',
+    loginEnabled:
+      DISCORD_OAUTH_ENABLED &&
+      Boolean(env.DISCORD_CLIENT_ID?.trim() && env.DISCORD_CLIENT_SECRET?.trim() && env.DISCORD_GUILD_ID?.trim()),
     wishes,
     roomWishes,
     myWish,
@@ -463,8 +505,7 @@ async function handleCallback(request: Request, env: Env): Promise<Response> {
   const clientId = env.DISCORD_CLIENT_ID?.trim();
   const clientSecret = env.DISCORD_CLIENT_SECRET?.trim();
   const guildId = env.DISCORD_GUILD_ID?.trim();
-  const roleIds = parseRoleIds(env.DISCORD_ROLE_ID);
-  if (!clientId || !clientSecret || !guildId || roleIds.length === 0) {
+  if (!clientId || !clientSecret || !guildId) {
     return redirect('/?auth=error', clearOAuth);
   }
 
@@ -501,7 +542,10 @@ async function handleCallback(request: Request, env: Env): Promise<Response> {
     };
     const member = (await memberRes.json()) as { roles?: string[]; nick?: string | null };
     const roles = Array.isArray(member.roles) ? member.roles : [];
-    if (!roles.some((r) => roleIds.includes(r))) return redirect('/?auth=denied', clearOAuth);
+    const roleIds = parseRoleIds(env.DISCORD_ROLE_ID);
+    if (roleIds.length > 0 && !roles.some((roleId) => roleIds.includes(roleId))) {
+      return redirect('/?auth=denied', clearOAuth);
+    }
 
     const adminRoleIds = parseRoleIds(env.ADMIN_ROLE_IDS);
     const isAdmin = roles.some((roleId) => adminRoleIds.includes(roleId));
@@ -640,7 +684,8 @@ async function handleSaveRoomWish(request: Request, env: Env, auth: { user: User
     spot: body.spot,
   });
   if (!validation.ok) return json({ error: validation.error }, 400);
-  const { nickname, text, color, shape, badge, spot } = validation.value;
+  const { text, color, shape, badge, spot } = validation.value;
+  const nickname = validation.value.nickname ?? '';
   const user = auth.user;
   if (user.banned_at) {
     return json({ error: 'Твой аккаунт заблокирован администратором' }, 403);
@@ -889,7 +934,11 @@ async function handleAdminSettings(
 async function handleApi(request: Request, env: Env, url: URL): Promise<Response> {
   const path = url.pathname.replace(/\/+$/, '') || '/';
   const method = request.method.toUpperCase();
-  const auth = await getSessionUser(request, env);
+  let auth: { user: UserRow } | null = await getSessionUser(request, env);
+  if (!auth && !DISCORD_OAUTH_ENABLED) {
+    const guestUser = await getGuestUser(request, env);
+    if (guestUser) auth = { user: guestUser };
+  }
 
   if (path === '/api/health' && method === 'GET') return json({ ok: true });
 
@@ -898,10 +947,10 @@ async function handleApi(request: Request, env: Env, url: URL): Promise<Response
   }
 
   if (path === '/api/auth/login' && method === 'GET') {
-    return handleLogin(request, env);
+    return DISCORD_OAUTH_ENABLED ? handleLogin(request, env) : redirect('/?auth=disabled');
   }
   if (path === '/api/auth/callback' && method === 'GET') {
-    return handleCallback(request, env);
+    return DISCORD_OAUTH_ENABLED ? handleCallback(request, env) : redirect('/?auth=disabled');
   }
   if (path === '/api/auth/dev' && method === 'GET') {
     return handleDevLogin(request, env);
@@ -922,14 +971,26 @@ async function handleApi(request: Request, env: Env, url: URL): Promise<Response
 
   if (path === '/api/wishes/me' && (method === 'PUT' || method === 'DELETE')) {
     if (!checkOrigin(request, env)) return json({ error: 'Forbidden' }, 403);
-    if (!auth) return json({ error: 'Нужно войти через Discord' }, 401);
+    if (!auth) {
+      if (DISCORD_OAUTH_ENABLED) return json({ error: 'Нужно войти через Discord' }, 401);
+      if (method === 'DELETE') return json({ ok: true });
+      const guest = await createGuestUser(request, env);
+      const saved = await handleSaveWish(request, env, { user: guest.user });
+      return withSetCookie(saved, guest.cookie);
+    }
     if (method === 'PUT') return handleSaveWish(request, env, auth);
     return handleDeleteOwnWish(env, auth);
   }
 
   if (path === '/api/room-wishes/me' && (method === 'PUT' || method === 'DELETE')) {
     if (!checkOrigin(request, env)) return json({ error: 'Forbidden' }, 403);
-    if (!auth) return json({ error: 'Нужно войти через Discord' }, 401);
+    if (!auth) {
+      if (DISCORD_OAUTH_ENABLED) return json({ error: 'Нужно войти через Discord' }, 401);
+      if (method === 'DELETE') return json({ ok: true });
+      const guest = await createGuestUser(request, env);
+      const saved = await handleSaveRoomWish(request, env, { user: guest.user });
+      return withSetCookie(saved, guest.cookie);
+    }
     if (method === 'PUT') return handleSaveRoomWish(request, env, auth);
     return handleDeleteOwnRoomWish(env, auth);
   }

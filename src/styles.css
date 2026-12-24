@@ -2993,3 +2993,39 @@ button:disabled {
 .wish-panel .wish-panel-name {
   font-size: 15.5px;
 }
+
+/* New Year countdown (Moscow time) */
+.ny-countdown {
+  position: fixed;
+  top: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 14px;
+  border-radius: 999px;
+  background: rgba(8, 14, 30, 0.62);
+  border: 1px solid rgba(246, 196, 83, 0.42);
+  backdrop-filter: blur(8px);
+  color: #ffe7a6;
+  font-size: 13px;
+  pointer-events: none;
+  white-space: nowrap;
+}
+.ny-countdown-label {
+  opacity: 0.82;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  font-size: 10.5px;
+}
+.ny-countdown-time {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+}
+@media (max-width: 760px) {
+  .ny-countdown { top: 62px; font-size: 12px; padding: 6px 12px; }
+  .ny-countdown-label { display: none; }
+}

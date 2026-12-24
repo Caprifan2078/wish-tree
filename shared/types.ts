@@ -122,6 +122,7 @@ export interface PublicSettings {
 export interface Bootstrap {
   user: SessionUser | null;
   devMode: boolean;
+  loginEnabled: boolean;
   wishes: PublicWish[];
   roomWishes?: PublicWish[];
   myWish: PublicWish | null;

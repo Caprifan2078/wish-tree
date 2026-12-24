@@ -8,7 +8,8 @@ function assert(cond, message) {
 }
 
 class Client {
-  constructor() {
+  constructor(cookieName = 'wt_session') {
+    this.cookieName = cookieName;
     this.cookie = '';
   }
   async request(path, options = {}) {
@@ -20,8 +21,8 @@ class Client {
     for (const sc of setCookies) {
       const pair = sc.split(';')[0];
       const [name, value] = pair.split('=');
-      if (name === 'wt_session') {
-        this.cookie = value ? `wt_session=${value}` : '';
+      if (name === this.cookieName) {
+        this.cookie = value ? pair : '';
       }
     }
     const text = await res.text();
@@ -39,14 +40,40 @@ const guest = new Client();
 let res = await guest.request('/api/bootstrap');
 assert(res.status === 200, 'bootstrap as guest');
 assert(res.data.devMode === true, 'devMode enabled locally');
+assert(res.data.loginEnabled === false && res.data.user === null, 'Discord login is disabled');
 assert(res.data.wishes.length >= 7, 'seeded wishes visible');
 const wishesBefore = res.data.wishes.length;
 
-res = await guest.request('/api/wishes/me', {
-  method: 'PUT',
-  body: JSON.stringify({ text: 'без входа', color: '#f6c453', shape: 'ball' }),
-});
-assert(res.status === 401, 'guest cannot create wish');
+const anonymous = new Client('wt_guest');
+res = await anonymous.request('/api/auth/login');
+assert(res.status === 302 && res.location === '/?auth=disabled', 'Discord login redirects while disabled');
+
+for (const [path, ownWish] of [
+  ['/api/wishes/me', 'myWish'],
+  ['/api/room-wishes/me', 'myRoomWish'],
+]) {
+  const wish = { text: 'без входа', color: '#f6c453', shape: 'ball' };
+  res = await anonymous.request(path, { method: 'PUT', body: JSON.stringify(wish) });
+  assert(
+    res.status === 200 && anonymous.cookie && res.data.wish.nickname === 'Гость',
+    `guest creates wish at ${path} with default nickname`,
+  );
+  const id = res.data.wish.id;
+
+  wish.text = 'изменённое пожелание';
+  res = await anonymous.request(path, { method: 'PUT', body: JSON.stringify(wish) });
+  assert(res.status === 200 && res.data.wish.id === id, `guest edits own wish at ${path}`);
+
+  res = await anonymous.request('/api/bootstrap');
+  assert(res.data[ownWish]?.text === wish.text, `bootstrap returns ${ownWish} for guest`);
+  res = await anonymous.request(path, { method: 'DELETE' });
+  assert(res.status === 200, `guest deletes own wish at ${path}`);
+  res = await anonymous.request('/api/bootstrap');
+  assert(res.data[ownWish] === null, `bootstrap confirms ${ownWish} was deleted`);
+}
+
+res = await anonymous.request('/api/admin/overview');
+assert(res.status === 403, 'guest cookie grants no admin access');
 
 // Dev login as user
 res = await guest.request('/api/auth/dev?as=user');

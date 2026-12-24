@@ -4,14 +4,16 @@ import Avatar from './components/Avatar';
 import TreeScene, { type HoverInfo } from './components/TreeScene';
 import WishModal from './components/WishModal';
 import { isOfflineArchive } from './lib/export3d';
+import NewYearCountdown from './components/NewYearCountdown';
 import AdminPage from './components/AdminPage';
 import { api } from './lib/api';
 
 const AUTH_MESSAGES: Record<string, string> = {
   ok: 'Добро пожаловать! Теперь можно повесить игрушку на ёлку.',
-  denied: 'На твоём Discord-аккаунте нет нужной роли на сервере — смотреть можно, а вешать игрушку нельзя.',
+  denied: 'Для входа нужно быть участником Discord-сервера и иметь разрешённую роль, если она требуется.',
   error: 'Не удалось войти через Discord. Попробуй ещё раз или напиши администратору.',
   unconfigured: 'Вход через Discord ещё не подключён: администратору нужно добавить ключи Discord в настройки сайта.',
+  disabled: 'Вход через Discord временно отключён.',
   banned: 'Твой аккаунт заблокирован администратором.',
 };
 
@@ -195,8 +197,12 @@ function HomePage() {
   }
 
   const { user, settings, devMode, myWish } = data;
-  const canWrite =
-    !!user && !user.banned && (settings.submissionsOpen || user.isAdmin);
+  const loginEnabled = data.loginEnabled ?? devMode;
+  const isGuestUser = Boolean(user && user.username.startsWith('guest_'));
+  const guestMode = !devMode && !loginEnabled;
+  const canWrite = user
+    ? !user.banned && (settings.submissionsOpen || user.isAdmin)
+    : guestMode && settings.submissionsOpen;
   const tipWidth = Math.min(340, window.innerWidth - 24);
   const tipLeft = hover
     ? Math.min(Math.max(12, hover.x + 22), window.innerWidth - tipWidth - 12)
@@ -212,10 +218,18 @@ function HomePage() {
       scene === 'room'
         ? devMode
           ? 'Войти и оставить поздравление'
-          : 'Войти через Discord'
+          : loginEnabled
+            ? 'Войти через Discord'
+            : 'Оставить поздравление'
         : devMode
           ? 'Войти и повесить игрушку'
-          : 'Войти через Discord';
+          : loginEnabled
+            ? 'Войти через Discord'
+            : 'Повесить игрушку';
+    if (guestMode && !settings.submissionsOpen) {
+      ctaLabel = 'Приём пожеланий закрыт';
+      ctaDisabled = true;
+    }
   } else if (user.banned) {
     ctaLabel = 'Аккаунт заблокирован';
     ctaDisabled = true;
@@ -230,7 +244,16 @@ function HomePage() {
 
   const handleCta = () => {
     if (!user) {
-      window.location.href = devMode ? '/api/auth/dev?as=user' : loginHref();
+      if (devMode) {
+        window.location.href = '/api/auth/dev?as=user';
+        return;
+      }
+      if (loginEnabled) {
+        window.location.href = loginHref();
+        return;
+      }
+      if (!canWrite) return;
+      setModalOpen(true);
       return;
     }
     if (!canWrite) return;
@@ -279,7 +302,7 @@ function HomePage() {
         <div className="auth-area">
           {offlineArchive ? (
             <span className="brand-sub">офлайн-архив</span>
-          ) : user ? (
+          ) : user && !isGuestUser ? (
             <div className={`user-chip ${user.banned ? 'is-banned' : ''}`}>
               <Avatar url={user.avatarUrl} nickname={user.nickname} size={34} />
               <span className="user-name">{user.nickname}</span>
@@ -306,13 +329,15 @@ function HomePage() {
                 Админ
               </a>
             </div>
-          ) : (
+          ) : loginEnabled ? (
             <a className="btn btn-ghost btn-small" href={loginHref()}>
               Войти через Discord
             </a>
-          )}
+          ) : null}
         </div>
       </header>
+
+      <NewYearCountdown />
 
       {settings.announcement && (
         <div className="announcement" role="status">
@@ -421,13 +446,13 @@ function HomePage() {
         </div>
       )}
 
-      {modalOpen && user && canWrite && (
+      {modalOpen && ((user && canWrite) || (!user && guestMode && settings.submissionsOpen)) && (
         <WishModal
           myWish={activeMyWish}
-          isAdmin={user.isAdmin}
+          isAdmin={user?.isAdmin ?? false}
           slot={activeMyWish?.slot ?? suggestedSlot}
           variant={scene === 'room' ? 'room' : 'main'}
-          defaultNickname={user.nickname}
+          defaultNickname={user && !isGuestUser ? user.nickname : ''}
           onClose={() => setModalOpen(false)}
           onSaved={(wish) => void handleSaved(wish)}
           onDeleted={() => void handleDeleted()}
