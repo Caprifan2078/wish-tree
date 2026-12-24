@@ -1,17 +1,17 @@
-import { readdir, readFile } from 'node:fs/promises';
-import { createClient } from '@libsql/client';
-import { afterAll, afterEach, beforeAll, expect, test, vi } from 'vitest';
-import { handleRequest } from '../server/api.ts';
-import { authConfig } from '../server/config.ts';
-import { writeTransaction } from '../server/database.ts';
+import { readdir, readFile } from "node:fs/promises";
+import { createClient } from "@libsql/client";
+import { afterAll, afterEach, beforeAll, expect, test, vi } from "vitest";
+import { handleRequest } from "../server/api.ts";
+import { authConfig } from "../server/config.ts";
+import { writeTransaction } from "../server/database.ts";
 
-const db = createClient({ url: ':memory:' });
-const appOrigin = 'https://wish-tree.example';
+const db = createClient({ url: ":memory:" });
+const appOrigin = "https://wish-tree.example";
 
 beforeAll(async () => {
-  const directory = new URL('../migrations/', import.meta.url);
-  for (const name of (await readdir(directory)).filter((name) => name.endsWith('.sql')).sort()) {
-    const sql = await readFile(new URL(name, directory), 'utf8');
+  const directory = new URL("../migrations/", import.meta.url);
+  for (const name of (await readdir(directory)).filter((name) => name.endsWith(".sql")).sort()) {
+    const sql = await readFile(new URL(name, directory), "utf8");
     await writeTransaction(db, (tx) => tx.executeMultiple(sql));
   }
 });
@@ -23,97 +23,97 @@ afterEach(() => {
 
 afterAll(() => db.close());
 
-test('Vercel dispatches the original and rewritten URLs with the same API rules', async () => {
-  vi.stubEnv('DEV_AUTH', '1');
-  vi.stubEnv('DISCORD_OAUTH_ENABLED', 'false');
-  const { default: api } = await import('../api/index.ts');
+test("Vercel dispatches the original and rewritten URLs with the same API rules", async () => {
+  vi.stubEnv("DEV_AUTH", "1");
+  vi.stubEnv("DISCORD_OAUTH_ENABLED", "false");
+  const { default: api } = await import("../api/index.ts");
   const request = (path: string, init?: RequestInit) => api.fetch(new Request(appOrigin + path, init));
 
-  for (const path of ['/api/health', '/api/index?__wt_path=health']) {
+  for (const path of ["/api/health", "/api/index?__wt_path=health"]) {
     const res = await request(path);
     expect(await res.json()).toEqual({ ok: true });
-    expect(res.headers.get('cache-control')).toBe('no-store');
-    expect(res.headers.get('strict-transport-security')).toContain('max-age=');
+    expect(res.headers.get("cache-control")).toBe("no-store");
+    expect(res.headers.get("strict-transport-security")).toContain("max-age=");
   }
-  for (const path of ['/api/auth/dev?as=admin', '/api/index?__wt_path=auth%2Fdev&as=admin']) {
+  for (const path of ["/api/auth/dev?as=admin", "/api/index?__wt_path=auth%2Fdev&as=admin"]) {
     const res = await request(path);
     expect(res.status).toBe(404);
     expect(res.headers.getSetCookie()).toEqual([]);
   }
-  const callback = await request('/api/index?__wt_path=auth%2Fcallback&code=sample&state=sample');
-  expect(callback.headers.get('location')).toBe('/?auth=disabled');
-  const moderation = '/api/index?__wt_path=admin%2Fwishes%2F123%2Fhide';
-  expect((await request(moderation, { method: 'POST' })).status).toBe(401);
-  expect((await request(moderation, { method: 'POST', headers: { Origin: 'https://other.invalid' } })).status).toBe(403);
-  expect((await request('/api/index?__wt_path=..%2Fhealth')).status).toBe(404);
+  const callback = await request("/api/index?__wt_path=auth%2Fcallback&code=sample&state=sample");
+  expect(callback.headers.get("location")).toBe("/?auth=disabled");
+  const moderation = "/api/index?__wt_path=admin%2Fwishes%2F123%2Fhide";
+  expect((await request(moderation, { method: "POST" })).status).toBe(401);
+  expect((await request(moderation, { method: "POST", headers: { Origin: "https://other.invalid" } })).status).toBe(403);
+  expect((await request("/api/index?__wt_path=..%2Fhealth")).status).toBe(404);
 });
 
-test('OAuth keeps the canonical callback, role checks and separate HTTPS cookies', async () => {
+test("OAuth keeps the canonical callback, role checks and separate HTTPS cookies", async () => {
   const env = {
     ...authConfig({
       APP_ORIGIN: appOrigin,
-      DISCORD_OAUTH_ENABLED: 'true',
-      DISCORD_CLIENT_ID: 'test-id',
-      DISCORD_CLIENT_SECRET: 'test-secret',
-      DISCORD_GUILD_ID: 'test-guild',
-      DISCORD_ROLE_ID: 'member',
-      ADMIN_ROLE_IDS: 'admin',
+      DISCORD_OAUTH_ENABLED: "true",
+      DISCORD_CLIENT_ID: "test-id",
+      DISCORD_CLIENT_SECRET: "test-secret",
+      DISCORD_GUILD_ID: "test-guild",
+      DISCORD_ROLE_IDS: "member",
+      ADMIN_ROLE_IDS: "admin",
     }),
     getDatabase: () => db,
   };
-  const request = (path: string, init?: RequestInit) =>
-    handleRequest(new Request(appOrigin + path, init), env);
+  const request = (path: string, init?: RequestInit) => handleRequest(new Request(appOrigin + path, init), env);
 
-  const alias = await handleRequest(new Request('https://preview.example/api/auth/login?next=/admin'), env);
-  expect(alias.headers.get('location')).toBe(appOrigin + '/api/auth/login?next=%2Fadmin');
+  const alias = await handleRequest(new Request("https://preview.example/api/auth/login?next=/admin"), env);
+  expect(alias.headers.get("location")).toBe(appOrigin + "/api/auth/login?next=%2Fadmin");
   expect(alias.headers.getSetCookie()).toEqual([]);
-  const login = await request('/api/auth/login?next=/admin');
-  const authorize = new URL(login.headers.get('location')!);
-  const redirectUri = appOrigin + '/api/auth/callback';
-  expect(authorize.searchParams.get('redirect_uri')).toBe(redirectUri);
+  const login = await request("/api/auth/login?next=/admin");
+  const authorize = new URL(login.headers.get("location")!);
+  const redirectUri = appOrigin + "/api/auth/callback";
+  expect(authorize.searchParams.get("redirect_uri")).toBe(redirectUri);
   const cookies = login.headers.getSetCookie();
   expect(cookies).toHaveLength(2);
-  expect(cookies.every((cookie) => ['HttpOnly', 'SameSite=Lax', 'Secure'].every((flag) => cookie.includes(flag)))).toBe(true);
+  expect(cookies.every((cookie) => ["HttpOnly", "SameSite=Lax", "Secure"].every((flag) => cookie.includes(flag)))).toBe(true);
 
-  let roles = ['admin'];
-  vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
-    if (url.endsWith('/oauth2/token')) {
-      expect((init?.body as URLSearchParams).get('redirect_uri')).toBe(redirectUri);
-      expect((init?.body as URLSearchParams).get('code')).toBe('test-code');
-      return Response.json({ access_token: 'test-access' });
-    }
-    if (url.endsWith('/member')) return Response.json({ roles, nick: 'Ник на сервере' });
-    return Response.json({ id: '123456789012345678', username: 'test-user' });
-  }));
-  const state = authorize.searchParams.get('state');
-  const init = { headers: { Cookie: cookies.map((cookie) => cookie.split(';')[0]).join('; ') } };
-  const invalid = await request('/api/auth/callback?code=test-code&state=invalid', init);
-  expect(invalid.headers.get('location')).toBe('/?auth=error');
+  let roles = ["admin"];
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string, init?: RequestInit) => {
+      if (url.endsWith("/oauth2/token")) {
+        expect((init?.body as URLSearchParams).get("redirect_uri")).toBe(redirectUri);
+        expect((init?.body as URLSearchParams).get("code")).toBe("test-code");
+        return Response.json({ access_token: "test-access" });
+      }
+      if (url.endsWith("/member")) return Response.json({ roles, nick: "Ник на сервере" });
+      return Response.json({ id: "123456789012345678", username: "test-user" });
+    }),
+  );
+  const state = authorize.searchParams.get("state");
+  const init = { headers: { Cookie: cookies.map((cookie) => cookie.split(";")[0]).join("; ") } };
+  const invalid = await request("/api/auth/callback?code=test-code&state=invalid", init);
+  expect(invalid.headers.get("location")).toBe("/?auth=error");
   expect(fetch).not.toHaveBeenCalled();
 
   const callbackPath = `/api/auth/callback?code=test-code&state=${state}`;
   const denied = await request(callbackPath, init);
-  expect(denied.headers.get('location')).toBe('/?auth=denied');
+  expect(denied.headers.get("location")).toBe("/?auth=denied");
   expect(denied.headers.getSetCookie()).toHaveLength(2);
 
   for (const isAdmin of [false, true]) {
-    roles = isAdmin ? ['member', 'admin'] : ['member'];
+    roles = isAdmin ? ["member", "admin"] : ["member"];
     const allowed = await request(callbackPath, init);
-    expect(allowed.headers.get('location')).toBe('/admin');
+    expect(allowed.headers.get("location")).toBe("/admin");
     expect(allowed.headers.getSetCookie()).toHaveLength(3);
-    const session = allowed.headers.getSetCookie().find((cookie) => cookie.startsWith('wt_session='))!;
-    expect(session).toContain('Max-Age=604800');
-    const res = await request('/api/bootstrap', { headers: { Cookie: session.split(';')[0] } });
+    const session = allowed.headers.getSetCookie().find((cookie) => cookie.startsWith("wt_session="))!;
+    expect(session).toContain("Max-Age=604800");
+    const res = await request("/api/bootstrap", { headers: { Cookie: session.split(";")[0] } });
     const bootstrap = await res.json();
-    expect(bootstrap.user).toMatchObject({ isAdmin, discordId: '123456789012345678', nickname: 'Ник на сервере' });
+    expect(bootstrap.user).toMatchObject({ isAdmin, discordId: "123456789012345678", nickname: "Ник на сервере" });
     expect(bootstrap.devMode).toBe(false);
   }
 });
 
-test('a failed SQL script rolls back its schema changes', async () => {
-  await expect(writeTransaction(db, (tx) => tx.executeMultiple(
-    'CREATE TABLE incomplete_migration (id INTEGER); INSERT INTO missing_table VALUES (1);',
-  ))).rejects.toThrow();
+test("a failed SQL script rolls back its schema changes", async () => {
+  await expect(writeTransaction(db, (tx) => tx.executeMultiple("CREATE TABLE incomplete_migration (id INTEGER); INSERT INTO missing_table VALUES (1);"))).rejects.toThrow();
   const result = await db.execute("SELECT name FROM sqlite_schema WHERE name = 'incomplete_migration'");
   expect(result.rows).toHaveLength(0);
 });
