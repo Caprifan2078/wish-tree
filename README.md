@@ -66,7 +66,7 @@ npm run offline3d -- http://localhost:4173 wish-tree-3d-offline.html
 
 Добавь hostname в **Vercel → Settings → Domains**, затем внеси DNS-записи, которые показывает Vercel. Для `<имя>.duckdns.org` укажи IPv4, если Vercel предлагает A-запись. При требовании CNAME используй домен с поддержкой этой записи или адрес Vercel. После проверки HTTPS зарегистрируй callback нового домена, обнови `APP_ORIGIN` и задеплой заново. При смене hostname пользователи войдут повторно. [Домены Vercel](https://vercel.com/docs/domains/working-with-domains/add-a-domain) · [DuckDNS](https://www.duckdns.org/spec.jsp)
 
-Для исторических данных D1 есть отдельная [инструкция переноса](docs/vercel-turso-migration.md).
+Для новых полей и других изменений рабочей базы используй [инструкцию обновления Turso с сохранением данных](docs/database-updates.md). Для исторических данных D1 есть отдельная [инструкция переноса](docs/vercel-turso-migration.md).
 
 ## Админ-панель `/admin`
 
