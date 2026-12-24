@@ -945,11 +945,11 @@ function LongTable({
   height?: number;
 }) {
   const wood = useMemo(
-    () => new THREE.MeshStandardMaterial({ color: '#3a2113', roughness: 0.4, metalness: 0.06 }),
+    () => new THREE.MeshStandardMaterial({ color: '#5a3820', roughness: 0.38, metalness: 0.06 }),
     [],
   );
   const dark = useMemo(
-    () => new THREE.MeshStandardMaterial({ color: '#22130a', roughness: 0.72 }),
+    () => new THREE.MeshStandardMaterial({ color: '#2c1a0f', roughness: 0.7 }),
     [],
   );
   return (
@@ -1008,7 +1008,7 @@ function BentChair({
   z,
   rotY = 0,
   tall = false,
-  color = '#341b0d',
+  color = '#4d2c18',
 }: {
   x: number;
   z: number;
@@ -1019,11 +1019,11 @@ function BentChair({
   const seatY = tall ? 0.78 : 0.47;
   const backH = tall ? 0.56 : 0.5;
   const mat = useMemo(
-    () => new THREE.MeshStandardMaterial({ color, roughness: 0.46, metalness: 0.04 }),
+    () => new THREE.MeshStandardMaterial({ color, roughness: 0.42, metalness: 0.04 }),
     [color],
   );
   const darkMat = useMemo(
-    () => new THREE.MeshStandardMaterial({ color: '#1f1108', roughness: 0.64 }),
+    () => new THREE.MeshStandardMaterial({ color: '#2a170c', roughness: 0.62 }),
     [],
   );
   const legs: Array<[number, number]> = [
@@ -1425,7 +1425,7 @@ function RoundTable({ x, z, radius = 0.64, scale = 1 }: { x: number; z: number; 
       </mesh>
       <mesh position={[0, 1.04, 0]}>
         <cylinderGeometry args={[radius, radius, 0.07, 26]} />
-        <meshStandardMaterial color="#44291a" roughness={0.36} metalness={0.08} />
+        <meshStandardMaterial color="#5c3820" roughness={0.36} metalness={0.08} />
       </mesh>
     </group>
   );
@@ -1519,7 +1519,7 @@ function SunflowerVase({ x, y, z }: { x: number; y: number; z: number }) {
   );
 }
 
-const PENNANT_COLORS = ['#cf4038', '#e3a13a', '#3f7fa0', '#5f9a60', '#8e609e', '#d86b86', '#ddc04e'];
+const PENNANT_COLORS = ['#7c3a32', '#8a6a32', '#3a5d70', '#4b6350', '#5a4a66', '#7a4a55', '#8a7a42'];
 
 function PennantGarland({ z = -1.15, count = 22 }: { z?: number; count?: number }) {
   const geo = useMemo(() => {
@@ -1769,67 +1769,70 @@ function Kaban({ onKaban }: { onKaban?: () => void }) {
 /* ------------------------------------------------------------------ */
 
 function PubShell() {
-  const backTex = useMemo(() => brickTexture('back', 7, 3.2), []);
-  const sideTex = useMemo(() => brickTexture('side', 5, 3), []);
-  const ceilTex = useMemo(() => brickTexture('ceil', 5, 4), []);
+  const backWall = useTexture('/bar/backwall.webp');
+  const barBack = useTexture('/bar/barback.webp');
+  const windowsPhoto = useTexture('/bar/windows.webp');
+  const leftPhoto = useTexture('/bar/left.webp');
   const floorTex = useMemo(() => canvasTexture('floor', 512, 512, drawFloor, [7, 5]), []);
+  const ceilTex = useMemo(() => brickTexture('ceil', 5, 4), []);
+  const sideTex = useMemo(() => brickTexture('side', 5, 3), []);
+  useMemo(() => {
+    for (const t of [backWall, barBack, windowsPhoto, leftPhoto]) {
+      t.colorSpace = THREE.SRGBColorSpace;
+      t.anisotropy = 8;
+    }
+  }, [backWall, barBack, windowsPhoto, leftPhoto]);
   return (
     <group>
       {/* worn plank floor */}
       <mesh rotation-x={-Math.PI / 2} position={[0, -0.005, -1.05]}>
         <planeGeometry args={[17.5, 12.3]} />
-        <meshStandardMaterial map={floorTex} roughness={0.46} metalness={0.1} />
+        <meshStandardMaterial map={floorTex} roughness={0.5} metalness={0.08} />
       </mesh>
-      {/* back brick wall */}
+      {/* base brick shell (covered by the photo murals where they are placed) */}
       <mesh position={[0, 3.3, -7.28]}>
         <boxGeometry args={[17.8, 6.6, 0.3]} />
-        <meshStandardMaterial map={backTex} color="#d4c3b1" roughness={0.93} />
+        <meshStandardMaterial map={sideTex} color="#7d6a58" roughness={0.93} />
       </mesh>
-      {/* side brick walls */}
       {[-8.75, 8.75].map((x) => (
         <mesh key={x} position={[x, 3.3, -1.05]}>
           <boxGeometry args={[0.3, 6.6, 12.6]} />
-          <meshStandardMaterial map={sideTex} color="#cdbba9" roughness={0.93} />
+          <meshStandardMaterial map={sideTex} color="#7d6a58" roughness={0.93} />
         </mesh>
       ))}
-      {/* dark roof slab + warm underlit brick vault */}
+      {/* full back wall photo mural: emblem + poster + GARLIC KINGS + bar shelves */}
+      <mesh position={[0, 3.3, -7.06]}>
+        <planeGeometry args={[17.6, 6.6]} />
+        <meshBasicMaterial map={backWall} toneMapped={false} />
+      </mesh>
+      {/* right wall: two arched windows further in, back-bar shelves closer to the corner */}
+      <mesh position={[8.58, 3.3, 1.8]} rotation-y={-Math.PI / 2}>
+        <planeGeometry args={[5.41, 6.6]} />
+        <meshBasicMaterial map={windowsPhoto} toneMapped={false} />
+      </mesh>
+      <mesh position={[8.58, 2.2, -4.25]} rotation-y={-Math.PI / 2}>
+        <planeGeometry args={[5.8, 2.16]} />
+        <meshBasicMaterial map={barBack} toneMapped={false} />
+      </mesh>
+      {/* left wall: piano and O'Goblin's corner */}
+      <mesh position={[-8.58, 2.2, -4.9]} rotation-y={Math.PI / 2}>
+        <planeGeometry args={[4.4, 2.7]} />
+        <meshBasicMaterial map={leftPhoto} toneMapped={false} />
+      </mesh>
+      {/* dark roof slab + warm brick vault ceiling */}
       <mesh position={[0, 6.72, -1.05]}>
         <boxGeometry args={[17.8, 0.22, 12.6]} />
         <meshStandardMaterial color="#1a1009" roughness={0.92} />
       </mesh>
       <mesh position={[0, 6.585, -1.05]} rotation-x={Math.PI / 2}>
         <planeGeometry args={[17.2, 12.2]} />
-        <meshBasicMaterial map={ceilTex} color="#e3b65f" toneMapped={false} />
+        <meshBasicMaterial map={ceilTex} color="#c79a56" toneMapped={false} />
       </mesh>
       <VaultRibs />
       {[-6.2, -2.6, 1.0, 4.6].map((x) => (
         <mesh key={x} position={[x, 6.47, -1.05]}>
           <boxGeometry args={[0.26, 0.3, 12.6]} />
           <meshStandardMaterial color="#2a180d" roughness={0.84} />
-        </mesh>
-      ))}
-      {/* warm strip of light along the top of the walls */}
-      <mesh position={[0, 6.29, -7.06]}>
-        <planeGeometry args={[17.0, 0.38]} />
-        <meshBasicMaterial color="#e8a83e" toneMapped={false} transparent opacity={0.78} />
-      </mesh>
-      <mesh position={[-8.55, 6.29, -1.05]} rotation-y={Math.PI / 2}>
-        <planeGeometry args={[12.0, 0.34]} />
-        <meshBasicMaterial color="#c98a2e" toneMapped={false} transparent opacity={0.66} />
-      </mesh>
-      <mesh position={[8.55, 6.29, -1.05]} rotation-y={-Math.PI / 2}>
-        <planeGeometry args={[12.0, 0.34]} />
-        <meshBasicMaterial color="#c98a2e" toneMapped={false} transparent opacity={0.66} />
-      </mesh>
-      {/* skirting boards */}
-      <mesh position={[0, 0.12, -7.08]}>
-        <boxGeometry args={[17.2, 0.24, 0.08]} />
-        <meshStandardMaterial color="#22130a" roughness={0.8} />
-      </mesh>
-      {[-8.57, 8.57].map((x) => (
-        <mesh key={x} position={[x, 0.12, -1.05]}>
-          <boxGeometry args={[0.08, 0.24, 12.2]} />
-          <meshStandardMaterial color="#22130a" roughness={0.8} />
         </mesh>
       ))}
       <CeilingDuct />
@@ -1839,161 +1842,13 @@ function PubShell() {
   );
 }
 
-function WallDressing() {
-  const emblemTex = useMemo(() => canvasTexture('goblin-emblem', 768, 768, drawGoblinEmblem), []);
-  const posterTex = useMemo(() => canvasTexture('poster', 384, 512, drawPoster), []);
-  const signTex = useMemo(() => canvasTexture('garlic-sign', 1024, 320, drawGarlicSign), []);
-  const meadTex = useMemo(() => canvasTexture('mead-sign', 256, 640, drawMeadSign), []);
-  const plaqueTex = useMemo(() => canvasTexture('garlic-plaque', 256, 320, drawGarlicPlaque), []);
-  const pierBannerTex = useMemo(
-    () => canvasTexture('banner-kings', 160, 320, (c, w, h) => drawBanner(c, w, h, 'KINGS', '#13271d', '#d9b25c')),
-    [],
-  );
-  const shirts: Array<{ x: number; base: string; print: string; style: number; rot: number }> = [
-    { x: -6.42, base: '#d8cbb1', print: '#241f1a', style: 0, rot: -0.025 },
-    { x: -5.56, base: '#171615', print: '#e3d8bd', style: 2, rot: 0.03 },
-    { x: -4.7, base: '#e7a8b8', print: '#8c2d3a', style: 1, rot: -0.02 },
-    { x: -3.84, base: '#181716', print: '#408c67', style: 2, rot: 0.018 },
-    { x: -2.98, base: '#d6ab6b', print: '#4b2b12', style: 3, rot: -0.03 },
-    { x: -2.12, base: '#eee5d1', print: '#8d1f1a', style: 0, rot: 0.024 },
-    { x: -1.26, base: '#161514', print: '#d8cfb9', style: 1, rot: -0.018 },
-    { x: -0.4, base: '#e4d8bb', print: '#2b5a43', style: 3, rot: 0.028 },
-  ];
-  return (
-    <group>
-      {/* MEAD & MEAT board on the left corner pillar */}
-      <mesh position={[-8.0, 4.25, -7.08]}>
-        <boxGeometry args={[1.0, 2.55, 0.09]} />
-        <meshStandardMaterial color="#2c1a0f" roughness={0.7} />
-      </mesh>
-      <mesh position={[-8.0, 4.25, -7.03]}>
-        <planeGeometry args={[0.8, 2.3]} />
-        <meshBasicMaterial map={meadTex} toneMapped={false} />
-      </mesh>
-      {/* painted GOBLINSKIE RIFMY emblem directly on the brick */}
-      <mesh position={[-6.08, 3.86, -7.06]}>
-        <planeGeometry args={[2.46, 2.46]} />
-        <meshBasicMaterial map={emblemTex} transparent alphaTest={0.01} toneMapped={false} />
-      </mesh>
-      {/* framed occult painting between emblem and lettering */}
-      <mesh position={[-3.94, 4.38, -7.09]}>
-        <boxGeometry args={[1.3, 1.68, 0.09]} />
-        <meshStandardMaterial color="#2b190e" roughness={0.62} />
-      </mesh>
-      <mesh position={[-3.94, 4.38, -7.035]}>
-        <planeGeometry args={[1.08, 1.48]} />
-        <meshBasicMaterial map={posterTex} toneMapped={false} />
-      </mesh>
-      {/* red dimensional GARLIC KINGS letters */}
-      <mesh position={[-1.1, 4.38, -7.025]}>
-        <planeGeometry args={[4.3, 1.3]} />
-        <meshBasicMaterial map={signTex} transparent toneMapped={false} depthWrite={false} />
-      </mesh>
-      {/* t-shirt display shelf above the wall art */}
-      <mesh position={[-2.78, 5.97, -6.99]}>
-        <boxGeometry args={[8.25, 0.12, 0.32]} />
-        <meshStandardMaterial color="#3b2415" roughness={0.68} />
-      </mesh>
-      <mesh position={[-2.78, 5.86, -6.82]}>
-        <boxGeometry args={[7.85, 0.025, 0.03]} />
-        <meshBasicMaterial color="#ffc46a" toneMapped={false} transparent opacity={0.75} />
-      </mesh>
-      {shirts.map((s, i) => (
-        <HangingShirt
-          key={i}
-          x={s.x}
-          y={5.48}
-          z={-6.955}
-          base={s.base}
-          print={s.print}
-          style={s.style}
-          rotZ={s.rot}
-        />
-      ))}
-      {/* two tall arched windows with bottle-green curtains */}
-      <ArchedWindow x={4.35} z={-7.085} />
-      <ArchedWindow x={7.15} z={-7.085} flip />
-      {/* central brick pier between the windows */}
-      <Antlers x={5.75} y={4.58} z={-6.97} />
-      <mesh position={[5.75, 2.95, -7.065]}>
-        <planeGeometry args={[0.56, 1.24]} />
-        <meshBasicMaterial map={pierBannerTex} toneMapped={false} />
-      </mesh>
-      {/* small framed garlic botanical prints above the windows */}
-      {[4.0, 6.95].map((x) => (
-        <group key={x} position={[x, 5.55, -7.075]}>
-          <mesh>
-            <boxGeometry args={[0.52, 0.66, 0.06]} />
-            <meshStandardMaterial color="#2b1a10" roughness={0.68} />
-          </mesh>
-          <mesh position={[0, 0, 0.034]}>
-            <planeGeometry args={[0.42, 0.54]} />
-            <meshBasicMaterial map={plaqueTex} toneMapped={false} />
-          </mesh>
-        </group>
-      ))}
-      <WallBarrel x={8.25} y={5.55} z={-6.86} />
-    </group>
-  );
-}
-
 function BarCounter() {
-  const fridgeTex = useMemo(() => canvasTexture('fridge-glass', 256, 384, drawFridge), []);
-  const bottles = useMemo(() => {
-    const colors = ['#2f5b2a', '#6b3a16', '#8a5a1e', '#1f3a4a', '#7a1f1f', '#d9c08a', '#3f6b3a', '#a35a1d'];
-    const list: Array<{ x: number; y: number; z: number; color: string }> = [];
-    for (let row = 0; row < 2; row++) {
-      for (let i = 0; i < 17; i++) {
-        list.push({
-          x: -3.86 + i * 0.3 + ((row * 5 + i * 3) % 3) * 0.018,
-          y: row === 0 ? 2.31 : 3.055,
-          z: -6.88 + ((i + row) % 2) * 0.11,
-          color: colors[(i + row * 3) % colors.length],
-        });
-      }
-    }
-    return list;
-  }, []);
   return (
-    <group>
-      {/* dark wood back-bar joinery */}
-      <mesh position={[-1.3, 2.46, -7.085]}>
-        <boxGeometry args={[5.55, 2.64, 0.1]} />
-        <meshStandardMaterial color="#2a180e" roughness={0.66} />
-      </mesh>
-      {[-3.45, -1.3, 0.85].map((x) => (
-        <mesh key={x} position={[x, 2.44, -7.015]}>
-          <boxGeometry args={[1.62, 2.32, 0.055]} />
-          <meshStandardMaterial color="#1b130e" roughness={0.24} metalness={0.32} />
-        </mesh>
-      ))}
-      {/* back shelves */}
-      {[2.28, 3.0, 3.5].map((y, i) => (
-        <group key={y}>
-          <mesh position={[-1.3, y, -6.94]}>
-            <boxGeometry args={[5.25, 0.075, 0.3]} />
-            <meshStandardMaterial color="#3b2516" roughness={0.66} />
-          </mesh>
-          <mesh position={[-1.3, y - 0.05, -6.8]}>
-            <boxGeometry args={[4.95, 0.022, 0.03]} />
-            <meshBasicMaterial color="#ffc46a" toneMapped={false} transparent opacity={i === 2 ? 0.6 : 0.85} />
-          </mesh>
-        </group>
-      ))}
-      {bottles.map((b, i) => (
-        <Bottle key={i} x={b.x} y={b.y} z={b.z} color={b.color} />
-      ))}
-      {/* glassware on the top shelf */}
-      {Array.from({ length: 13 }, (_, i) => (
-        <mesh key={i} position={[-3.75 + i * 0.4, 3.6, -6.9]}>
-          <cylinderGeometry args={[0.04, 0.032, 0.16, 8]} />
-          <meshStandardMaterial color="#cfe4ee" roughness={0.12} metalness={0.15} transparent opacity={0.45} />
-        </mesh>
-      ))}
-      {/* front counter body */}
+    <group position={[6.75, 0, 0]}>
+      {/* teal panelled front counter */}
       <mesh position={[-1.35, 0.53, -5.12]}>
         <boxGeometry args={[6.0, 1.06, 0.66]} />
-        <meshStandardMaterial color="#12382b" roughness={0.42} metalness={0.1} />
+        <meshStandardMaterial color="#155048" roughness={0.46} metalness={0.08} />
       </mesh>
       <mesh position={[-1.35, 0.07, -5.12]}>
         <boxGeometry args={[6.12, 0.14, 0.78]} />
@@ -2003,22 +1858,27 @@ function BarCounter() {
         <group key={x}>
           <mesh position={[x, 0.54, -4.782]}>
             <boxGeometry args={[1.04, 0.66, 0.028]} />
-            <meshStandardMaterial color="#0b261c" roughness={0.55} />
+            <meshStandardMaterial color="#0d3a34" roughness={0.55} />
           </mesh>
           <mesh position={[x, 0.54, -4.762]}>
             <boxGeometry args={[0.92, 0.54, 0.03]} />
-            <meshStandardMaterial color="#1b4e39" roughness={0.46} />
+            <meshStandardMaterial color="#1b5d54" roughness={0.46} />
+          </mesh>
+          {/* small black coat hook like on the real bar front */}
+          <mesh position={[x + 0.62, 0.9, -4.74]} rotation-x={0.25}>
+            <boxGeometry args={[0.05, 0.14, 0.05]} />
+            <meshStandardMaterial color="#161211" roughness={0.4} metalness={0.45} />
           </mesh>
         </group>
       ))}
-      {/* polished top + brass edge rail */}
+      {/* polished wooden top + brass edge rail */}
       <mesh position={[-1.35, 1.1, -5.12]}>
         <boxGeometry args={[6.34, 0.1, 0.98]} />
-        <meshStandardMaterial color="#3b2314" roughness={0.26} metalness={0.22} />
+        <meshStandardMaterial color="#6b4526" roughness={0.3} metalness={0.16} />
       </mesh>
-      <mesh position={[-1.35, 0.975, -4.66]}>
-        <boxGeometry args={[6.02, 0.05, 0.05]} />
-        <meshStandardMaterial color="#d3a04a" metalness={0.9} roughness={0.28} />
+      <mesh position={[-1.35, 1.04, -4.64]}>
+        <boxGeometry args={[6.2, 0.07, 0.09]} />
+        <meshStandardMaterial color="#8a5a2f" roughness={0.35} />
       </mesh>
       <mesh position={[-1.35, 0.25, -4.55]} rotation-z={Math.PI / 2}>
         <cylinderGeometry args={[0.034, 0.034, 5.95, 10]} />
@@ -2076,80 +1936,6 @@ function BarCounter() {
       {[1.04, 1.36, 1.68].map((x, i) => (
         <GarlicSculpture key={x} x={x} y={1.15} z={-5.22 - (i % 2) * 0.08} scale={0.98} />
       ))}
-      {/* glass-door cooler with cold blue light */}
-      <group position={[2.42, 0, -6.82]}>
-        <mesh position={[0, 0.99, 0]}>
-          <boxGeometry args={[1.08, 1.98, 0.62]} />
-          <meshStandardMaterial color="#201611" roughness={0.45} metalness={0.35} />
-        </mesh>
-        <mesh position={[0, 1.02, 0.315]}>
-          <planeGeometry args={[0.88, 1.64]} />
-          <meshBasicMaterial map={fridgeTex} toneMapped={false} />
-        </mesh>
-        {[-0.48, 0.48].map((x) => (
-          <mesh key={x} position={[x, 1.02, 0.33]}>
-            <boxGeometry args={[0.08, 1.84, 0.05]} />
-            <meshStandardMaterial color="#4a4037" roughness={0.45} metalness={0.4} />
-          </mesh>
-        ))}
-        <mesh position={[0, 1.92, 0.33]}>
-          <boxGeometry args={[1.04, 0.1, 0.05]} />
-          <meshStandardMaterial color="#4a4037" roughness={0.45} metalness={0.4} />
-        </mesh>
-        <mesh position={[0.43, 1.02, 0.38]}>
-          <cylinderGeometry args={[0.018, 0.018, 0.5, 8]} />
-          <meshStandardMaterial color="#cfd6dd" metalness={0.85} roughness={0.25} />
-        </mesh>
-        <pointLight position={[0, 1.25, 0.72]} color="#78bfff" intensity={4.5} distance={4.5} decay={2} />
-      </group>
-    </group>
-  );
-}
-
-function LeftWall() {
-  const guinnessTex = useMemo(
-    () => canvasTexture('banner-guinness-l', 160, 320, (c, w, h) => drawBanner(c, w, h, 'GUINNESS', '#0d1b2a', '#d8b25c')),
-    [],
-  );
-  const flagTex = useMemo(
-    () => canvasTexture('banner-1518-l', 160, 320, (c, w, h) => drawBanner(c, w, h, '1518', '#2a120c', '#e8c66a')),
-    [],
-  );
-  return (
-    <group>
-      {/* flags on the left side wall, visible as the camera orbits */}
-      <mesh position={[-8.58, 4.2, -4.55]} rotation-y={Math.PI / 2}>
-        <planeGeometry args={[0.82, 1.65]} />
-        <meshBasicMaterial map={guinnessTex} toneMapped={false} />
-      </mesh>
-      <mesh position={[-8.58, 4.05, -3.35]} rotation-y={Math.PI / 2}>
-        <planeGeometry args={[0.74, 1.45]} />
-        <meshBasicMaterial map={flagTex} toneMapped={false} />
-      </mesh>
-    </group>
-  );
-}
-
-function RightWall() {
-  const guinnessTex = useMemo(
-    () => canvasTexture('banner-guinness-r', 160, 320, (c, w, h) => drawBanner(c, w, h, 'GUINNESS', '#0d1b2a', '#d8b25c')),
-    [],
-  );
-  const posterTex = useMemo(() => canvasTexture('poster-small', 384, 512, drawPoster), []);
-  return (
-    <group>
-      <mesh position={[8.58, 4.05, -4.85]} rotation-y={-Math.PI / 2}>
-        <planeGeometry args={[0.82, 1.65]} />
-        <meshBasicMaterial map={guinnessTex} toneMapped={false} />
-      </mesh>
-      <mesh position={[8.58, 3.35, -3.25]} rotation-y={-Math.PI / 2}>
-        <planeGeometry args={[0.86, 1.15]} />
-        <meshBasicMaterial map={posterTex} toneMapped={false} />
-      </mesh>
-      <mesh position={[8.58, 4.05, -1.9]} rotation-y={-Math.PI / 2}>
-        <planeGeometry args={[0.8, 1.6]} />
-        <meshBasicMaterial map={guinnessTex} toneMapped={false} />
-      </mesh>
     </group>
   );
 }
@@ -2157,96 +1943,85 @@ function RightWall() {
 function Hall() {
   return (
     <group>
-      {/* blue tufted window seats under both arched windows and the emblem */}
+      {/* blue tufted bench under the emblem wall */}
       <Banquette
-        x={5.75}
-        z={-6.92}
-        len={4.5}
-        base="#1b4a63"
-        dark="#103143"
-        light="#2d7394"
-        tuftKey="blue-win"
-      />
-      <Banquette
-        x={-6.1}
-        z={-6.92}
-        len={2.35}
-        base="#1b4a63"
-        dark="#103143"
-        light="#2d7394"
+        x={-6.2}
+        z={-6.86}
+        len={3.6}
+        base="#1f5772"
+        dark="#123a4e"
+        light="#2f7d9d"
         tuftKey="blue-emb"
       />
-      {/* little tables in front of the windows */}
-      <LongTable x={4.35} z={-5.92} len={0.95} width={0.62} height={0.78} />
-      <BentChair x={4.35} z={-5.3} rotY={Math.PI} />
-      <TableCaddy x={4.35} y={0.84} z={-5.92} />
-      <LongTable x={7.15} z={-5.92} len={0.95} width={0.62} height={0.78} />
-      <BentChair x={7.15} z={-5.3} rotY={Math.PI} />
-      <TableCaddy x={7.15} y={0.84} z={-5.92} />
-
       {/* high table with stools in front of the emblem */}
-      <LongTable x={-6.1} z={-5.86} len={1.8} width={0.5} height={1.04} />
-      <BentChair x={-6.55} z={-5.28} rotY={Math.PI} tall />
-      <BentChair x={-5.65} z={-5.28} rotY={Math.PI} tall />
-      <TableCaddy x={-6.1} y={1.1} z={-5.86} />
+      <LongTable x={-6.1} z={-5.92} len={1.9} width={0.52} height={1.04} />
+      <BentChair x={-6.6} z={-5.34} rotY={Math.PI} tall />
+      <BentChair x={-5.6} z={-5.34} rotY={Math.PI} tall />
+      <TableCaddy x={-6.1} y={1.1} z={-5.92} />
 
-      {/* round barrel tables */}
-      <RoundTable x={-6.95} z={-3.45} radius={0.6} />
-      <BentChair x={-7.62} z={-3.45} rotY={Math.PI / 2} />
-      <BentChair x={-6.28} z={-3.45} rotY={-Math.PI / 2} />
-      <BentChair x={-6.95} z={-2.77} rotY={Math.PI} />
-      <TableCaddy x={-6.95} y={1.09} z={-3.45} />
-      <RoundTable x={-6.95} z={-0.6} radius={0.55} scale={0.95} />
-      <BentChair x={-6.95} z={-1.28} rotY={0} />
-      <BentChair x={-6.95} z={0.08} rotY={Math.PI} />
-      <TableCaddy x={-6.95} y={1.05} z={-0.6} />
+      {/* round barrel tables with bentwood chairs */}
+      <RoundTable x={-3.3} z={-5.6} radius={0.6} />
+      <BentChair x={-4.0} z={-5.6} rotY={Math.PI / 2} />
+      <BentChair x={-2.6} z={-5.6} rotY={-Math.PI / 2} />
+      <BentChair x={-3.3} z={-4.92} rotY={Math.PI} />
+      <TableCaddy x={-3.3} y={1.09} z={-5.6} />
+
+      <RoundTable x={-5.8} z={-3.0} radius={0.56} />
+      <BentChair x={-5.8} z={-3.68} rotY={0} />
+      <BentChair x={-6.45} z={-3.0} rotY={Math.PI / 2} />
+      <TableCaddy x={-5.8} y={1.05} z={-3.0} />
+
+      <RoundTable x={-3.3} z={-2.5} radius={0.56} />
+      <BentChair x={-3.3} z={-1.82} rotY={0} />
+      <BentChair x={-3.95} z={-2.5} rotY={Math.PI / 2} />
+      <TableCaddy x={-3.3} y={1.05} z={-2.5} />
 
       {/* long communal table in the middle of the hall */}
-      <LongTable x={-1.7} z={0.8} len={3.3} width={1.02} />
-      {[-2.85, -1.7, -0.55].map((x) => (
-        <BentChair key={`n-${x}`} x={x} z={0.08} rotY={0} />
+      <LongTable x={-0.7} z={0.9} len={3.2} width={1.0} />
+      {[-1.8, -0.7, 0.4].map((x) => (
+        <BentChair key={`n-${x}`} x={x} z={0.18} rotY={0} />
       ))}
-      {[-2.85, -1.7, -0.55].map((x) => (
-        <BentChair key={`s-${x}`} x={x} z={1.52} rotY={Math.PI} />
+      {[-1.8, -0.7, 0.4].map((x) => (
+        <BentChair key={`s-${x}`} x={x} z={1.62} rotY={Math.PI} />
       ))}
-      <TableCaddy x={-2.55} y={0.85} z={0.8} />
-      <TableCaddy x={-0.9} y={0.85} z={0.8} />
+      <TableCaddy x={-1.5} y={0.85} z={0.9} />
+      <TableCaddy x={0.1} y={0.85} z={0.9} />
 
       {/* second communal table on the right */}
-      <LongTable x={4.1} z={1.95} len={2.6} width={1.0} />
-      {[3.3, 4.9].map((x) => (
-        <BentChair key={`rn-${x}`} x={x} z={1.24} rotY={0} />
+      <LongTable x={4.6} z={2.0} len={2.5} width={0.98} />
+      {[3.85, 5.35].map((x) => (
+        <BentChair key={`rn-${x}`} x={x} z={1.3} rotY={0} />
       ))}
-      {[3.3, 4.9].map((x) => (
-        <BentChair key={`rs-${x}`} x={x} z={2.66} rotY={Math.PI} />
+      {[3.85, 5.35].map((x) => (
+        <BentChair key={`rs-${x}`} x={x} z={2.7} rotY={Math.PI} />
       ))}
-      <TableCaddy x={4.1} y={0.85} z={1.95} />
+      <TableCaddy x={4.6} y={0.85} z={2.0} />
 
       {/* dark green button-tufted banquette along the right side */}
       <Banquette
         x={6.95}
-        z={-2.4}
-        len={2.7}
+        z={-1.7}
+        len={2.4}
         rotY={-Math.PI / 2}
-        base="#163d30"
-        dark="#0c261d"
-        light="#235744"
+        base="#184436"
+        dark="#0d2a22"
+        light="#26604c"
         tuftKey="green"
       />
-      <LongTable x={5.82} z={-2.4} len={1.9} width={0.78} rotY={Math.PI / 2} />
-      <BentChair x={5.02} z={-2.88} rotY={Math.PI / 2} />
-      <BentChair x={5.02} z={-1.92} rotY={Math.PI / 2} />
-      <TableCaddy x={5.82} y={0.85} z={-2.4} rotY={Math.PI / 2} />
+      <LongTable x={5.86} z={-1.7} len={1.8} width={0.76} rotY={Math.PI / 2} />
+      <BentChair x={5.1} z={-2.2} rotY={Math.PI / 2} />
+      <BentChair x={5.1} z={-1.2} rotY={Math.PI / 2} />
+      <TableCaddy x={5.86} y={0.85} z={-1.7} rotY={Math.PI / 2} />
 
-      {/* pinball machine "Lord of the Rings" by the right windows */}
-      <Pinball x={7.25} z={-4.95} rotY={-0.28} />
+      {/* pinball machine by the right wall nearer the entrance */}
+      <Pinball x={7.15} z={1.15} rotY={-0.3} />
 
       {/* tall stools along the bar */}
-      {[-3.45, -2.25, -1.05, 0.15, 1.35].map((x) => (
-        <BentChair key={`bar-${x}`} x={x} z={-4.08} rotY={Math.PI} tall color="#2a170d" />
+      {[2.85, 4.05, 5.25, 6.45, 7.65].map((x) => (
+        <BentChair key={`bar-${x}`} x={x} z={-4.02} rotY={Math.PI} tall color="#2a170d" />
       ))}
 
-      {/* spare barrels in the corners */}
+      {/* spare barrels in the left far corner */}
       <Barrel x={-8.05} z={-6.0} scale={0.88} />
       <Barrel x={-7.95} z={-5.25} scale={0.72} />
     </group>
@@ -2256,19 +2031,21 @@ function Hall() {
 function Lighting() {
   return (
     <group>
-      <ambientLight intensity={0.15} color="#ffd6ae" />
-      <hemisphereLight args={['#ffd6a4', '#1a0e08', 0.22]} />
-      {/* warm pools across the bar, hall and the tufted booths */}
-      <pointLight position={[-1.4, 4.4, -3.0]} intensity={24} distance={13} decay={2} color="#ffb45c" />
-      <pointLight position={[-5.9, 5.2, -3.0]} intensity={16} distance={10} decay={2} color="#ffc470" />
-      <pointLight position={[4.9, 5.2, -4.2]} intensity={15} distance={11} decay={2} color="#ffc470" />
-      <pointLight position={[5.8, 2.8, -5.5]} intensity={10} distance={9} decay={2} color="#d6e6ff" />
-      <pointLight position={[1.6, 2.6, -0.2]} intensity={10} distance={6} decay={2} color="#ffd18a" />
-      <Lamp x={-4.8} y={4.95} z={-2.1} />
-      <Lamp x={-1.1} y={4.95} z={-1.0} />
-      <Lamp x={3.3} y={5.0} z={-2.1} />
-      <Lamp x={-6.75} y={4.82} z={-3.85} shade="#24382d" />
-      <Lamp x={6.1} y={4.85} z={-3.4} shade="#3a2a20" />
+      <ambientLight intensity={0.24} color="#ffd6ae" />
+      <hemisphereLight args={['#ffd6a4', '#2a1810', 0.34]} />
+      {/* soft warm fill from the hall side so the furniture reads against the photo wall */}
+      <pointLight position={[0, 5.8, 3.5]} intensity={26} distance={24} decay={2} color="#ffd2a2" />
+      {/* warm pools across the hall and the bar */}
+      <pointLight position={[-5.3, 4.4, -3.4]} intensity={24} distance={13} decay={2} color="#ffb45c" />
+      <pointLight position={[0.6, 4.8, 0.2]} intensity={26} distance={13} decay={2} color="#ffb45c" />
+      <pointLight position={[5.2, 4.2, -4.0]} intensity={28} distance={13} decay={2} color="#ffbe6e" />
+      <pointLight position={[5.8, 2.8, -5.6]} intensity={12} distance={9} decay={2} color="#d6e6ff" />
+      <pointLight position={[1.6, 2.6, -0.2]} intensity={12} distance={6} decay={2} color="#ffd18a" />
+      <Lamp x={-4.6} y={4.95} z={-2.5} />
+      <Lamp x={-1.0} y={4.95} z={-1.2} />
+      <Lamp x={2.6} y={5.0} z={-2.6} />
+      <Lamp x={5.9} y={4.9} z={-3.5} shade="#24382d" />
+      <Lamp x={6.0} y={4.85} z={0.4} shade="#3a2a20" />
     </group>
   );
 }
@@ -2277,10 +2054,7 @@ export default function GarlicBar({ onKaban }: { onKaban?: () => void }) {
   return (
     <group>
       <PubShell />
-      <WallDressing />
       <BarCounter />
-      <LeftWall />
-      <RightWall />
       <Hall />
       <Lighting />
       <Kaban onKaban={onKaban} />

@@ -33,6 +33,13 @@ export const OFFLINE_ASSET_PATHS: readonly string[] = [
   '/favicon-64.png',
   '/favicon-180.png',
   '/kaban.webp',
+  '/bar/backwall.webp',
+  '/bar/barback.webp',
+  '/bar/windows.webp',
+  '/bar/left.webp',
+  '/bar/valance.webp',
+  '/room/meetup.webp',
+  '/room/crest.mp3',
 ];
 
 export interface Offline3dParts {
@@ -61,6 +68,7 @@ export function bytesToBase64(bytes: Uint8Array): string {
 export function mimeForAsset(path: string): string {
   const clean = path.split('?')[0].toLowerCase();
   if (clean.endsWith('.webp')) return 'image/webp';
+  if (clean.endsWith('.mp3')) return 'audio/mpeg';
   if (clean.endsWith('.png')) return 'image/png';
   if (clean.endsWith('.ico')) return 'image/x-icon';
   if (clean.endsWith('.json')) return 'application/json';

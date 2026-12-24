@@ -1,8 +1,42 @@
 import { useEffect, useMemo, useRef, type ReactNode } from 'react';
-import { useFrame } from '@react-three/fiber';
+import { useFrame, type ThreeEvent } from '@react-three/fiber';
 import { useTexture } from '@react-three/drei';
 import * as THREE from 'three';
 import { glowTexture } from './TreeScene';
+
+let crestAudioCtx: AudioContext | null = null;
+let crestAudioBuffer: AudioBuffer | null = null;
+
+/** Plays the short royal crest sound; must be called from a user gesture. */
+async function playCrestSound(): Promise<void> {
+  try {
+    const Ctor =
+      window.AudioContext ??
+      (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!Ctor) return;
+    if (!crestAudioCtx) crestAudioCtx = new Ctor();
+    const ctx = crestAudioCtx;
+    if (ctx.state === 'suspended') {
+      try {
+        await ctx.resume();
+      } catch {
+        /* resumed on the next gesture */
+      }
+    }
+    if (!crestAudioBuffer) {
+      const res = await fetch('/room/crest.mp3');
+      if (!res.ok) return;
+      const data = await res.arrayBuffer();
+      crestAudioBuffer = await ctx.decodeAudioData(data);
+    }
+    const source = ctx.createBufferSource();
+    source.buffer = crestAudioBuffer;
+    source.connect(ctx.destination);
+    source.start();
+  } catch {
+    /* the sound is a nice-to-have */
+  }
+}
 
 function makeCanvasTexture(
   width: number,
@@ -400,6 +434,17 @@ function Fireplace() {
   const glowRef = useRef<THREE.SpriteMaterial>(null);
   const sparksRef = useRef<THREE.Group>(null);
 
+  // The framed royal crest is clickable: tapping it plays a short sound.
+  const handleCrestClick = (e: ThreeEvent<MouseEvent>) => {
+    e.stopPropagation();
+    if (e.delta > 9) return;
+    void playCrestSound();
+  };
+  const setCrestCursor = (on: boolean) => {
+    const c = document.querySelector('canvas');
+    if (c) c.style.cursor = on ? 'pointer' : '';
+  };
+
   useFrame(({ clock }) => {
     const t = clock.elapsedTime;
     if (fireLight.current) {
@@ -638,8 +683,16 @@ function Fireplace() {
           </mesh>
         </group>
       ))}
-      {/* framed royal crest above mantel */}
-      <group position={[0, 5.55, 0.5]}>
+      {/* framed royal crest above mantel (clickable: plays a sound) */}
+      <group
+        position={[0, 5.55, 0.5]}
+        onClick={handleCrestClick}
+        onPointerOver={(e) => {
+          e.stopPropagation();
+          setCrestCursor(true);
+        }}
+        onPointerOut={() => setCrestCursor(false)}
+      >
         <mesh position={[0, 0, -0.02]}>
           <boxGeometry args={[1.95, 1.95, 0.12]} />
           <meshStandardMaterial color="#3a200f" roughness={0.5} metalness={0.2} />
@@ -944,38 +997,75 @@ function ToyDoll({ position, color }: { position: [number, number, number]; colo
 }
 
 function SideShelf() {
+  // Wooden display shelves moved from the right wall to the back wall next to the window.
   const shelfY = [2.6, 4.2, 5.8];
+  const cx = -1.9;
+  const z = -6.78;
+  const len = 2.4;
   return (
     <group>
       {shelfY.map((y) => (
         <group key={y}>
-          <mesh position={[8.38, y, -2.4]}>
-            <boxGeometry args={[0.55, 0.12, 3.2]} />
+          <mesh position={[cx, y, z]}>
+            <boxGeometry args={[len, 0.12, 0.5]} />
             <meshStandardMaterial color="#4a2c18" roughness={0.6} />
           </mesh>
-          {[-3.5, -1.3].map((z) => (
-            <mesh key={z} position={[8.55, y - 0.25, z]}>
-              <boxGeometry args={[0.12, 0.4, 0.12]} />
+          {[-0.92, 0.92].map((dx) => (
+            <mesh key={dx} position={[cx + dx, y - 0.24, z - 0.16]}>
+              <boxGeometry args={[0.13, 0.4, 0.16]} />
               <meshStandardMaterial color="#2f1a0d" roughness={0.7} />
             </mesh>
           ))}
         </group>
       ))}
       {/* toys on shelves, facing into the room */}
-      <Nutcracker position={[8.2, 2.66, -3.35]} rotationY={-Math.PI / 2} />
-      <ToyTrain position={[8.18, 4.26, -2.85]} rotationY={-Math.PI / 2} />
-      <ToyDoll position={[8.2, 4.26, -1.75]} color="#b32c38" />
-      <ToyDoll position={[8.2, 4.26, -1.42]} color="#1f6a4b" />
-      <mesh position={[8.2, 5.92, -3.15]}>
+      <Nutcracker position={[cx - 0.82, 2.66, z + 0.04]} />
+      <ToyTrain position={[cx - 0.1, 4.26, z + 0.02]} rotationY={0} />
+      <ToyDoll position={[cx + 0.55, 4.26, z + 0.04]} color="#b32c38" />
+      <ToyDoll position={[cx + 0.86, 4.26, z + 0.04]} color="#1f6a4b" />
+      <mesh position={[cx - 0.72, 5.92, z + 0.02]}>
         <boxGeometry args={[0.3, 0.3, 0.3]} />
         <meshStandardMaterial color="#c73d49" roughness={0.5} />
       </mesh>
-      <mesh position={[8.2, 5.92, -3.15]}>
+      <mesh position={[cx - 0.72, 5.92, z + 0.02]}>
         <boxGeometry args={[0.32, 0.07, 0.32]} />
         <meshStandardMaterial color="#f6c453" metalness={0.7} roughness={0.3} />
       </mesh>
-      <ToyDoll position={[8.2, 5.86, -2.35]} color="#3d6bb5" />
-      <Nutcracker position={[8.2, 5.66, -1.65]} rotationY={-Math.PI / 2} />
+      <ToyDoll position={[cx + 0.02, 5.86, z + 0.04]} color="#3d6bb5" />
+      <Nutcracker position={[cx + 0.72, 5.66, z + 0.04]} />
+    </group>
+  );
+}
+
+/** Huge framed meetup photo on the right wall (where the shelves used to be). */
+function MeetupPainting() {
+  const loaded = useTexture('/room/meetup.webp');
+  const texture = useMemo(() => {
+    loaded.colorSpace = THREE.SRGBColorSpace;
+    loaded.anisotropy = 8;
+    return loaded;
+  }, [loaded]);
+  const w = 5.6;
+  const h = (w * 3) / 4;
+  return (
+    <group position={[8.66, 4.65, -3.2]} rotation-y={-Math.PI / 2}>
+      <mesh position={[0, 0, -0.03]}>
+        <boxGeometry args={[w + 0.36, h + 0.36, 0.12]} />
+        <meshStandardMaterial color="#2a170d" roughness={0.55} metalness={0.18} />
+      </mesh>
+      <mesh position={[0, 0, 0.035]}>
+        <boxGeometry args={[w + 0.14, h + 0.14, 0.05]} />
+        <meshStandardMaterial color="#c79a4b" roughness={0.35} metalness={0.65} />
+      </mesh>
+      <mesh position={[0, 0, 0.075]}>
+        <planeGeometry args={[w, h]} />
+        <meshBasicMaterial map={texture} toneMapped={false} />
+      </mesh>
+      <mesh position={[0, h / 2 + 0.34, 0.24]} rotation-x={0.35}>
+        <boxGeometry args={[1.6, 0.08, 0.16]} />
+        <meshStandardMaterial color="#d9a441" metalness={0.8} roughness={0.3} />
+      </mesh>
+      <pointLight position={[0.4, h / 2 + 0.2, 0.75]} color="#ffd9a0" intensity={14} distance={9} decay={2} />
     </group>
   );
 }
@@ -2374,6 +2464,7 @@ export default function CozyRoom() {
       <FloorLamp />
       <SideShelf />
       <BackShelf />
+      <MeetupPainting />
       <Wreath />
       <FloorToys />
       <WarmLighting />

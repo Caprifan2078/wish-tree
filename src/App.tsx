@@ -283,10 +283,10 @@ function HomePage() {
   return (
     <div className="home mode-3d">
       <div className={`scene-loader ${sceneReady ? 'is-hidden' : ''}`} aria-hidden={sceneReady}>
-        <div className="scene-loader-inner">
-          <span className="scene-loader-star">✦</span>
-          <span className="scene-loader-text">Наряжаем ёлку…</span>
-          <span className="scene-loader-sub">зажигаем гирлянды и вешаем игрушки</span>
+        <div className="loader">
+          <BrandMark />
+          <div className="loader-title">Ёлка желаний</div>
+          <div className="loader-sub">Зажигаем огоньки…</div>
         </div>
       </div>
       <div
