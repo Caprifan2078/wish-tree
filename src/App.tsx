@@ -7,6 +7,7 @@ import { isOfflineArchive } from './lib/export3d';
 import NewYearCountdown from './components/NewYearCountdown';
 import AdminPage from './components/AdminPage';
 import { api } from './lib/api';
+import { useMobileUi } from './lib/device';
 
 const AUTH_MESSAGES: Record<string, string> = {
   ok: 'Добро пожаловать! Теперь можно повесить игрушку на ёлку.',
@@ -52,6 +53,8 @@ function HomePage() {
   const [autoRotate, setAutoRotate] = useState(true);
   const [eggNotice, setEggNotice] = useState(false);
   const [busyLogout, setBusyLogout] = useState(false);
+  const mobile = useMobileUi();
+  const [touchHint, setTouchHint] = useState(true);
 
   const refresh = useCallback(async () => {
     try {
@@ -154,11 +157,18 @@ function HomePage() {
     return () => window.clearTimeout(timer);
   }, [eggNotice]);
 
+  useEffect(() => {
+    if (!mobile || !touchHint || !sceneReady) return;
+    const timer = window.setTimeout(() => setTouchHint(false), 9000);
+    return () => window.clearTimeout(timer);
+  }, [mobile, touchHint, sceneReady]);
+
   const handleEnterRoom = useCallback(() => {
     setScene('room');
     setSelectedId(null);
     setHover(null);
     setEggNotice(true);
+    setTouchHint(false);
   }, []);
 
   const handleLeaveRoom = useCallback(() => {
@@ -168,11 +178,15 @@ function HomePage() {
     setEggNotice(false);
   }, []);
 
-  const handleManualRotate = useCallback(() => setAutoRotate(false), []);
+  const handleManualRotate = useCallback(() => {
+    setAutoRotate(false);
+    setTouchHint(false);
+  }, []);
 
   const handleSelectWish = useCallback((wish: PublicWish) => {
     setSelectedId(wish.id);
     setHover(null);
+    setTouchHint(false);
   }, []);
 
   const handleClearSelection = useCallback(() => {
@@ -252,7 +266,12 @@ function HomePage() {
           <span className="scene-loader-sub">зажигаем гирлянды и вешаем игрушки</span>
         </div>
       </div>
-      <div className={`scene-wrap ${hover ? 'is-hovering' : ''} scene-${scene}`}>
+      <div
+        className={`scene-wrap ${hover ? 'is-hovering' : ''} scene-${scene}`}
+        onPointerDown={() => {
+          if (touchHint) setTouchHint(false);
+        }}
+      >
         <TreeScene
           wishes={activeWishes}
           scene={scene}
@@ -331,6 +350,12 @@ function HomePage() {
               <span>На ёлке пока ни одной игрушки — стань первым!</span>
             </div>
           )}
+        </div>
+      )}
+
+      {mobile && touchHint && scene === 'square' && !selectedWish && !modalOpen && (
+        <div className="touch-hint" role="status">
+          Проведи по ёлке — вращать · двумя пальцами — масштаб
         </div>
       )}
 

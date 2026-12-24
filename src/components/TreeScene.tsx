@@ -12,6 +12,7 @@ import {
 import MedievalSquare from './MedievalSquare';
 import CozyRoom from './Room';
 import clanShapesJson from '../data/clanShapes.json';
+import { useMobileUi } from '../lib/device';
 
 /* ------------------------------------------------------------------ */
 /* Geometry & shared helpers                                           */
@@ -952,11 +953,11 @@ function MoonGlow() {
   );
 }
 
-function FrostDust() {
+function FrostDust({ count = 520 }: { count?: number }) {
   const positions = useMemo(() => {
     const rnd = seededRandom(4242);
-    const arr = new Float32Array(520 * 3);
-    for (let i = 0; i < 520; i++) {
+    const arr = new Float32Array(count * 3);
+    for (let i = 0; i < count; i++) {
       const y = 1.3 + rnd() * 5.35;
       const angle = rnd() * Math.PI * 2;
       const r = treeSurfaceRadius(y) + 0.02 + rnd() * 0.07;
@@ -965,7 +966,7 @@ function FrostDust() {
       arr[i * 3 + 2] = Math.sin(angle) * r;
     }
     return arr;
-  }, []);
+  }, [count]);
   return (
     <points frustumCulled={false}>
       <bufferGeometry>
@@ -1053,9 +1054,9 @@ export function FairyLights() {
   );
 }
 
-export function LightHalos() {
+export function LightHalos({ step = 4 }: { step?: number }) {
   const data = useLightData();
-  const halos = useMemo(() => data.filter((_, i) => i % 4 === 0), [data]);
+  const halos = useMemo(() => data.filter((_, i) => i % step === 0), [data, step]);
   return (
     <group>
       {halos.map((h, i) => (
@@ -1080,14 +1081,15 @@ export function LightHalos() {
 /* ------------------------------------------------------------------ */
 
 const SNOW_COUNT = 850;
+const SNOW_COUNT_MOBILE = 400;
 
-function Snowfall({ enabled }: { enabled: boolean }) {
+function Snowfall({ enabled, count = SNOW_COUNT }: { enabled: boolean; count?: number }) {
   const geometryRef = useRef<THREE.BufferGeometry>(null);
   const { positions, speeds, phases } = useMemo(() => {
-    const pos = new Float32Array(SNOW_COUNT * 3);
-    const spd = new Float32Array(SNOW_COUNT);
-    const pha = new Float32Array(SNOW_COUNT);
-    for (let i = 0; i < SNOW_COUNT; i++) {
+    const pos = new Float32Array(count * 3);
+    const spd = new Float32Array(count);
+    const pha = new Float32Array(count);
+    for (let i = 0; i < count; i++) {
       pos[i * 3] = (Math.random() - 0.5) * 28;
       pos[i * 3 + 1] = Math.random() * 16 - 0.5;
       pos[i * 3 + 2] = (Math.random() - 0.5) * 16;
@@ -1095,7 +1097,7 @@ function Snowfall({ enabled }: { enabled: boolean }) {
       pha[i] = Math.random() * Math.PI * 2;
     }
     return { positions: pos, speeds: spd, phases: pha };
-  }, []);
+  }, [count]);
 
   useFrame(({ clock }, delta) => {
     if (!enabled) return;
@@ -1104,7 +1106,7 @@ function Snowfall({ enabled }: { enabled: boolean }) {
     const arr = attr.array as Float32Array;
     const t = clock.elapsedTime;
     const dt = Math.min(delta, 0.05);
-    for (let i = 0; i < SNOW_COUNT; i++) {
+    for (let i = 0; i < count; i++) {
       const ix = i * 3;
       arr[ix] += Math.sin(t * 0.7 + phases[i]) * 0.22 * dt + 0.06 * dt;
       arr[ix + 1] -= speeds[i] * dt;
@@ -1795,11 +1797,13 @@ function CameraDirector({
   treeRef,
   interactRef,
   scene,
+  mobile,
 }: {
   selectedPlacement: OrnamentPlacement | null;
   treeRef: RefObject<THREE.Group | null>;
   interactRef: { current: number };
   scene: SceneKind;
+  mobile: boolean;
 }) {
   const camera = useThree((state) => state.camera);
   const controls = useThree((state) => state.controls) as unknown as {
@@ -1871,8 +1875,9 @@ function CameraDirector({
       const wx = (selectedPlacement.x * Math.cos(rot) + selectedPlacement.z * Math.sin(rot)) * scale;
       const wz = (-selectedPlacement.x * Math.sin(rot) + selectedPlacement.z * Math.cos(rot)) * scale;
       const wy = selectedPlacement.y * scale;
-      targetVec.set(wx * 0.82, wy, wz * 0.62);
-      posVec.set(wx * 0.82, wy + 1.25, wz + 9.3);
+      // Narrow portrait screens need a wider shot; the bottom sheet hides the lower part.
+      targetVec.set(wx * 0.82, wy - (mobile ? 0.6 : 0), wz * 0.62);
+      posVec.set(wx * 0.82, wy + (mobile ? 1.6 : 1.25), wz + (mobile ? 13.5 : 9.3));
       controls.target.lerp(targetVec, k);
       camera.position.lerp(posVec, k);
       camera.lookAt(controls.target);
@@ -2024,7 +2029,8 @@ function SceneContent({
   onReady,
   onEnterRoom,
   onManualRotate,
-}: TreeSceneProps) {
+  mobile,
+}: TreeSceneProps & { mobile: boolean }) {
   const [hoveredId, setHoveredId] = useState<number | null>(null);
   const interactRef = useRef(0);
   const treeInteractRef = useRef(0);
@@ -2044,6 +2050,9 @@ function SceneContent({
     moved: 0,
     notified: false,
   });
+  // Active touches (pointerId → position) and two-finger pinch zoom state.
+  const pointersRef = useRef(new Map<number, { x: number; y: number }>());
+  const pinchRef = useRef<{ dist: number } | null>(null);
   const gl = useThree((state) => state.gl);
   const camera = useThree((state) => state.camera);
   const controls = useThree((state) => state.controls) as unknown as {
@@ -2112,11 +2121,23 @@ function SceneContent({
   useEffect(() => {
     const el = gl.domElement;
     const onContextMenu = (e: Event) => e.preventDefault();
+    const pinchDistance = () => {
+      const pts = [...pointersRef.current.values()];
+      if (pts.length < 2) return 0;
+      return Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+    };
     const onDown = (e: PointerEvent) => {
-      if (!e.isPrimary) {
+      pointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (e.pointerType !== 'mouse' && pointersRef.current.size >= 2) {
+        // Two fingers on a touch screen pinch-zoom instead of rotating.
         dragRef.current.mode = 'none';
+        dragRef.current.moved = 99;
+        pinchRef.current = { dist: Math.max(1, pinchDistance()) };
+        interactRef.current = performance.now();
+        treeInteractRef.current = interactRef.current;
         return;
       }
+      if (!e.isPrimary) return;
       if (e.pointerType === 'mouse' && e.button !== 0 && e.button !== 2) return;
       if (e.pointerType !== 'mouse' && e.button !== 0) return;
       const rect = el.getBoundingClientRect();
@@ -2144,6 +2165,34 @@ function SceneContent({
       if (mode === 'tree') treeInteractRef.current = interactRef.current;
     };
     const onMove = (e: PointerEvent) => {
+      const tracked = pointersRef.current.get(e.pointerId);
+      if (tracked) {
+        tracked.x = e.clientX;
+        tracked.y = e.clientY;
+      }
+      const pinch = pinchRef.current;
+      if (pinch && pointersRef.current.size >= 2) {
+        const dist = Math.max(1, pinchDistance());
+        if (dist !== pinch.dist && controls) {
+          orbitVec.copy(camera.position).sub(controls.target);
+          const minD = 4.6;
+          const maxD = sceneRef.current === 'room' ? homeDistance + 0.2 : 30;
+          orbitVec.setLength(
+            THREE.MathUtils.clamp(orbitVec.length() * (pinch.dist / dist), minD, maxD),
+          );
+          camera.position.copy(controls.target).add(orbitVec);
+          camera.lookAt(controls.target);
+          controls.update?.();
+          interactRef.current = performance.now();
+          treeInteractRef.current = interactRef.current;
+          if (!dragRef.current.notified) {
+            dragRef.current.notified = true;
+            callbacksRef.current.onManualRotate?.();
+          }
+        }
+        pinch.dist = dist;
+        return;
+      }
       const d = dragRef.current;
       if (d.mode === 'none' || e.pointerId !== d.pointerId) return;
       const dx = e.clientX - d.lastX;
@@ -2210,6 +2259,14 @@ function SceneContent({
       if (d.mode === 'tree') treeInteractRef.current = interactRef.current;
     };
     const onUp = (e: PointerEvent) => {
+      pointersRef.current.delete(e.pointerId);
+      if (pinchRef.current) {
+        if (pointersRef.current.size < 2) pinchRef.current = null;
+        if (dragRef.current.mode === 'none') {
+          interactRef.current = performance.now();
+          return;
+        }
+      }
       if (dragRef.current.mode === 'none') return;
       if (e.pointerId !== dragRef.current.pointerId) return;
       const endedMode = dragRef.current.mode;
@@ -2228,8 +2285,24 @@ function SceneContent({
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', onUp);
       window.removeEventListener('pointercancel', onUp);
+      pointersRef.current.clear();
+      pinchRef.current = null;
     };
-  }, [gl, camera, controls, treeHitMesh, raycaster, orbitNdc, orbitVec, orbitSph, panRight, panUp, panMove, panTarget]);
+  }, [
+    gl,
+    camera,
+    controls,
+    treeHitMesh,
+    raycaster,
+    orbitNdc,
+    orbitVec,
+    orbitSph,
+    panRight,
+    panUp,
+    panMove,
+    panTarget,
+    homeDistance,
+  ]);
 
   useEffect(() => {
     let raf2 = 0;
@@ -2243,6 +2316,8 @@ function SceneContent({
   }, []);
 
   const handleHoverStart = useCallback((wish: PublicWish, event: ThreeEvent<PointerEvent>) => {
+    // Touch screens tap-to-open the panel; no hover tooltip on touch.
+    if (event.nativeEvent.pointerType === 'touch') return;
     setHoveredId(wish.id);
     callbacksRef.current.onHoverChange({
       wish,
@@ -2251,6 +2326,7 @@ function SceneContent({
     });
   }, []);
   const handleHoverMove = useCallback((wish: PublicWish, event: ThreeEvent<PointerEvent>) => {
+    if (event.nativeEvent.pointerType === 'touch') return;
     callbacksRef.current.onHoverChange({
       wish,
       x: event.nativeEvent.clientX,
@@ -2261,10 +2337,14 @@ function SceneContent({
     setHoveredId((prev) => (prev === wish.id ? null : prev));
     callbacksRef.current.onHoverChange(null);
   }, []);
-  const handleSelect = useCallback((wish: PublicWish) => {
-    if (dragRef.current.moved > 6) return;
-    callbacksRef.current.onSelect(wish);
-  }, []);
+  const handleSelect = useCallback(
+    (wish: PublicWish) => {
+      // A finger wobbles more than a mouse: allow a slightly larger tap radius.
+      if (dragRef.current.moved > (mobile ? 10 : 6)) return;
+      callbacksRef.current.onSelect(wish);
+    },
+    [mobile],
+  );
 
   useEffect(() => {
     if (hoveredId !== null && !wishes.some((w) => w.id === hoveredId)) {
@@ -2304,9 +2384,9 @@ function SceneContent({
       <group ref={treeRef} scale={inRoom ? ROOM_TREE_SCALE : 1}>
         <TreeTrunkMemo />
         <DetailedTreeMemo />
-        <FrostDustMemo />
+        <FrostDustMemo count={mobile ? 260 : 520} />
         <FairyLightsMemo />
-        <LightHalosMemo />
+        <LightHalosMemo step={mobile ? 7 : 4} />
         {!inRoom && <SpiralGarlandMemo />}
         <TreeStarMemo />
         <StaticDecorationsMemo />
@@ -2325,7 +2405,9 @@ function SceneContent({
         <GiftsMemo />
         <UnderTreeToysMemo />
       </group>
-      {!inRoom && <SnowfallMemo enabled={snow} />}
+      {!inRoom && (
+        <SnowfallMemo enabled={snow} count={mobile ? SNOW_COUNT_MOBILE : SNOW_COUNT} />
+      )}
 
       <OrbitControls
         makeDefault
@@ -2349,6 +2431,7 @@ function SceneContent({
         treeRef={treeRef}
         interactRef={interactRef}
         scene={scene}
+        mobile={mobile}
       />
 
       <mesh
@@ -2368,9 +2451,10 @@ const SceneContentMemo = memo(SceneContent);
 
 export default function TreeScene(props: TreeSceneProps) {
   const camera = useMemo(() => introCameraPosition(), []);
+  const mobile = useMobileUi();
   return (
     <Canvas
-      dpr={[1, 1.6]}
+      dpr={mobile ? [1, 1.3] : [1, 1.6]}
       camera={{ position: camera, fov: 38, near: 0.1, far: 120 }}
       gl={{ antialias: true, powerPreference: 'high-performance' }}
       onCreated={({ gl, scene }) => {
@@ -2389,7 +2473,7 @@ export default function TreeScene(props: TreeSceneProps) {
       onPointerMissed={() => props.onClearSelection()}
     >
       <Suspense fallback={null}>
-        <SceneContentMemo {...props} />
+        <SceneContentMemo {...props} mobile={mobile} />
       </Suspense>
     </Canvas>
   );

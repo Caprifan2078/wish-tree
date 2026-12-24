@@ -3074,3 +3074,244 @@ button:disabled {
 .spot-modal {
   width: min(470px, 100%);
 }
+
+/* ------------------------------ Mobile & touch ------------------------------ */
+
+/* Touch screens: matte panels instead of blur, bigger tap targets */
+@media (pointer: coarse) {
+  .brand,
+  .dev-login,
+  .user-chip,
+  .chip,
+  .wish-panel,
+  .wish-tip,
+  .toast,
+  .announcement,
+  .empty-hint,
+  .touch-hint,
+  .ny-countdown,
+  .modal-backdrop {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+  .modal-backdrop {
+    background: rgba(2, 5, 13, 0.84);
+  }
+  .brand,
+  .dev-login,
+  .user-chip {
+    background: rgba(9, 16, 34, 0.86);
+  }
+  .chip {
+    background: rgba(10, 20, 42, 0.86);
+  }
+  .chip.active {
+    background: linear-gradient(135deg, rgba(246, 196, 83, 0.26), rgba(20, 34, 64, 0.9));
+  }
+  .wish-panel {
+    background: linear-gradient(165deg, rgba(17, 30, 60, 0.97), rgba(6, 12, 28, 0.985));
+  }
+  .wish-tip {
+    background: linear-gradient(160deg, rgba(16, 28, 56, 0.97), rgba(7, 14, 30, 0.985));
+  }
+  .toast,
+  .empty-hint,
+  .touch-hint,
+  .ny-countdown {
+    background: rgba(8, 15, 32, 0.86);
+  }
+  .announcement {
+    background: linear-gradient(135deg, rgba(58, 46, 26, 0.92), rgba(40, 24, 30, 0.92));
+  }
+  .chip {
+    min-height: 44px;
+    padding: 10px 15px;
+    font-size: 13px;
+  }
+  .icon-btn {
+    width: 42px;
+    height: 42px;
+  }
+  .admin-link {
+    padding: 8px 12px;
+  }
+  .dev-login .btn-tiny,
+  .user-chip .btn-tiny {
+    min-height: 38px;
+    padding: 8px 12px;
+    font-size: 12.5px;
+  }
+  .chip,
+  .btn,
+  .icon-btn,
+  .admin-link {
+    -webkit-tap-highlight-color: transparent;
+  }
+  .chip:hover,
+  .btn:not(:disabled):hover {
+    transform: none;
+  }
+}
+
+/* Touch tablets / phones in landscape: compact brand so the countdown never collides */
+@media (pointer: coarse) and (min-width: 681px) and (max-width: 980px) {
+  .brand {
+    padding: 6px 14px 6px 8px;
+    gap: 8px;
+  }
+  .brand-mark {
+    width: 32px;
+    height: 32px;
+  }
+  .brand-title {
+    font-size: 17px;
+  }
+  .brand-sub {
+    display: none;
+  }
+  .ny-countdown {
+    font-size: 12px;
+    padding: 6px 12px;
+  }
+}
+
+/* Touch gesture hint (only shown on touch-first screens) */
+.touch-hint {
+  display: none;
+}
+@media (max-width: 760px), (pointer: coarse) {
+  .touch-hint {
+    position: absolute;
+    left: 50%;
+    bottom: calc(148px + env(safe-area-inset-bottom, 0px));
+    transform: translateX(-50%);
+    z-index: 13;
+    display: block;
+    width: max-content;
+    max-width: calc(100vw - 36px);
+    padding: 8px 14px;
+    border-radius: 999px;
+    background: rgba(8, 15, 32, 0.86);
+    border: 1px solid rgba(246, 196, 83, 0.34);
+    color: #ffe9bd;
+    font-size: 11.5px;
+    line-height: 1.35;
+    text-align: center;
+    pointer-events: none;
+    animation: fade-in 0.3s ease both;
+  }
+}
+
+/* Phones: compact top bar, safe-area paddings and thumb-friendly bottom controls */
+@media (max-width: 680px) {
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+  .home {
+    --safe-top: env(safe-area-inset-top, 0px);
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+    --safe-left: env(safe-area-inset-left, 0px);
+    --safe-right: env(safe-area-inset-right, 0px);
+  }
+  .topbar {
+    padding: calc(10px + var(--safe-top)) calc(12px + var(--safe-right)) 0
+      calc(12px + var(--safe-left));
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 8px;
+  }
+  .brand {
+    min-width: 0;
+    padding: 5px 12px 5px 6px;
+    gap: 7px;
+  }
+  .brand-mark {
+    width: 30px;
+    height: 30px;
+  }
+  .brand-title {
+    font-size: 15.5px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .auth-area {
+    flex: 0 0 auto;
+    margin-left: auto;
+    gap: 6px;
+  }
+  .user-chip {
+    padding: 5px 7px 5px 5px;
+    gap: 6px;
+  }
+  .user-chip .user-name {
+    display: none;
+  }
+  .ny-countdown {
+    top: calc(62px + var(--safe-top));
+  }
+  .top-notices,
+  .toast {
+    top: calc(144px + var(--safe-top));
+  }
+  .top-notices:has(.announcement) ~ .toast {
+    top: calc(208px + var(--safe-top));
+  }
+  .cta-dock {
+    left: calc(12px + var(--safe-left));
+    right: calc(12px + var(--safe-right));
+    bottom: calc(14px + var(--safe-bottom));
+  }
+  .controls {
+    right: calc(12px + var(--safe-right));
+    bottom: calc(94px + var(--safe-bottom));
+  }
+  .wish-panel {
+    left: calc(10px + var(--safe-left));
+    right: calc(10px + var(--safe-right));
+    bottom: calc(88px + var(--safe-bottom));
+    max-height: min(46vh, 420px);
+    animation: mobile-panel-in 0.26s cubic-bezier(0.2, 0.9, 0.25, 1.05) both;
+  }
+  .home:has(.wish-panel) .controls {
+    display: none;
+  }
+  .wish-panel-close {
+    top: 10px;
+    right: 10px;
+  }
+  .modal-backdrop {
+    padding-bottom: calc(10px + var(--safe-bottom));
+  }
+  .wish-modal {
+    max-height: calc(100vh - 20px);
+  }
+  .wish-textarea,
+  .wish-input,
+  .wish-modal input,
+  .wish-modal textarea,
+  .admin-page input,
+  .admin-page textarea,
+  .admin-page select {
+    /* 16px keeps iOS Safari from zooming the page on focus */
+    font-size: 16px;
+  }
+  .easter-banner {
+    top: calc(78px + var(--safe-top));
+  }
+  .room-exit {
+    left: calc(12px + var(--safe-left));
+    bottom: calc(86px + var(--safe-bottom));
+  }
+}
+@supports (height: 100dvh) {
+  @media (max-width: 680px) {
+    .wish-modal {
+      max-height: calc(100dvh - 20px);
+    }
+    .wish-panel {
+      max-height: min(46dvh, 420px);
+    }
+  }
+}
