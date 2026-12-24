@@ -198,7 +198,7 @@ function HomePage() {
 
   const handleKaban = useCallback(() => {
     setEggNotice(false);
-    setToast('🐗 Кабан-имба выдал аккорд на гармошке!');
+    setToast('🐗 Кабан сыграл аккорд на гармошке!');
   }, []);
 
   const handleManualRotate = useCallback(() => {
@@ -441,7 +441,7 @@ function HomePage() {
               <span className="easter-banner-title">🎉 Пасхалка!</span>
               <span>
                 {scene === 'bar'
-                  ? 'Ты нашёл паб «Garlic Kings» на площади. Кликни по Кабану-имбе — он сыграет на гармошке!'
+                  ? 'Ты нашёл паб «Garlic Kings» на площади. Кликни по Кабану — он сыграет на гармошке!'
                   : 'Ты нашёл Каминный зал — оставь здесь ещё одно поздравление на домашней ёлке.'}
               </span>
             </div>

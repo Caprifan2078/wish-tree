@@ -428,7 +428,7 @@ function MedievalHouse({
 
 function PubDoor({ onEnter }: { onEnter?: () => void }) {
   return (
-    <group position={[-5.6, 0, -1.6]} rotation-y={0.3}>
+    <group position={[-8.05, 0, -1.85]} rotation-y={0.55}>
       {/* stone step */}
       <mesh position={[0, 0.07, 0.32]}>
         <boxGeometry args={[2.6, 0.14, 1.15]} />
@@ -2553,9 +2553,9 @@ function Crate({ position, size = 0.6, rotationY = 0 }: { position: [number, num
 function SquareProps() {
   return (
     <group>
-      <Barrel position={[-8.05, 0, 0.45]} scale={1.0} />
-      <Barrel position={[-8.75, 0, 0.35]} scale={0.86} />
-      <Crate position={[-7.55, 0, 0.95]} size={0.62} rotationY={0.35} />
+      <Barrel position={[-9.15, 0, -0.2]} scale={1.0} />
+      <Barrel position={[-9.55, 0, -0.85]} scale={0.86} />
+      <Crate position={[-8.75, 0, 0.45]} size={0.62} rotationY={0.35} />
       <Barrel position={[8.1, 0, 0.5]} />
       <Crate position={[7.5, 0, 0.95]} size={0.55} rotationY={-0.3} />
       <Crate position={[8.75, 0, 0.35]} size={0.48} rotationY={0.5} />
@@ -2597,11 +2597,10 @@ export default function MedievalSquare({
       <MedievalHouse position={[12.3, 0, 4.0]} rotationY={-1.55} width={2.8} height={4.4} plaster="#cfb891" roof="#512823" />
       <MedievalHouse position={[-15.6, 0, -8.8]} rotationY={0.55} width={3.1} height={5.6} plaster="#d5bf99" roof="#4f2a26" />
       <MedievalHouse position={[15.8, 0, -8.6]} rotationY={-0.55} width={3.1} height={5.4} plaster="#cfb891" roof="#572c24" />
-      <MarketStall position={[-7.9, 0, -0.9]} rotationY={0.55} accent="#b8323f" goods={0} scale={0.82} />
       <MarketStall position={[7.9, 0, -0.85]} rotationY={-0.55} accent="#1f6a4b" goods={2} scale={0.82} />
       <PubDoor onEnter={onEnterBar} />
       <TsarDais />
-      <CrestBanner position={[-8.3, 0, -1.6]} rotationY={0.35} scale={1.05} cloth="#8e1c2a" />
+      <CrestBanner position={[-8.95, 0, -3.25]} rotationY={0.35} scale={1.05} cloth="#8e1c2a" />
       <CrestBanner position={[8.4, 0, -1.4]} rotationY={-0.35} scale={1.1} cloth="#1f5a45" crest="/clan/ornament-crest.webp" />
       <LanternPost position={[-7.8, 0, 2.6]} intensity={12} />
       <LanternPost position={[7.9, 0, 2.4]} intensity={12} />

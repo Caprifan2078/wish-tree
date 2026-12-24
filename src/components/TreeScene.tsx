@@ -2241,7 +2241,7 @@ function SceneContent({
         if (d.mode === 'camera') {
           orbitVec.copy(camera.position).sub(controls.target);
           orbitSph.setFromVector3(orbitVec);
-          const maxTheta = 0.85;
+          const maxTheta = 1.0;
           const barMode = sceneRef.current === 'bar';
           orbitSph.theta = THREE.MathUtils.clamp(
             orbitSph.theta - dx * 0.0055,
