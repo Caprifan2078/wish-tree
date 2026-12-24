@@ -48,7 +48,7 @@ function HomePage() {
   const [modalOpen, setModalOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [sceneReady, setSceneReady] = useState(false);
-  const [scene, setScene] = useState<'square' | 'room'>('square');
+  const [scene, setScene] = useState<'square' | 'room' | 'bar'>('square');
   const [snow, setSnow] = useState(true);
   const [autoRotate, setAutoRotate] = useState(true);
   const [eggNotice, setEggNotice] = useState(false);
@@ -96,8 +96,9 @@ function HomePage() {
   }, [sceneReady]);
 
   const roomWishes = useMemo(() => data?.roomWishes ?? [], [data]);
-  const activeWishes = scene === 'room' ? roomWishes : (data?.wishes ?? []);
-  const activeMyWish = scene === 'room' ? (data?.myRoomWish ?? null) : (data?.myWish ?? null);
+  const activeWishes =
+    scene === 'bar' ? [] : scene === 'room' ? roomWishes : (data?.wishes ?? []);
+  const activeMyWish = scene === 'bar' ? null : scene === 'room' ? (data?.myRoomWish ?? null) : (data?.myWish ?? null);
 
   const selectedWish = useMemo(
     () => activeWishes.find((w) => w.id === selectedId) ?? null,
@@ -169,6 +170,7 @@ function HomePage() {
     setHover(null);
     setEggNotice(true);
     setTouchHint(false);
+    setModalOpen(false);
   }, []);
 
   const handleLeaveRoom = useCallback(() => {
@@ -176,6 +178,27 @@ function HomePage() {
     setSelectedId(null);
     setHover(null);
     setEggNotice(false);
+  }, []);
+
+  const handleEnterBar = useCallback(() => {
+    setScene('bar');
+    setSelectedId(null);
+    setHover(null);
+    setEggNotice(true);
+    setTouchHint(false);
+    setModalOpen(false);
+  }, []);
+
+  const handleLeaveBar = useCallback(() => {
+    setScene('square');
+    setSelectedId(null);
+    setHover(null);
+    setEggNotice(false);
+  }, []);
+
+  const handleKaban = useCallback(() => {
+    setEggNotice(false);
+    setToast('🐗 Кабан-имба выдал аккорд на гармошке!');
   }, []);
 
   const handleManualRotate = useCallback(() => {
@@ -283,6 +306,8 @@ function HomePage() {
           onClearSelection={handleClearSelection}
           onReady={handleTreeReady}
           onEnterRoom={handleEnterRoom}
+          onEnterBar={handleEnterBar}
+          onKaban={handleKaban}
           onManualRotate={handleManualRotate}
         />
       </div>
@@ -365,29 +390,31 @@ function HomePage() {
         </div>
       )}
 
-      <div className="controls">
-        {scene === 'square' && (
+      {scene !== 'bar' && (
+        <div className="controls">
+          {scene === 'square' && (
+            <button
+              type="button"
+              className={`chip ${snow ? 'active' : ''}`}
+              aria-pressed={snow}
+              onClick={() => setSnow((v) => !v)}
+            >
+              <span className="chip-icon">❄</span> Снег
+            </button>
+          )}
           <button
             type="button"
-            className={`chip ${snow ? 'active' : ''}`}
-            aria-pressed={snow}
-            onClick={() => setSnow((v) => !v)}
+            className={`chip ${autoRotate ? 'active' : ''}`}
+            aria-pressed={autoRotate}
+            onClick={() => setAutoRotate((v) => !v)}
           >
-            <span className="chip-icon">❄</span> Снег
+            <span className="chip-icon">⟳</span> Вращение
           </button>
-        )}
-        <button
-          type="button"
-          className={`chip ${autoRotate ? 'active' : ''}`}
-          aria-pressed={autoRotate}
-          onClick={() => setAutoRotate((v) => !v)}
-        >
-          <span className="chip-icon">⟳</span> Вращение
-        </button>
-      </div>
+        </div>
+      )}
 
       <div className="cta-dock">
-        {!offlineArchive && (
+        {!offlineArchive && scene !== 'bar' && (
           <button className="btn btn-primary btn-cta" onClick={handleCta} disabled={ctaDisabled}>
             {ctaLabel}
           </button>
@@ -407,15 +434,23 @@ function HomePage() {
         )}
       </div>
 
-      {scene === 'room' && (
+      {scene !== 'square' && (
         <>
           {eggNotice && (
             <div className="easter-banner" role="status">
               <span className="easter-banner-title">🎉 Пасхалка!</span>
-              <span>Ты нашёл Каминный зал — оставь здесь ещё одно поздравление на домашней ёлке.</span>
+              <span>
+                {scene === 'bar'
+                  ? 'Ты нашёл паб «Garlic Kings» на площади. Кликни по Кабану-имбе — он сыграет на гармошке!'
+                  : 'Ты нашёл Каминный зал — оставь здесь ещё одно поздравление на домашней ёлке.'}
+              </span>
             </div>
           )}
-          <button type="button" className="btn btn-primary room-exit" onClick={handleLeaveRoom}>
+          <button
+            type="button"
+            className="btn btn-primary room-exit"
+            onClick={scene === 'bar' ? handleLeaveBar : handleLeaveRoom}
+          >
             ← На площадь
           </button>
         </>
@@ -453,7 +488,7 @@ function HomePage() {
         </aside>
       )}
 
-      {modalOpen && user && canWrite && (
+      {modalOpen && user && canWrite && scene !== 'bar' && (
         <WishModal
           myWish={activeMyWish}
           isAdmin={user.isAdmin}

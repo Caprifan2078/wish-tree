@@ -30,6 +30,23 @@ function getCobbleTexture(): THREE.CanvasTexture {
   return (cachedCobbleTexture ??= makeCobbleTexture());
 }
 
+let cachedBarSignTexture: THREE.CanvasTexture | null = null;
+function getBarSignTexture(): THREE.CanvasTexture {
+  return (cachedBarSignTexture ??= makeCanvasTexture(512, 160, (ctx, w, h) => {
+    ctx.fillStyle = '#0d0906';
+    ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = '#c9973f';
+    ctx.lineWidth = 8;
+    ctx.strokeRect(6, 6, w - 12, h - 12);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = '700 60px Georgia, "Times New Roman", serif';
+    ctx.fillStyle = '#e0361f';
+    ctx.fillText('GARLIC', w / 2, 50);
+    ctx.fillText('KINGS', w / 2, 108);
+  }));
+}
+
 function makeCobbleTexture(): THREE.CanvasTexture {
   return makeCanvasTexture(
     512,
@@ -405,6 +422,116 @@ function MedievalHouse({
           <meshBasicMaterial color="#d6e7fb" transparent opacity={0.8} />
         </mesh>
       ))}
+    </group>
+  );
+}
+
+function PubDoor({ onEnter }: { onEnter?: () => void }) {
+  return (
+    <group position={[-5.6, 0, -1.6]} rotation-y={0.3}>
+      {/* stone step */}
+      <mesh position={[0, 0.07, 0.32]}>
+        <boxGeometry args={[2.6, 0.14, 1.15]} />
+        <meshStandardMaterial color="#3a2c22" roughness={0.9} />
+      </mesh>
+      {/* brick-ish portal: two side pillars, lintel and cornice */}
+      {[-0.86, 0.86].map((x) => (
+        <mesh key={x} position={[x, 1.5, 0]}>
+          <boxGeometry args={[0.5, 3.0, 0.5]} />
+          <meshStandardMaterial color="#4b3324" roughness={0.92} />
+        </mesh>
+      ))}
+      <mesh position={[0, 2.72, 0]}>
+        <boxGeometry args={[2.22, 0.64, 0.56]} />
+        <meshStandardMaterial color="#3a271b" roughness={0.92} />
+      </mesh>
+      <mesh position={[0, 3.08, 0.02]}>
+        <boxGeometry args={[2.52, 0.14, 0.68]} />
+        <meshStandardMaterial color="#24160e" roughness={0.85} />
+      </mesh>
+      {/* dark inner backing so nothing shows through */}
+      <mesh position={[0, 1.4, -0.2]}>
+        <boxGeometry args={[1.3, 2.7, 0.1]} />
+        <meshStandardMaterial color="#0d0907" roughness={0.95} />
+      </mesh>
+      {/* dark green pub door */}
+      <mesh position={[0, 1.26, 0.12]}>
+        <boxGeometry args={[1.18, 2.32, 0.14]} />
+        <meshStandardMaterial color="#17402b" roughness={0.55} emissive="#0b2a1a" emissiveIntensity={0.35} />
+      </mesh>
+      {[-0.27, 0.27].map((x) => (
+        <group key={x}>
+          <mesh position={[x, 0.76, 0.2]}>
+            <boxGeometry args={[0.42, 0.86, 0.04]} />
+            <meshStandardMaterial color="#1d4c34" roughness={0.5} />
+          </mesh>
+          <mesh position={[x, 1.78, 0.2]}>
+            <boxGeometry args={[0.42, 0.72, 0.04]} />
+            <meshStandardMaterial color="#1d4c34" roughness={0.5} />
+          </mesh>
+        </group>
+      ))}
+      {/* brass details */}
+      <mesh position={[0, 0.14, 0.2]}>
+        <boxGeometry args={[1.0, 0.16, 0.03]} />
+        <meshStandardMaterial color="#c9973f" metalness={0.85} roughness={0.3} />
+      </mesh>
+      {[-0.5, 0.5].map((x) => (
+        <mesh key={x} position={[x, 1.26, 0.2]}>
+          <boxGeometry args={[0.05, 1.6, 0.03]} />
+          <meshStandardMaterial color="#c9973f" metalness={0.85} roughness={0.3} />
+        </mesh>
+      ))}
+      <mesh position={[0.38, 1.24, 0.22]}>
+        <sphereGeometry args={[0.06, 12, 10]} />
+        <meshStandardMaterial color="#e2b04a" metalness={0.85} roughness={0.25} />
+      </mesh>
+      {/* GARLIC KINGS sign */}
+      <mesh position={[0, 2.2, 0.31]}>
+        <planeGeometry args={[1.86, 0.58]} />
+        <meshBasicMaterial map={getBarSignTexture()} transparent toneMapped={false} />
+      </mesh>
+      {/* lanterns */}
+      {[-1.02, 1.02].map((x) => (
+        <mesh key={x} position={[x, 2.2, 0.3]}>
+          <sphereGeometry args={[0.075, 10, 8]} />
+          <meshBasicMaterial color="#ffd27a" toneMapped={false} />
+        </mesh>
+      ))}
+      <pointLight position={[0, 2.1, 1.0]} color="#ffbf66" intensity={7} distance={6} decay={2} />
+      {/* soft warm glow, like the magic room door */}
+      <sprite position={[0, 1.5, 0.3]} scale={[2.9, 3.5, 1]} raycast={() => null}>
+        <spriteMaterial
+          map={glowTexture()}
+          color="#ffcf7a"
+          transparent
+          opacity={0.22}
+          blending={THREE.AdditiveBlending}
+          depthWrite={false}
+          toneMapped={false}
+        />
+      </sprite>
+      {onEnter && (
+        <mesh
+          position={[0, 1.55, 0.42]}
+          onClick={(e) => {
+            e.stopPropagation();
+            onEnter();
+          }}
+          onPointerOver={(e) => {
+            e.stopPropagation();
+            const c = document.querySelector('canvas');
+            if (c) c.style.cursor = 'pointer';
+          }}
+          onPointerOut={() => {
+            const c = document.querySelector('canvas');
+            if (c) c.style.cursor = '';
+          }}
+        >
+          <boxGeometry args={[2.1, 3.0, 0.5]} />
+          <meshBasicMaterial transparent opacity={0} depthWrite={false} />
+        </mesh>
+      )}
     </group>
   );
 }
@@ -2440,7 +2567,13 @@ function SquareProps() {
   );
 }
 
-export default function MedievalSquare({ onEnterRoom }: { onEnterRoom?: () => void }) {
+export default function MedievalSquare({
+  onEnterRoom,
+  onEnterBar,
+}: {
+  onEnterRoom?: () => void;
+  onEnterBar?: () => void;
+}) {
   return (
     <group>
       <NightSky />
@@ -2466,6 +2599,7 @@ export default function MedievalSquare({ onEnterRoom }: { onEnterRoom?: () => vo
       <MedievalHouse position={[15.8, 0, -8.6]} rotationY={-0.55} width={3.1} height={5.4} plaster="#cfb891" roof="#572c24" />
       <MarketStall position={[-7.9, 0, -0.9]} rotationY={0.55} accent="#b8323f" goods={0} scale={0.82} />
       <MarketStall position={[7.9, 0, -0.85]} rotationY={-0.55} accent="#1f6a4b" goods={2} scale={0.82} />
+      <PubDoor onEnter={onEnterBar} />
       <TsarDais />
       <CrestBanner position={[-8.3, 0, -1.6]} rotationY={0.35} scale={1.05} cloth="#8e1c2a" />
       <CrestBanner position={[8.4, 0, -1.4]} rotationY={-0.35} scale={1.1} cloth="#1f5a45" crest="/clan/ornament-crest.webp" />

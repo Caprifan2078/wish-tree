@@ -11,6 +11,7 @@ import {
 } from '../../shared/placement';
 import MedievalSquare from './MedievalSquare';
 import CozyRoom from './Room';
+import { GarlicBarMemo } from './GarlicBar';
 import clanShapesJson from '../data/clanShapes.json';
 import { useMobileUi } from '../lib/device';
 
@@ -168,6 +169,16 @@ function homeCameraPosition(): [number, number, number] {
     height = 4.7;
   }
   return [0, height, distance];
+}
+
+/** Camera framing for the hidden pub behind the GARLIC KINGS door. */
+const BAR_TARGET: [number, number, number] = [0, 2.75, -1.2];
+function barCameraPosition(): [number, number, number] {
+  const aspect =
+    typeof window !== 'undefined' ? window.innerWidth / Math.max(1, window.innerHeight) : 1.6;
+  if (aspect < 0.8) return [0, 3.35, 15.8];
+  if (aspect < 1.2) return [0, 3.15, 13.6];
+  return [0, 2.9, 11.4];
 }
 
 /** Opening shot: start a bit further out and off to the side, then glide in to the tree. */
@@ -1753,7 +1764,7 @@ export interface HoverInfo {
   y: number;
 }
 
-export type SceneKind = 'square' | 'room';
+export type SceneKind = 'square' | 'room' | 'bar';
 
 interface TreeSceneProps {
   wishes: PublicWish[];
@@ -1766,6 +1777,8 @@ interface TreeSceneProps {
   onClearSelection: () => void;
   onReady?: () => void;
   onEnterRoom?: () => void;
+  onEnterBar?: () => void;
+  onKaban?: () => void;
   onManualRotate?: () => void;
 }
 
@@ -1816,7 +1829,10 @@ function CameraDirector({
   const savedTarget = useRef(new THREE.Vector3(0, 4.1, 0));
   const targetVec = useMemo(() => new THREE.Vector3(), []);
   const posVec = useMemo(() => new THREE.Vector3(), []);
-  const homePos = useMemo(() => new THREE.Vector3(...homeCameraPosition()), []);
+  const homePos = useMemo(
+    () => new THREE.Vector3(...(scene === 'bar' ? barCameraPosition() : homeCameraPosition())),
+    [scene],
+  );
   const reduceMotion = useMemo(
     () =>
       typeof window !== 'undefined' &&
@@ -1845,8 +1861,8 @@ function CameraDirector({
     resetFov();
     goTo.current = {
       pos: homePos.clone(),
-      target: new THREE.Vector3(...HOME_TARGET),
-      duration: reduceMotion ? 0 : scene === 'room' ? 1.75 : 2.05,
+      target: new THREE.Vector3(...(scene === 'bar' ? BAR_TARGET : HOME_TARGET)),
+      duration: reduceMotion ? 0 : scene === 'square' ? 2.05 : 1.75,
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [homePos, reduceMotion, scene]);
@@ -2028,6 +2044,8 @@ function SceneContent({
   onClearSelection,
   onReady,
   onEnterRoom,
+  onEnterBar,
+  onKaban,
   onManualRotate,
   mobile,
 }: TreeSceneProps & { mobile: boolean }) {
@@ -2041,6 +2059,10 @@ function SceneContent({
   const homeDistance = useMemo(() => {
     const [x, y, z] = homeCameraPosition();
     return Math.hypot(x, y - HOME_TARGET[1], z);
+  }, []);
+  const barHomeDistance = useMemo(() => {
+    const [x, y, z] = barCameraPosition();
+    return Math.hypot(x, y - BAR_TARGET[1], z);
   }, []);
   const dragRef = useRef({
     mode: 'none' as 'none' | 'tree' | 'camera' | 'pan',
@@ -2175,8 +2197,13 @@ function SceneContent({
         const dist = Math.max(1, pinchDistance());
         if (dist !== pinch.dist && controls) {
           orbitVec.copy(camera.position).sub(controls.target);
-          const minD = 4.6;
-          const maxD = sceneRef.current === 'room' ? homeDistance + 0.2 : 30;
+          const minD = sceneRef.current === 'bar' ? 2.2 : 4.6;
+          const maxD =
+            sceneRef.current === 'room'
+              ? homeDistance + 0.2
+              : sceneRef.current === 'bar'
+                ? barHomeDistance + 3.5
+                : 30;
           orbitVec.setLength(
             THREE.MathUtils.clamp(orbitVec.length() * (pinch.dist / dist), minD, maxD),
           );
@@ -2214,18 +2241,19 @@ function SceneContent({
         if (d.mode === 'camera') {
           orbitVec.copy(camera.position).sub(controls.target);
           orbitSph.setFromVector3(orbitVec);
-          const maxTheta = 1.1;
+          const maxTheta = 0.85;
+          const barMode = sceneRef.current === 'bar';
           orbitSph.theta = THREE.MathUtils.clamp(
             orbitSph.theta - dx * 0.0055,
-            -maxTheta,
-            maxTheta,
+            barMode ? -0.68 : -maxTheta,
+            barMode ? 0.68 : maxTheta,
           );
           if (sceneRef.current === 'room') {
             orbitSph.theta = THREE.MathUtils.clamp(orbitSph.theta, -0.38, 0.38);
           }
           orbitSph.phi = THREE.MathUtils.clamp(
             orbitSph.phi - dy * 0.0045,
-            Math.PI * 0.24,
+            barMode ? Math.PI * 0.3 : Math.PI * 0.24,
             Math.PI * 0.56,
           );
           orbitVec.setFromSpherical(orbitSph);
@@ -2244,10 +2272,15 @@ function SceneContent({
           // Keep the view anchored near the square so panning can never get lost
           // and zooming out always returns to a full overview.
           panTarget.copy(controls.target).add(panMove);
-          const limit = sceneRef.current === 'room' ? 2.4 : 4.8;
+          const barMode = sceneRef.current === 'bar';
+          const limit = sceneRef.current === 'room' ? 2.4 : barMode ? 3.6 : 4.8;
           panTarget.x = THREE.MathUtils.clamp(panTarget.x, -limit, limit);
           panTarget.z = THREE.MathUtils.clamp(panTarget.z, -limit, limit);
-          panTarget.y = THREE.MathUtils.clamp(panTarget.y, 2.2, sceneRef.current === 'room' ? 6.0 : 6.8);
+          panTarget.y = THREE.MathUtils.clamp(
+            panTarget.y,
+            barMode ? 1.4 : 2.2,
+            sceneRef.current === 'room' ? 6.0 : barMode ? 4.6 : 6.8,
+          );
           panMove.copy(panTarget).sub(controls.target);
           controls.target.copy(panTarget);
           camera.position.add(panMove);
@@ -2302,6 +2335,7 @@ function SceneContent({
     panMove,
     panTarget,
     homeDistance,
+    barHomeDistance,
   ]);
 
   useEffect(() => {
@@ -2354,12 +2388,17 @@ function SceneContent({
   }, [wishes, hoveredId]);
 
   const inRoom = scene === 'room';
+  const inBar = scene === 'bar';
+  const inInterior = inRoom || inBar;
+  const backdrop = inBar ? '#0b0704' : inRoom ? '#070505' : '#050a1c';
   return (
     <>
-      <color attach="background" args={[inRoom ? '#070505' : '#050a1c']} />
-      <fog attach="fog" args={[inRoom ? '#070505' : '#050a1c', 26, 88]} />
+      <color attach="background" args={[backdrop]} />
+      <fog attach="fog" args={[backdrop, inBar ? 22 : 26, inBar ? 56 : 88]} />
 
-      {inRoom ? (
+      {inBar ? (
+        <GarlicBarMemo onKaban={onKaban} />
+      ) : inRoom ? (
         <>
           <ambientLight intensity={0.38} color="#ffd9ba" />
           <hemisphereLight args={['#8ea6d8', '#3a1e0e', 0.34]} />
@@ -2378,34 +2417,38 @@ function SceneContent({
           <pointLight position={[0, 3.4, 6]} intensity={20} distance={18} decay={2} color="#ffd9a0" />
           <pointLight position={[0, 7.5, 0.8]} intensity={22} distance={12} decay={2} color="#ffcf8a" />
           <pointLight position={[0, 2.2, 4.5]} intensity={6} distance={11} decay={2} color="#ffd0a0" />
-          <MedievalSquareMemo onEnterRoom={onEnterRoom} />
+          <MedievalSquareMemo onEnterRoom={onEnterRoom} onEnterBar={onEnterBar} />
         </>
       )}
-      <group ref={treeRef} scale={inRoom ? ROOM_TREE_SCALE : 1}>
-        <TreeTrunkMemo />
-        <DetailedTreeMemo />
-        <FrostDustMemo count={mobile ? 260 : 520} />
-        <FairyLightsMemo />
-        <LightHalosMemo step={mobile ? 7 : 4} />
-        {!inRoom && <SpiralGarlandMemo />}
-        <TreeStarMemo />
-        <StaticDecorationsMemo />
-        <WishOrnamentsMemo
-          wishes={wishes}
-          hoveredWishId={hoveredId}
-          selectedId={selectedId}
-          swingRef={swingRef}
-          onHoverStart={handleHoverStart}
-          onHoverMove={handleHoverMove}
-          onHoverEnd={handleHoverEnd}
-          onSelect={handleSelect}
-        />
-      </group>
-      <group scale={inRoom ? ROOM_TREE_SCALE : 1}>
-        <GiftsMemo />
-        <UnderTreeToysMemo />
-      </group>
-      {!inRoom && (
+      {!inBar && (
+        <>
+          <group ref={treeRef} scale={inRoom ? ROOM_TREE_SCALE : 1}>
+            <TreeTrunkMemo />
+            <DetailedTreeMemo />
+            <FrostDustMemo count={mobile ? 260 : 520} />
+            <FairyLightsMemo />
+            <LightHalosMemo step={mobile ? 7 : 4} />
+            {!inRoom && <SpiralGarlandMemo />}
+            <TreeStarMemo />
+            <StaticDecorationsMemo />
+            <WishOrnamentsMemo
+              wishes={wishes}
+              hoveredWishId={hoveredId}
+              selectedId={selectedId}
+              swingRef={swingRef}
+              onHoverStart={handleHoverStart}
+              onHoverMove={handleHoverMove}
+              onHoverEnd={handleHoverEnd}
+              onSelect={handleSelect}
+            />
+          </group>
+          <group scale={inRoom ? ROOM_TREE_SCALE : 1}>
+            <GiftsMemo />
+            <UnderTreeToysMemo />
+          </group>
+        </>
+      )}
+      {!inInterior && (
         <SnowfallMemo enabled={snow} count={mobile ? SNOW_COUNT_MOBILE : SNOW_COUNT} />
       )}
 
@@ -2415,9 +2458,9 @@ function SceneContent({
         enableRotate={false}
         enableDamping
         dampingFactor={0.06}
-        target={HOME_TARGET}
-        minDistance={3.4}
-        maxDistance={inRoom ? homeDistance + 0.2 : 40}
+        target={inBar ? BAR_TARGET : HOME_TARGET}
+        minDistance={inBar ? 2.2 : 3.4}
+        maxDistance={inRoom ? homeDistance + 0.2 : inBar ? barHomeDistance + 3.5 : 40}
         zoomSpeed={0.75}
         onStart={() => {
           interactRef.current = performance.now();
