@@ -30,7 +30,7 @@ if (extra.length) throw new Error('Usage: node scripts/dump.ts [--restore-local]
 const database = URL.parse((process.env.TURSO_DATABASE_URL?.trim() ?? '').replace(/^libsql:\/\//i, 'https://'));
 const token = process.env.TURSO_AUTH_TOKEN?.trim();
 if (database?.protocol !== 'https:' || !token) {
-  throw new Error('Set TURSO_DATABASE_URL (libsql:// or https://) and TURSO_AUTH_TOKEN in .env.db.production.local or the environment.');
+  throw new Error('Set TURSO_DATABASE_URL (libsql:// or https://) and TURSO_AUTH_TOKEN in .env.db.production or the environment.');
 }
 
 const endpoint = new URL('/dump', database.origin);

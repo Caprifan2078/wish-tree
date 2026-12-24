@@ -17,7 +17,7 @@
 
 Локальные команды используют `LOCAL_DATABASE_PATH` из окружения или `.env.local`. Путь по умолчанию — `.data/wish-tree.sqlite`.
 
-Команды `db:dump`, `db:pull:production` и `db:migrate:production` читают `TURSO_DATABASE_URL` и `TURSO_AUTH_TOKEN` из `.env.db.production.local`. Создай этот файл и укажи в нём URL рабочей базы и токен. Для миграций требуется право записи. Git игнорирует файл, а переменные терминала имеют приоритет над его значениями.
+Команды `db:dump`, `db:pull:production` и `db:migrate:production` читают `TURSO_DATABASE_URL` и `TURSO_AUTH_TOKEN` из `.env.db.production`. Создай этот файл и укажи в нём URL рабочей базы и токен. Для миграций требуется право записи. Git игнорирует файл, а переменные терминала имеют приоритет над его значениями.
 
 Для Preview задай URL и токен этой базы в окружении и используй `npm run db:migrate -- --target=remote`. Скрипты PowerShell [migrate.ps1](../scripts/migrate.ps1) и [dump.ps1](../scripts/dump.ps1) тоже запускают команды из таблицы.
 
