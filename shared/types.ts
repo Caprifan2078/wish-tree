@@ -58,29 +58,6 @@ export function badgeInfo(id: string | null | undefined) {
 export const WISH_MAX = 1000;
 export const NICKNAME_MAX = 40;
 
-/** Clan ranks ordered from the lowest (bottom of the tree) to the highest (crown). */
-export const RANKS = [
-  { id: 'recruit', label: 'Рекрут', color: '#a8b6c8' },
-  { id: 'militia', label: 'Ополчение', color: '#c9b28a' },
-  { id: 'guard', label: 'Гвардия', color: '#8ec5f0' },
-  { id: 'senior_guard', label: 'Старшая гвардия', color: '#7fe0bd' },
-  { id: 'elite_guard', label: 'Элитная гвардия', color: '#f6c453' },
-  { id: 'chieftain', label: 'Чифтейн', color: '#f0a060' },
-  { id: 'tsar', label: 'Царь', color: '#ff6b6b' },
-] as const;
-
-export type RankId = (typeof RANKS)[number]['id'];
-export const RANK_IDS: readonly string[] = RANKS.map((r) => r.id);
-
-export function rankInfo(id: string | null | undefined) {
-  return RANKS.find((r) => r.id === id) ?? RANKS[0];
-}
-
-export function rankLevel(id: string | null | undefined): number {
-  const idx = RANKS.findIndex((r) => r.id === id);
-  return idx < 0 ? 0 : idx;
-}
-
 /** Manually picked spot on the tree: t = 0 (bottom branches) .. 1 (crown), angle in radians. */
 export interface WishSpot {
   t: number;
@@ -93,7 +70,6 @@ export interface PublicWish {
   color: string;
   shape: Shape;
   badge: BadgeId;
-  rank: RankId;
   slot: number;
   spot: WishSpot | null;
   nickname: string;
@@ -108,7 +84,6 @@ export interface SessionUser {
   nickname: string;
   username: string;
   avatarUrl: string | null;
-  rank: RankId;
   isAdmin: boolean;
   banned: boolean;
   banReason: string | null;
@@ -138,7 +113,6 @@ export interface AdminWish {
   color: string;
   shape: Shape;
   badge: BadgeId;
-  rank: RankId;
   slot: number;
   spot: WishSpot | null;
   hidden: boolean;
@@ -157,7 +131,6 @@ export interface AdminUser {
   nickname: string;
   username: string;
   avatarUrl: string | null;
-  rank: RankId;
   isAdmin: boolean;
   banned: boolean;
   banReason: string | null;

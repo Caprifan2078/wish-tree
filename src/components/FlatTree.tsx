@@ -2,12 +2,10 @@ import { useMemo, useState, type CSSProperties } from 'react';
 import {
   SHAPE_LABELS,
   badgeInfo,
-  rankInfo,
   type PublicWish,
-  type RankId,
   type WishSpot,
 } from '../../shared/types';
-import { placementForRank } from '../../shared/placement';
+import { defaultSpotForSlot } from '../../shared/placement';
 import type { HoverInfo } from './TreeScene';
 
 const TIERS = [
@@ -41,30 +39,10 @@ function flatHalfWidth(y: number): number {
 const FLAT_ORNAMENT_TOP_Y = 160;
 const FLAT_ORNAMENT_BOTTOM_Y = 845;
 
-/** 2D placement mirroring the 3D rank hierarchy: recruits at the bottom, tsar/chieftain under the star. */
-function flatOrnamentPlacement(
-  rank: RankId,
-  slot: number,
-  rankIndex: number,
-  spot: WishSpot | null = null,
-): { left: number; top: number } {
-  if (spot) {
-    const t = Math.max(0, Math.min(1, spot.t));
-    const y = FLAT_ORNAMENT_BOTTOM_Y - t * (FLAT_ORNAMENT_BOTTOM_Y - FLAT_ORNAMENT_TOP_Y);
-    const x = 500 + Math.cos(spot.angle) * flatHalfWidth(y) * 0.86;
-    return { left: (x / 1000) * 100, top: (y / 1100) * 100 };
-  }
-  const hint = placementForRank(rank, slot, rankIndex);
-  const y = FLAT_ORNAMENT_BOTTOM_Y - hint.t * (FLAT_ORNAMENT_BOTTOM_Y - FLAT_ORNAMENT_TOP_Y);
-  const k = Math.max(0, Math.floor(slot)) + 1;
-  let x: number;
-  if (hint.special) {
-    x = 500 + hint.side * (26 + Math.min(3, rankIndex) * 18);
-  } else {
-    const sign = ((k * 0.6180339887498949) % 1) > 0.5 ? 1 : -1;
-    const magnitude = 0.28 + ((k * 0.7548776662466927) % 1) * 0.5;
-    x = 500 + sign * flatHalfWidth(y) * magnitude;
-  }
+function flatOrnamentPlacement(spot: WishSpot): { left: number; top: number } {
+  const t = Math.max(0, Math.min(1, spot.t));
+  const y = FLAT_ORNAMENT_BOTTOM_Y - t * (FLAT_ORNAMENT_BOTTOM_Y - FLAT_ORNAMENT_TOP_Y);
+  const x = 500 + Math.cos(spot.angle) * flatHalfWidth(y) * 0.86;
   return { left: (x / 1000) * 100, top: (y / 1100) * 100 };
 }
 
@@ -199,13 +177,9 @@ export default function FlatTree({
   );
 
   const placements = useMemo(() => {
-    const sorted = [...wishes].sort((a, b) => a.slot - b.slot);
-    const counters = new Map<string, number>();
     const map = new Map<number, { left: number; top: number }>();
-    for (const w of sorted) {
-      const idx = counters.get(w.rank) ?? 0;
-      map.set(w.id, flatOrnamentPlacement(w.rank, w.slot, idx, w.spot));
-      counters.set(w.rank, idx + 1);
+    for (const wish of wishes) {
+      map.set(wish.id, flatOrnamentPlacement(wish.spot ?? defaultSpotForSlot(wish.slot)));
     }
     return map;
   }, [wishes]);
@@ -526,7 +500,6 @@ export default function FlatTree({
                         className="ornament-dot small"
                         style={{ background: wish.color }}
                       />
-                      {rankInfo(wish.rank).label} ·{' '}
                       {badge.image ? badge.label : SHAPE_LABELS[wish.shape]}
                     </span>
                   </span>

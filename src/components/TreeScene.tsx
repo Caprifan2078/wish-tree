@@ -8,7 +8,6 @@ import {
   ORNAMENT_Y_MAX,
   ORNAMENT_Y_MIN,
   defaultSpotForSlot,
-  type SpecialTier,
 } from '../../shared/placement';
 import MedievalSquare from './MedievalSquare';
 import CozyRoom from './Room';
@@ -33,12 +32,11 @@ export interface OrnamentPlacement {
   y: number;
   z: number;
   angle: number;
-  special: SpecialTier;
 }
 
 /**
  * Places an ornament at the manually chosen spot, or at a neutral deterministic
- * spot spread across the tree when the user did not pick one. No rank hierarchy.
+ * spot spread across the tree when the user did not pick one.
  */
 export function ornamentPlacement(
   slot: number,
@@ -54,7 +52,6 @@ export function ornamentPlacement(
     y,
     z: Math.sin(angle) * r,
     angle,
-    special: null,
   };
 }
 

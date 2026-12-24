@@ -1,10 +1,5 @@
-import {
-  CLAN_BADGES,
-  RANKS,
-  badgeInfo,
-  rankInfo,
-  type AdminWish,
-} from '../../shared/types';
+import { defaultSpotForSlot } from '../../shared/placement';
+import { CLAN_BADGES, badgeInfo, type AdminWish } from '../../shared/types';
 
 const BADGE_FILES: Array<[string, string]> = CLAN_BADGES.filter((b) => b.image).map((b) => [
   b.id,
@@ -51,17 +46,12 @@ export function buildWishArchiveHtml(
       shape: w.shape,
       badge: w.badge,
       badgeLabel: badgeInfo(w.badge).label,
-      rank: w.rank,
-      rankLabel: rankInfo(w.rank).label,
-      rankColor: rankInfo(w.rank).color,
-      slot: w.slot,
-      spot: w.spot,
+      spot: w.spot ?? defaultSpotForSlot(w.slot),
       hidden: w.hidden,
       updatedAt: w.updatedAt,
     })),
     badgeImages,
     badgeLabels: Object.fromEntries(CLAN_BADGES.map((b) => [b.id, b.label])),
-    ranks: Object.fromEntries(RANKS.map((r) => [r.id, { label: r.label, color: r.color }])),
   };
   const json = JSON.stringify(archive)
     .replace(/</g, '\\u003c')
@@ -121,7 +111,6 @@ h1{margin:6px 0 4px;font-family:var(--display);font-weight:700;font-size:clamp(2
 .card-top{display:flex;align-items:center;gap:8px}
 .card-dot{width:10px;height:10px;border-radius:50%;flex:none;box-shadow:0 0 8px currentColor}
 .card-name{font-weight:700;font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.card-rank{margin-left:auto;font-size:10.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;padding:2px 7px;border-radius:99px;border:1px solid currentColor;white-space:nowrap}
 .card-text{font-size:12.5px;line-height:1.45;color:rgba(226,234,250,.86);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
 .card-meta{display:flex;gap:8px;flex-wrap:wrap;font-size:10.5px;color:var(--muted)}
 .card-meta .warn{color:#ff9aa2;font-weight:700}
@@ -139,7 +128,6 @@ h1{margin:6px 0 4px;font-family:var(--display);font-weight:700;font-size:clamp(2
 .dialog-foot{margin-top:16px;padding-top:12px;border-top:1px solid var(--line);display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:11.5px;color:var(--muted)}
 .tag{display:inline-flex;align-items:center;gap:4px;font-size:10.5px;font-weight:700;padding:2px 8px;border-radius:99px;border:1px solid currentColor}
 .tag.hidden-tag{color:#ff9aa2}
-.tag.rank-tag{color:var(--rank,#f6c453)}
 @media (max-width:900px){.layout{grid-template-columns:1fr;padding:10px 14px 34px}.panel{position:static;max-height:none}.cards{max-height:420px}.top{padding:20px 16px 4px}.legend{max-width:none}}
 @media (max-width:560px){.tree-panel{padding:4px 4px 10px;border-radius:18px}.orn{width:7%}.panel{padding:12px}.dialog{padding:18px}.dialog-name{font-size:20px}}
 </style>
@@ -211,7 +199,7 @@ h1{margin:6px 0 4px;font-family:var(--display);font-weight:700;font-size:clamp(2
   </section>
   <aside class="panel" aria-label="Список пожеланий">
     <div class="panel-head">
-      <input id="search" type="search" placeholder="Поиск по нику, тексту, рангу…" aria-label="Поиск по пожеланиям">
+      <input id="search" type="search" placeholder="Поиск по нику, тексту и символу…" aria-label="Поиск по пожеланиям">
       <span id="shownCount"></span>
     </div>
     <div class="cards" id="cards"></div>
@@ -238,7 +226,6 @@ window.__ARCHIVE__ = ${json};
   var data = window.__ARCHIVE__;
   var wishes = data.wishes || [];
   var badgeImages = data.badgeImages || {};
-  var ranks = data.ranks || {};
   var badgeLabels = data.badgeLabels || {};
   var TIERS = [
     { apexY: 520, baseY: 918, half: 372 },
@@ -248,10 +235,6 @@ window.__ARCHIVE__ = ${json};
     { apexY: 145, baseY: 468, half: 164 },
     { apexY: 78, baseY: 352, half: 104 }
   ];
-  var RANK_BANDS = {
-    recruit: [0, 0.1], militia: [0.1, 0.2], guard: [0.24, 0.38], senior_guard: [0.4, 0.55], elite_guard: [0.6, 0.82], chieftain: [0.88, 0.88], tsar: [1, 1]
-  };
-  var RANK_ORDER = ['recruit', 'militia', 'guard', 'senior_guard', 'elite_guard', 'chieftain', 'tsar'];
   function flatHalfWidth(y) {
     var w = 0;
     for (var i = 0; i < TIERS.length; i++) {
@@ -262,53 +245,20 @@ window.__ARCHIVE__ = ${json};
     }
     return w;
   }
-  function placementForRank(rank, slot, idx) {
-    idx = Math.max(0, Math.floor(idx));
-    if (rank === 'tsar') {
-      if (idx === 0) return { t: 1, special: 'crown', side: 0 };
-      var seed = ((Math.max(0, slot) + 1) * 0.6180339887498949) % 1;
-      return { t: Math.max(0.93, 1 - idx * 0.03), special: 'crown', side: seed > 0.5 ? 1 : -1 };
-    }
-    if (rank === 'chieftain') {
-      if (idx === 0) return { t: 0.88, special: 'below-star', side: 0 };
-      var seed2 = ((Math.max(0, slot) + 2) * 0.6180339887498949) % 1;
-      return { t: Math.max(0.8, 0.88 - idx * 0.03), special: 'below-star', side: seed2 > 0.5 ? 1 : -1 };
-    }
-    var band = RANK_BANDS[rank] || RANK_BANDS.recruit;
-    var frac = idx <= 0 ? 0.5 : (idx * 0.6180339887498949) % 1;
-    return { t: band[0] + frac * (band[1] - band[0]), special: null, side: 0 };
-  }
-  function flatPlacement(w, idx) {
+  function flatPlacement(spot) {
     var TOP = 160, BOTTOM = 845;
-    var spot = w.spot;
-    if (spot && typeof spot.t === 'number' && typeof spot.angle === 'number') {
-      var t = Math.max(0, Math.min(1, spot.t));
-      var y = BOTTOM - t * (BOTTOM - TOP);
-      var x = 500 + Math.cos(spot.angle) * flatHalfWidth(y) * 0.86;
-      return { left: (x / 1000) * 100, top: (y / 1100) * 100 };
-    }
-    var hint = placementForRank(w.rank, w.slot, idx);
-    var yy = BOTTOM - hint.t * (BOTTOM - TOP);
-    var k = Math.max(0, Math.floor(w.slot)) + 1;
-    var xx;
-    if (hint.special) {
-      xx = 500 + hint.side * (26 + Math.min(3, idx) * 18);
-    } else {
-      var sign = ((k * 0.6180339887498949) % 1) > 0.5 ? 1 : -1;
-      var magnitude = 0.28 + ((k * 0.7548776662466927) % 1) * 0.5;
-      xx = 500 + sign * flatHalfWidth(yy) * magnitude;
-    }
-    return { left: (xx / 1000) * 100, top: (yy / 1100) * 100 };
+    var t = Math.max(0, Math.min(1, spot.t));
+    var y = BOTTOM - t * (BOTTOM - TOP);
+    var x = 500 + Math.cos(spot.angle) * flatHalfWidth(y) * 0.86;
+    return { left: (x / 1000) * 100, top: (y / 1100) * 100 };
   }
   var ornLayer = document.getElementById('ornLayer');
   var cardsEl = document.getElementById('cards');
   var searchEl = document.getElementById('search');
   var shownCount = document.getElementById('shownCount');
   var modal = document.getElementById('modal');
-  var counters = {};
   var ornByWish = {};
   var cardByWish = {};
-  var metaById = {};
   function el(tag, cls, text) {
     var node = document.createElement(tag);
     if (cls) node.className = cls;
@@ -322,22 +272,14 @@ window.__ARCHIVE__ = ${json};
     if (isNaN(d.getTime())) return value;
     try { return d.toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }); } catch (e) { return value; }
   }
-  function rankMeta(w) {
-    var r = ranks[w.rank] || { label: w.rankLabel || w.rank, color: w.rankColor || '#f6c453' };
-    return r;
-  }
   function badgeLabel(w) {
     return w.badgeLabel || badgeLabels[w.badge] || '';
   }
   function openWish(w) {
     if (!w) return;
-    var rm = rankMeta(w);
     document.getElementById('dlgName').textContent = w.nickname || 'Безымянный';
     var meta = document.getElementById('dlgMeta');
     meta.innerHTML = '';
-    var rankTag = el('span', 'tag rank-tag', rm.label);
-    rankTag.style.setProperty('--rank', rm.color);
-    meta.appendChild(rankTag);
     if (badgeLabel(w) && w.badge !== 'none') meta.appendChild(el('span', '', badgeLabel(w)));
     if (w.hidden) meta.appendChild(el('span', 'tag hidden-tag', 'скрыто модератором'));
     var avatar = document.getElementById('dlgAvatar');
@@ -362,10 +304,7 @@ window.__ARCHIVE__ = ${json};
   }
   function closeModal() { modal.hidden = true; }
   wishes.forEach(function (w) {
-    var idx = counters[w.rank] || 0;
-    counters[w.rank] = idx + 1;
-    metaById[w.id] = idx;
-    var pos = flatPlacement(w, idx);
+    var pos = flatPlacement(w.spot);
     var btn = el('button', 'orn' + (w.hidden ? ' is-hidden' : ''));
     btn.type = 'button';
     btn.style.left = pos.left + '%';
@@ -397,10 +336,6 @@ window.__ARCHIVE__ = ${json};
     dot.style.color = w.color;
     top.appendChild(dot);
     top.appendChild(el('span', 'card-name', w.nickname || 'Безымянный'));
-    var rm = rankMeta(w);
-    var rankEl = el('span', 'card-rank', rm.label);
-    rankEl.style.color = rm.color;
-    top.appendChild(rankEl);
     card.appendChild(top);
     card.appendChild(el('div', 'card-text', w.text));
     var meta = el('div', 'card-meta');
@@ -420,8 +355,7 @@ window.__ARCHIVE__ = ${json};
     var q = searchEl.value.trim().toLowerCase();
     var shown = 0;
     wishes.forEach(function (w) {
-      var rm = rankMeta(w);
-      var hay = ((w.nickname || '') + ' ' + w.text + ' ' + rm.label + ' ' + badgeLabel(w)).toLowerCase();
+      var hay = ((w.nickname || '') + ' ' + w.text + ' ' + badgeLabel(w)).toLowerCase();
       var match = !q || hay.indexOf(q) >= 0;
       if (cardByWish[w.id]) cardByWish[w.id].style.display = match ? '' : 'none';
       if (ornByWish[w.id]) ornByWish[w.id].classList.toggle('is-dim', !match);

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildWishArchiveHtml } from '../src/lib/exportHtml';
+import { defaultSpotForSlot } from '../shared/placement';
 import type { AdminWish } from '../shared/types';
 
 const sample = (over: Partial<AdminWish>): AdminWish => ({
@@ -9,7 +10,6 @@ const sample = (over: Partial<AdminWish>): AdminWish => ({
   color: '#f6c453',
   shape: 'ball',
   badge: 'none',
-  rank: 'guard',
   slot: 0,
   spot: null,
   hidden: false,
@@ -25,10 +25,11 @@ const sample = (over: Partial<AdminWish>): AdminWish => ({
 
 describe('standalone wish archive', () => {
   it('builds a self-contained HTML page with all wishes and embedded images', () => {
+    const savedSpot = { t: 0.6, angle: 1.5 };
     const html = buildWishArchiveHtml(
       [
         sample({ id: 1, nickname: 'Лиса', text: 'Снега и тепла', badge: 'crest', slot: 0 }),
-        sample({ id: 2, nickname: 'Мишка', text: 'Мёда', hidden: true, slot: 1 }),
+        sample({ id: 2, nickname: 'Мишка', text: 'Мёда', hidden: true, slot: 1, spot: savedSpot }),
       ],
       { crest: 'data:image/webp;base64,AAAA' },
       new Date('2027-01-03T12:00:00Z'),
@@ -38,6 +39,9 @@ describe('standalone wish archive', () => {
     expect(html).toContain('Снега и тепла');
     expect(html).toContain('data:image/webp;base64,AAAA');
     expect(html).toContain('"hidden":true');
+    expect(html).toContain(`"spot":${JSON.stringify(defaultSpotForSlot(0))}`);
+    expect(html).toContain(`"spot":${JSON.stringify(savedSpot)}`);
+    expect(html).not.toContain('"rank":');
     expect(html).not.toContain('http://');
     expect(html).not.toContain('https://');
   });

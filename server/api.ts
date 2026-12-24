@@ -1,7 +1,5 @@
 import {
   PALETTE_HEX,
-  RANK_IDS,
-  rankInfo,
   WISH_MAX,
   type AdminOverview,
   type AdminUser,
@@ -10,7 +8,6 @@ import {
   type BadgeId,
   type PublicSettings,
   type PublicWish,
-  type RankId,
   type SessionUser,
   type Shape,
 } from '../shared/types.ts';
@@ -36,7 +33,6 @@ interface UserRow {
   username: string;
   display_name: string;
   avatar: string | null;
-  rank: string;
   is_admin: number;
   banned_at: string | null;
   ban_reason: string | null;
@@ -52,7 +48,6 @@ interface WishRow {
   shape: string;
   badge: string;
   nickname: string | null;
-  rank: string;
   slot: number;
   spot_t: number | null;
   spot_angle: number | null;
@@ -143,10 +138,6 @@ function avatarUrl(discordId: string, avatar: string | null): string | null {
   return `https://cdn.discordapp.com/avatars/${discordId}/${avatar}.${ext}?size=128`;
 }
 
-function asRank(value: unknown): RankId {
-  return typeof value === 'string' && RANK_IDS.includes(value) ? (value as RankId) : 'recruit';
-}
-
 function sessionUser(row: UserRow): SessionUser {
   return {
     id: row.id,
@@ -154,7 +145,6 @@ function sessionUser(row: UserRow): SessionUser {
     nickname: row.display_name,
     username: row.username,
     avatarUrl: avatarUrl(row.discord_id, row.avatar),
-    rank: asRank(row.rank),
     isAdmin: row.is_admin === 1,
     banned: row.banned_at !== null,
     banReason: row.ban_reason,
@@ -168,7 +158,6 @@ function publicWish(row: WishRow): PublicWish {
     color: row.color,
     shape: row.shape as Shape,
     badge: (row.badge ?? 'none') as BadgeId,
-    rank: asRank(row.rank),
     slot: row.slot,
     spot:
       row.spot_t !== null && row.spot_angle !== null
@@ -213,8 +202,8 @@ async function createGuestUser(request: Request, env: Env): Promise<{ user: User
   const username = `guest_${hash.slice(0, 8)}`;
   const user = await first<UserRow>(
     env.getDatabase(),
-    `INSERT INTO users (discord_id, username, display_name, avatar, rank, is_admin, last_login_at)
-     VALUES (?, ?, 'Гость', NULL, 'guard', 0, ?)
+    `INSERT INTO users (discord_id, username, display_name, avatar, is_admin, last_login_at)
+     VALUES (?, ?, 'Гость', NULL, 0, ?)
      RETURNING *`,
     [discordId, username, new Date().toISOString()],
   );
@@ -328,7 +317,7 @@ function cleanText(value: string, max: number): string {
 function publicWishSelect(): string {
   return `SELECT w.id, w.user_id, w.text, w.color, w.shape, w.badge, w.nickname, w.slot, w.spot_t, w.spot_angle, w.hidden,
                  w.created_at, w.updated_at,
-                 u.display_name, u.username, u.avatar, u.discord_id, u.rank, u.banned_at
+                 u.display_name, u.username, u.avatar, u.discord_id, u.banned_at
           FROM wishes w JOIN users u ON u.id = w.user_id`;
 }
 
@@ -339,7 +328,7 @@ async function getOwnWishRow(env: Env, userId: number): Promise<WishRow | null> 
 function roomWishSelect(): string {
   return `SELECT w.id, w.user_id, w.text, w.color, w.shape, w.badge, w.nickname, w.id AS slot, w.spot_t, w.spot_angle, w.hidden,
                  w.updated_at,
-                 u.display_name, u.username, u.avatar, u.discord_id, u.rank, u.banned_at
+                 u.display_name, u.username, u.avatar, u.discord_id, u.banned_at
           FROM room_wishes w JOIN users u ON u.id = w.user_id`;
 }
 
@@ -424,20 +413,18 @@ async function upsertUser(
     username: string;
     displayName: string;
     avatar: string | null;
-    rank: RankId;
     isAdmin: boolean;
   },
 ): Promise<UserRow> {
   const now = new Date().toISOString();
   const row = await first<UserRow>(
     env.getDatabase(),
-    `INSERT INTO users (discord_id, username, display_name, avatar, rank, is_admin, last_login_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?)
+    `INSERT INTO users (discord_id, username, display_name, avatar, is_admin, last_login_at)
+     VALUES (?, ?, ?, ?, ?, ?)
      ON CONFLICT(discord_id) DO UPDATE SET
        username = excluded.username,
        display_name = excluded.display_name,
        avatar = excluded.avatar,
-       rank = excluded.rank,
        is_admin = excluded.is_admin,
        last_login_at = excluded.last_login_at
      RETURNING *`,
@@ -446,7 +433,6 @@ async function upsertUser(
       profile.username,
       profile.displayName,
       profile.avatar,
-      profile.rank,
       profile.isAdmin ? 1 : 0,
       now,
     ],
@@ -524,7 +510,6 @@ async function handleCallback(request: Request, env: Env, url: URL): Promise<Res
       // Prefer the member's server nickname inside our Discord guild over the global profile name.
       displayName: member.nick?.trim() || profile.global_name || profile.username,
       avatar: profile.avatar ?? null,
-      rank: 'guard',
       isAdmin,
     });
     const sessionCookie = await createSession(request, env, row.id);
@@ -543,7 +528,6 @@ async function handleDevLogin(request: Request, env: Env): Promise<Response> {
     username: string;
     displayName: string;
     avatar: null;
-    rank: RankId;
     isAdmin: boolean;
   };
   if (asParam === 'admin') {
@@ -552,17 +536,7 @@ async function handleDevLogin(request: Request, env: Env): Promise<Response> {
       username: 'admin',
       displayName: 'Админ',
       avatar: null,
-      rank: 'tsar',
       isAdmin: true,
-    };
-  } else if (RANK_IDS.includes(asParam)) {
-    profile = {
-      discordId: `dev-${asParam}`,
-      username: `demo_${asParam}`,
-      displayName: `Демо · ${rankInfo(asParam).label}`,
-      avatar: null,
-      rank: asParam as RankId,
-      isAdmin: false,
     };
   } else {
     profile = {
@@ -570,7 +544,6 @@ async function handleDevLogin(request: Request, env: Env): Promise<Response> {
       username: 'guest',
       displayName: 'Гость',
       avatar: null,
-      rank: 'guard',
       isAdmin: false,
     };
   }
@@ -692,7 +665,6 @@ async function handleAdminOverview(env: Env): Promise<Response> {
     color: row.color,
     shape: row.shape as Shape,
     badge: (row.badge ?? 'none') as BadgeId,
-    rank: asRank(row.rank),
     slot: row.slot,
     spot:
       row.spot_t !== null && row.spot_angle !== null
@@ -714,7 +686,6 @@ async function handleAdminOverview(env: Env): Promise<Response> {
     nickname: row.display_name,
     username: row.username,
     avatarUrl: avatarUrl(row.discord_id, row.avatar),
-    rank: asRank(row.rank),
     isAdmin: row.is_admin === 1,
     banned: row.banned_at !== null,
     banReason: row.ban_reason,

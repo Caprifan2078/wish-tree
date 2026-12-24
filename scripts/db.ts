@@ -1,17 +1,35 @@
 import { readdir, readFile } from 'node:fs/promises';
+import { resolve } from 'node:path';
+import { parseArgs } from 'node:util';
 import { first, statement, writeTransaction } from '../server/database.ts';
 import { localDatabase } from '../server/local-database.ts';
 import { tursoDatabase } from '../server/turso.ts';
 
-const [command, target, ...extra] = process.argv.slice(2);
-const migrate = command === 'migrate' && (target === undefined || target === '--target=remote');
-const seed = command === 'seed' && target === undefined;
-if (extra.length || (!migrate && !seed)) {
-  throw new Error('Use npm run db:migrate [-- --target=remote] or npm run db:seed');
+const [command, ...args] = process.argv.slice(2);
+const { values } = parseArgs({
+  args,
+  options: {
+    target: { type: 'string' },
+    'database-path': { type: 'string' },
+  },
+});
+const remote = values.target === 'remote';
+const localPath = values['database-path'];
+const migrate = command === 'migrate' && (values.target === undefined || remote) &&
+  (localPath === undefined || (!remote && localPath.trim() !== ''));
+const seed = command === 'seed' && args.length === 0;
+if (!migrate && !seed) {
+  throw new Error('Use npm run db:migrate [-- --database-path <path> | -- --target=remote] or npm run db:seed');
 }
 
-const db = target === '--target=remote' ? tursoDatabase() : localDatabase();
+const db = remote ? tursoDatabase() : localDatabase(localPath);
 try {
+  if (remote) {
+    const url = URL.parse(process.env.TURSO_DATABASE_URL ?? '');
+    if (url) console.log(`Remote database: ${url.host}`);
+  } else if (localPath) {
+    console.log(`Local database: ${resolve(localPath)}`);
+  }
   if (seed) {
     const sql = await readFile(new URL('../seed/dev-seed.sql', import.meta.url), 'utf8');
     await writeTransaction(db, (tx) => tx.executeMultiple(sql));
