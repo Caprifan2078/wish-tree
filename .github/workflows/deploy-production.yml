@@ -1,0 +1,57 @@
+name: Deploy Wish Tree to Vercel
+
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: vercel-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out the release commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v7.0.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+
+      - name: Build and deploy on Vercel
+        shell: bash
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID }}
+        run: |
+          set -euo pipefail
+          master_tip=$(git ls-remote --exit-code origin refs/heads/master | cut -f1)
+          if [[ "$master_tip" != "$GITHUB_SHA" ]]; then
+            echo "A newer commit is already on master. Skipping $GITHUB_SHA."
+            exit 0
+          fi
+
+          : "${VERCEL_TOKEN:?Set the project-scoped VERCEL_TOKEN repository secret}"
+          : "${VERCEL_PROJECT_ID:?Set the VERCEL_PROJECT_ID repository variable}"
+          project=$(curl --fail --silent --show-error --retry 3 \
+            --header "Authorization: Bearer $VERCEL_TOKEN" \
+            "https://api.vercel.com/v9/projects/$VERCEL_PROJECT_ID")
+          VERCEL_ORG_ID=$(jq -er '.accountId | select(type == "string" and length > 0)' <<< "$project")
+          export VERCEL_ORG_ID
+
+          release_dir=$(mktemp -d)
+          git archive "$GITHUB_SHA" | tar -x -C "$release_dir"
+          cd "$release_dir"
+          npx --yes vercel@69.10.0 deploy --yes --prod \
+            --meta "wishTreeUpstreamSha=$GITHUB_SHA"
