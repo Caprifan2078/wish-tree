@@ -171,6 +171,80 @@ test("OAuth keeps the canonical callback, role checks and separate HTTPS cookies
   expect((await request("/api/admin/overview", sessionWithBothRoles)).status).toBe(401);
 });
 
+test("admin can move an ornament on the tree and reset it", async () => {
+  const user = await db.execute(
+    "INSERT INTO users (discord_id, username, display_name) VALUES ('spot-target', 'spot-user', 'Тестовый Автор')",
+  );
+  const userId = Number(user.lastInsertRowid);
+  const wish = await db.execute({
+    sql: "INSERT INTO wishes (user_id, text, color, shape, slot) VALUES (?, ?, ?, ?, ?)",
+    args: [userId, "Проверка места", "#f6c453", "ball", 9001],
+  });
+  const wishId = Number(wish.lastInsertRowid);
+  const base = "http://127.0.0.1:5173";
+  const config = {
+    ...authConfig({ DEV_AUTH: "1", APP_ORIGIN: base }, true),
+    getDatabase: () => db,
+  };
+  const login = async (as: "admin" | "guest") => {
+    const res = await handleRequest(new Request(`${base}/api/auth/dev?as=${as}&next=/admin`), config);
+    expect(res.status).toBe(302);
+    return res.headers.getSetCookie()[0].split(";")[0];
+  };
+  const adminCookie = await login("admin");
+  const put = (cookie: string | null, body: unknown, origin = base) =>
+    handleRequest(
+      new Request(`${base}/api/admin/wishes/${wishId}/spot`, {
+        method: "PUT",
+        headers: { Origin: origin, ...(cookie ? { Cookie: cookie } : {}) },
+        body: JSON.stringify(body),
+      }),
+      config,
+    );
+
+  expect((await put(null, { spot: null })).status).toBe(401);
+  expect((await put(await login("guest"), { spot: { t: 0.5, angle: 0 } })).status).toBe(403);
+  expect((await put(adminCookie, { spot: null }, "https://evil.example")).status).toBe(403);
+  expect((await put(adminCookie, {})).status).toBe(400);
+  expect((await put(adminCookie, { spot: { t: 1.5, angle: 0 } })).status).toBe(400);
+
+  const saved = await put(adminCookie, { spot: { t: 0.25, angle: 7.5 } });
+  expect(saved.status).toBe(200);
+  const savedBody = await saved.json();
+  expect(savedBody.ok).toBe(true);
+  expect(savedBody.spot.t).toBe(0.25);
+  expect(savedBody.spot.angle).toBeCloseTo(7.5 - Math.PI * 2);
+
+  const row = await db.execute({
+    sql: "SELECT spot_t, spot_angle FROM wishes WHERE id = ?",
+    args: [wishId],
+  });
+  expect(Number(row.rows[0].spot_t)).toBe(0.25);
+  expect(Number(row.rows[0].spot_angle)).toBeCloseTo(7.5 - Math.PI * 2);
+  const audit = await db.execute(
+    "SELECT target FROM audit_log WHERE action = 'wish.spot' ORDER BY id DESC LIMIT 1",
+  );
+  expect(audit.rows[0].target).toBe(`wish#${wishId}`);
+
+  expect((await put(adminCookie, { spot: null })).status).toBe(200);
+  const reset = await db.execute({
+    sql: "SELECT spot_t, spot_angle FROM wishes WHERE id = ?",
+    args: [wishId],
+  });
+  expect(reset.rows[0].spot_t).toBeNull();
+  expect(reset.rows[0].spot_angle).toBeNull();
+
+  const missing = await handleRequest(
+    new Request(`${base}/api/admin/wishes/999999/spot`, {
+      method: "PUT",
+      headers: { Origin: base, Cookie: adminCookie },
+      body: JSON.stringify({ spot: null }),
+    }),
+    config,
+  );
+  expect(missing.status).toBe(404);
+});
+
 test("a failed SQL script rolls back its schema changes", async () => {
   await expect(writeTransaction(db, (tx) => tx.executeMultiple("CREATE TABLE incomplete_migration (id INTEGER); INSERT INTO missing_table VALUES (1);"))).rejects.toThrow();
   const result = await db.execute("SELECT name FROM sqlite_schema WHERE name = 'incomplete_migration'");

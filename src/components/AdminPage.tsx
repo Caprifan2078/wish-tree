@@ -6,11 +6,14 @@ import {
   type AdminWish,
   type AuditEntry,
   type Bootstrap,
+  type WishSpot,
 } from '../../shared/types';
+import { defaultSpotForSlot } from '../../shared/placement';
 import { api, ApiError } from '../lib/api';
 import { downloadWishArchive } from '../lib/exportHtml';
 import { download3DWishArchive } from '../lib/export3d';
 import Avatar from './Avatar';
+import SpotPicker from './SpotPicker';
 
 type Tab = 'wishes' | 'users' | 'settings' | 'audit';
 
@@ -18,6 +21,7 @@ const AUDIT_LABELS: Record<string, string> = {
   'wish.hide': 'скрыл(а) пожелание',
   'wish.unhide': 'вернул(а) пожелание',
   'wish.delete': 'удалил(а) пожелание',
+  'wish.spot': 'переместил(а) игрушку',
   'user.ban': 'забанил(а) пользователя',
   'user.unban': 'разбанил(а) пользователя',
   'settings.update': 'изменил(а) настройки',
@@ -41,6 +45,7 @@ function actionIcon(entry: AuditEntry): string {
   if (entry.action === 'wish.delete') return '🗑';
   if (entry.action === 'wish.hide') return '🙈';
   if (entry.action === 'wish.unhide') return '👁';
+  if (entry.action === 'wish.spot') return '📍';
   if (entry.action === 'user.ban') return '⛔';
   if (entry.action === 'user.unban') return '✅';
   return '⚙️';
@@ -61,6 +66,8 @@ export default function AdminPage() {
   const [exporting, setExporting] = useState(false);
   const [exporting3d, setExporting3d] = useState(false);
   const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null);
+  const [spotTarget, setSpotTarget] = useState<AdminWish | null>(null);
+  const [spotDraft, setSpotDraft] = useState<WishSpot | null>(null);
   const [banTarget, setBanTarget] = useState<AdminUser | null>(null);
   const [banReason, setBanReason] = useState('');
   const [announcement, setAnnouncement] = useState('');
@@ -243,6 +250,26 @@ export default function AdminPage() {
       `delete-${wish.id}`,
       () => api(`/api/admin/wishes/${wish.id}`, { method: 'DELETE' }),
       'Пожелание удалено навсегда',
+    );
+  };
+
+  const openSpot = (wish: AdminWish) => {
+    setSpotTarget(wish);
+    setSpotDraft(wish.spot);
+  };
+
+  const submitSpot = async () => {
+    if (!spotTarget) return;
+    const target = spotTarget;
+    setSpotTarget(null);
+    await act(
+      `spot-${target.id}`,
+      () =>
+        api(`/api/admin/wishes/${target.id}/spot`, {
+          method: 'PUT',
+          body: JSON.stringify({ spot: spotDraft }),
+        }),
+      'Место игрушки обновлено',
     );
   };
 
@@ -466,6 +493,13 @@ export default function AdminPage() {
                           <div className="row-actions">
                             <button
                               className="btn btn-ghost btn-tiny"
+                              onClick={() => openSpot(wish)}
+                              disabled={busyKey === `spot-${wish.id}`}
+                            >
+                              Место
+                            </button>
+                            <button
+                              className="btn btn-ghost btn-tiny"
                               onClick={() => setHide(wish)}
                               disabled={busyKey === `hide-${wish.id}`}
                             >
@@ -656,6 +690,58 @@ export default function AdminPage() {
           </section>
         )}
       </div>
+
+      {spotTarget && (
+        <div
+          className="modal-backdrop"
+          onMouseDown={(e) => e.target === e.currentTarget && setSpotTarget(null)}
+        >
+          <div
+            className="wish-modal spot-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Место игрушки на ёлке"
+          >
+            <h2 className="modal-title">Место игрушки</h2>
+            <p className="modal-sub">
+              {spotTarget.nickname}: «{spotTarget.text.slice(0, 90)}
+              {spotTarget.text.length > 90 ? '…' : ''}»
+            </p>
+            <div className="field-label spot-label">
+              Место на ёлке
+              <span className="spot-label-hint">перетащи шарик туда, куда хочется</span>
+            </div>
+            <SpotPicker
+              value={spotDraft}
+              preview={defaultSpotForSlot(spotTarget.slot)}
+              onChange={setSpotDraft}
+              color={spotTarget.color}
+              shape={spotTarget.shape}
+              badgeImage={badgeInfo(spotTarget.badge).image ?? null}
+            />
+            <div className="modal-actions">
+              <button
+                className="btn btn-ghost btn-tiny"
+                onClick={() => setSpotDraft(null)}
+                disabled={spotDraft === null}
+              >
+                По умолчанию
+              </button>
+              <span className="flex-spacer" />
+              <button className="btn btn-ghost" onClick={() => setSpotTarget(null)}>
+                Отмена
+              </button>
+              <button
+                className="btn btn-primary"
+                onClick={() => void submitSpot()}
+                disabled={busyKey === `spot-${spotTarget.id}`}
+              >
+                {busyKey === `spot-${spotTarget.id}` ? 'Сохраняю…' : 'Сохранить место'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {banTarget && (
         <div

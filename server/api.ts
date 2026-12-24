@@ -11,7 +11,7 @@ import {
   type SessionUser,
   type Shape,
 } from '../shared/types.ts';
-import { validateWishInput } from '../shared/wish.ts';
+import { validateSpot, validateWishInput } from '../shared/wish.ts';
 import type { Client } from '@libsql/client/web';
 import { isLoopbackHost, type authConfig } from './config.ts';
 import { all, first, statement, writeTransaction } from './database.ts';
@@ -709,6 +709,38 @@ async function handleAdminHide(
   });
 }
 
+async function handleAdminSpot(
+  env: Env,
+  actor: UserRow,
+  wishId: number,
+  request: Request,
+): Promise<Response> {
+  const body = await readJson(request);
+  if (!body || !Object.hasOwn(body, 'spot')) {
+    return json({ error: 'Укажи spot' }, 400);
+  }
+  const parsed = validateSpot(body.spot);
+  if (!parsed.ok) return json({ error: parsed.error }, 400);
+  const spot = parsed.value;
+  return writeTransaction(env.getDatabase(), async (tx) => {
+    const wish = await first<WishRow>(tx, `${publicWishSelect()} WHERE w.id = ?`, [wishId]);
+    if (!wish) return json({ error: 'Пожелание не найдено' }, 404);
+    await tx.execute(statement(
+      `UPDATE wishes SET spot_t = ?, spot_angle = ?, updated_at = datetime('now') WHERE id = ?`,
+      spot ? spot.t : null,
+      spot ? spot.angle : null,
+      wishId,
+    ));
+    await tx.execute(auditEntry(
+      actorName(actor),
+      'wish.spot',
+      `wish#${wishId}`,
+      `${wish.display_name}: ${spot ? `t=${spot.t.toFixed(2)}, angle=${spot.angle.toFixed(2)}` : 'место по умолчанию'}`,
+    ));
+    return json({ ok: true, spot });
+  });
+}
+
 async function handleAdminDelete(
   env: Env,
   actor: UserRow,
@@ -845,9 +877,10 @@ async function handleApi(request: Request, env: Env, url: URL): Promise<Response
     const overview = path === '/api/admin/overview' && method === 'GET';
     const settings = path === '/api/admin/settings' && method === 'PUT';
     const hide = method === 'POST' && path.match(/^\/api\/admin\/wishes\/(\d+)\/hide$/);
+    const spot = method === 'PUT' && path.match(/^\/api\/admin\/wishes\/(\d+)\/spot$/);
     const wish = method === 'DELETE' && path.match(/^\/api\/admin\/wishes\/(\d+)$/);
     const ban = method === 'POST' && path.match(/^\/api\/admin\/users\/(\d+)\/ban$/);
-    if (!overview && !settings && !hide && !wish && !ban) return json({ error: 'Не найдено' }, 404);
+    if (!overview && !settings && !hide && !spot && !wish && !ban) return json({ error: 'Не найдено' }, 404);
     if (!checkOrigin(request, env)) return json({ error: 'Forbidden' }, 403);
     if (!auth) return json({ error: 'Нужно войти через Discord' }, 401);
     if (!hasAdminAccess(auth.user, env)) return json({ error: 'Недостаточно прав' }, 403);
@@ -856,6 +889,7 @@ async function handleApi(request: Request, env: Env, url: URL): Promise<Response
     if (overview) return handleAdminOverview(env);
     if (settings) return handleAdminSettings(request, env, actor);
     if (hide) return handleAdminHide(env, actor, Number(hide[1]), request);
+    if (spot) return handleAdminSpot(env, actor, Number(spot[1]), request);
     if (wish) return handleAdminDelete(env, actor, Number(wish[1]));
     if (ban) return handleAdminBan(env, actor, Number(ban[1]), request);
   }

@@ -12,9 +12,10 @@ import {
   type Shape,
   type WishSpot,
 } from '../../shared/types';
-import { charCount, normalizeAngle, validateWishInput } from '../../shared/wish';
+import { charCount, validateWishInput } from '../../shared/wish';
 import { defaultSpotForSlot } from '../../shared/placement';
 import { api } from '../lib/api';
+import SpotPicker from './SpotPicker';
 
 interface WishModalProps {
   myWish: PublicWish | null;
@@ -25,43 +26,6 @@ interface WishModalProps {
   onClose: () => void;
   onSaved: (wish: PublicWish) => void;
   onDeleted: () => void;
-}
-
-const SPOT_TOP = 18;
-const SPOT_BOTTOM = 208;
-const SPOT_TIERS = [
-  { top: 146, bottom: 208, half: 84, fill: '#14513a' },
-  { top: 108, bottom: 168, half: 68, fill: '#196246' },
-  { top: 74, bottom: 130, half: 52, fill: '#1f7453' },
-  { top: 44, bottom: 94, half: 36, fill: '#268560' },
-  { top: 18, bottom: 60, half: 22, fill: '#2f966e' },
-];
-
-function spotHalfWidth(y: number): number {
-  let w = 0;
-  for (const tier of SPOT_TIERS) {
-    if (y >= tier.top && y <= tier.bottom) {
-      w = Math.max(w, tier.half * ((y - tier.top) / (tier.bottom - tier.top)));
-    }
-  }
-  return Math.max(w, 3);
-}
-
-function spotToPoint(spot: WishSpot): { x: number; y: number } {
-  const t = Math.max(0, Math.min(1, spot.t));
-  const y = SPOT_BOTTOM - t * (SPOT_BOTTOM - SPOT_TOP);
-  const x = 180 + Math.cos(spot.angle) * spotHalfWidth(y) * 0.86;
-  return { x, y };
-}
-
-function markerStarPoints(outer = 16, inner = 7): string {
-  const pts: string[] = [];
-  for (let i = 0; i < 10; i++) {
-    const r = i % 2 === 0 ? outer : inner;
-    const a = -Math.PI / 2 + (i * Math.PI) / 5;
-    pts.push(`${(Math.cos(a) * r).toFixed(2)},${(Math.sin(a) * r).toFixed(2)}`);
-  }
-  return pts.join(' ');
 }
 
 export default function WishModal({
@@ -82,13 +46,10 @@ export default function WishModal({
   const [shape, setShape] = useState<Shape>(myWish?.shape ?? 'ball');
   const [badge, setBadge] = useState<BadgeId>(myWish?.badge ?? 'none');
   const [spot, setSpot] = useState<WishSpot | null>(myWish?.spot ?? null);
-  const [draggingSpot, setDraggingSpot] = useState(false);
-  const draggingSpotRef = useRef(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
-  const spotSvgRef = useRef<SVGSVGElement>(null);
 
   const length = useMemo(() => charCount(text.trim()), [text]);
   const over = length > WISH_MAX;
@@ -127,24 +88,7 @@ export default function WishModal({
     }
   };
 
-  const moveSpotFromPointer = (clientX: number, clientY: number) => {
-    const svg = spotSvgRef.current;
-    if (!svg) return;
-    const rect = svg.getBoundingClientRect();
-    if (rect.width <= 0 || rect.height <= 0) return;
-    const px = ((clientX - rect.left) / rect.width) * 360;
-    const py = ((clientY - rect.top) / rect.height) * 240;
-    const t = Math.max(0, Math.min(1, (SPOT_BOTTOM - py) / (SPOT_BOTTOM - SPOT_TOP)));
-    const y = SPOT_BOTTOM - t * (SPOT_BOTTOM - SPOT_TOP);
-    const half = spotHalfWidth(y) * 0.86;
-    const f = Math.max(-1, Math.min(1, (px - 180) / half));
-    // Keep the ornament on the visible front half of the tree.
-    const angle = normalizeAngle(Math.PI / 2 - f * Math.PI * 0.46);
-    setSpot({ t, angle });
-  };
-
   const previewSpot = spot ?? defaultSpotForSlot(myWish?.slot ?? slot ?? 0);
-  const marker = spotToPoint(previewSpot);
   const chosenBadge = badgeInfo(badge);
   const outfitLocked = badge !== 'none';
 
@@ -331,149 +275,14 @@ export default function WishModal({
           Место на ёлке
           <span className="spot-label-hint">перетащи шарик туда, куда хочется</span>
         </div>
-        <div className="spot-picker">
-          <svg
-            ref={spotSvgRef}
-            className={`spot-svg ${draggingSpot ? 'is-dragging' : ''}`}
-            viewBox="0 0 360 240"
-            role="img"
-            aria-label="Выбери место для игрушки на ёлке"
-            onPointerDown={(e) => {
-              e.preventDefault();
-              try {
-                e.currentTarget.setPointerCapture(e.pointerId);
-              } catch {
-                /* synthetic or cancelled pointer */
-              }
-              draggingSpotRef.current = true;
-              setDraggingSpot(true);
-              moveSpotFromPointer(e.clientX, e.clientY);
-            }}
-            onPointerMove={(e) => {
-              if (!draggingSpotRef.current) return;
-              moveSpotFromPointer(e.clientX, e.clientY);
-            }}
-            onPointerUp={(e) => {
-              try {
-                if (e.currentTarget.hasPointerCapture(e.pointerId)) {
-                  e.currentTarget.releasePointerCapture(e.pointerId);
-                }
-              } catch {
-                /* pointer capture was not acquired */
-              }
-              draggingSpotRef.current = false;
-              setDraggingSpot(false);
-            }}
-            onPointerCancel={() => {
-              draggingSpotRef.current = false;
-              setDraggingSpot(false);
-            }}
-          >
-            <defs>
-              <linearGradient id="spotBg" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="#0b1730" />
-                <stop offset="100%" stopColor="#13213f" />
-              </linearGradient>
-              <radialGradient id="spotGlow">
-                <stop offset="0%" stopColor="#ffe3a0" stopOpacity="0.75" />
-                <stop offset="100%" stopColor="#ffe3a0" stopOpacity="0" />
-              </radialGradient>
-            </defs>
-            <rect x="0" y="0" width="360" height="240" rx="14" fill="url(#spotBg)" />
-            {[
-              [28, 30, 1.4],
-              [330, 44, 1.1],
-              [306, 190, 1.5],
-              [48, 186, 1.2],
-              [70, 76, 1],
-              [292, 96, 1.1],
-              [154, 196, 1.2],
-              [210, 88, 1],
-            ].map(([x, y, r], i) => (
-              <circle key={i} cx={x} cy={y} r={r} fill="#dbe8ff" opacity={0.65} />
-            ))}
-            <ellipse cx="180" cy="216" rx="95" ry="16" fill="#060c1a" opacity="0.6" />
-            <rect x="169" y="198" width="22" height="24" rx="4" fill="#5a351c" />
-            <polygon points="180,8 188,42 172,42" fill="#f6c453" />
-            <polygon
-              points="180,8 188,42 180,42"
-              fill="#fff2bd"
-            />
-            {SPOT_TIERS.map((tier, i) => (
-              <polygon
-                key={i}
-                points={`180,${tier.top} ${180 - tier.half},${tier.bottom} ${180 + tier.half},${tier.bottom}`}
-                fill={tier.fill}
-                stroke="#0b3224"
-                strokeWidth="2"
-                strokeLinejoin="round"
-              />
-            ))}
-            {/* snow sprigs */}
-            {[
-              [122, 194, 5],
-              [144, 172, 4],
-              [228, 186, 5],
-              [246, 152, 4],
-              [156, 124, 3.5],
-              [214, 112, 3.5],
-              [164, 78, 3],
-              [202, 66, 3],
-              [176, 40, 2.5],
-              [90, 90, 1.6],
-              [66, 126, 1.4],
-              [284, 76, 1.6],
-              [300, 120, 1.4],
-              [40, 152, 1.2],
-              [326, 158, 1.2],
-            ].map(([x, y, r], i) => (
-              <circle key={i} cx={x} cy={y} r={r} fill="#f6c453" opacity={0.85} />
-            ))}
-            <g transform={`translate(${marker.x} ${marker.y})`} pointerEvents="none">
-              <circle r="26" fill="url(#spotGlow)" />
-              <line x1="0" y1="-27" x2="0" y2="-16" stroke="#f6c453" strokeWidth="2" />
-              {chosenBadge.image ? (
-                <image
-                  href={chosenBadge.image}
-                  x="-16"
-                  y="-16"
-                  width="32"
-                  height="32"
-                  preserveAspectRatio="xMidYMid meet"
-                />
-              ) : shape === 'star' ? (
-                <polygon
-                  points={markerStarPoints(17, 7.4)}
-                  fill={color}
-                  stroke="#fff3c4"
-                  strokeWidth="2"
-                  strokeLinejoin="round"
-                />
-              ) : shape === 'crystal' ? (
-                <g>
-                  <polygon
-                    points="0,-17 11,0 0,17 -11,0"
-                    fill={color}
-                    stroke="#fff3c4"
-                    strokeWidth="2"
-                    strokeLinejoin="round"
-                  />
-                  <polygon points="0,-17 11,0 0,0 -11,0" fill="#ffffff" opacity="0.28" />
-                </g>
-              ) : (
-                <g>
-                  <circle r="13" fill={color} stroke="#fff3c4" strokeWidth="2.2" />
-                  <ellipse cx="-4" cy="-4" rx="4" ry="2.6" fill="#ffffff" opacity="0.55" />
-                </g>
-              )}
-            </g>
-          </svg>
-          <div className="spot-meta">
-            <span className="spot-status">
-              {spot ? 'Место выбрано — можно ещё подвинуть' : 'Перетащи игрушку в удобное место'}
-            </span>
-          </div>
-        </div>
+        <SpotPicker
+          value={spot}
+          preview={previewSpot}
+          onChange={setSpot}
+          color={color}
+          shape={shape}
+          badgeImage={chosenBadge.image}
+        />
 
         {error && <div className="form-error">{error}</div>}
 

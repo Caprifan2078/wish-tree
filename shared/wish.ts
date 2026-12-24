@@ -41,7 +41,7 @@ export function normalizeAngle(angle: number): number {
   return ((angle % twoPi) + twoPi) % twoPi;
 }
 
-function validateSpot(
+export function validateSpot(
   raw: unknown,
 ): { ok: true; value: WishSpot | null } | { ok: false; error: string } {
   if (raw === undefined || raw === null) return { ok: true, value: null };

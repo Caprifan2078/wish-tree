@@ -318,10 +318,19 @@ function HomePage() {
 
       <NewYearCountdown />
 
-      {settings.announcement && (
-        <div className="announcement" role="status">
-          <span className="announcement-star">✦</span>
-          {settings.announcement}
+      {(settings.announcement || (scene === 'square' && data.wishes.length === 0)) && (
+        <div className="top-notices">
+          {settings.announcement && (
+            <div className="announcement" role="status">
+              <span className="announcement-star">✦</span>
+              {settings.announcement}
+            </div>
+          )}
+          {scene === 'square' && data.wishes.length === 0 && (
+            <div className="empty-hint">
+              <span>На ёлке пока ни одной игрушки — стань первым!</span>
+            </div>
+          )}
         </div>
       )}
 
@@ -417,12 +426,6 @@ function HomePage() {
             )}
           </div>
         </aside>
-      )}
-
-      {scene === 'square' && data.wishes.length === 0 && (
-        <div className="empty-hint">
-          <span>На ёлке пока ни одной игрушки — стань первым!</span>
-        </div>
       )}
 
       {modalOpen && user && canWrite && (

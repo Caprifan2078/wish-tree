@@ -3029,3 +3029,48 @@ button:disabled {
   .ny-countdown { top: 62px; font-size: 12px; padding: 6px 12px; }
   .ny-countdown-label { display: none; }
 }
+
+/* Top notices: announcement and empty-tree hint flow with a real gap */
+.top-notices {
+  position: absolute;
+  top: 112px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 18;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  width: min(680px, calc(100vw - 32px));
+  pointer-events: none;
+}
+.top-notices .announcement,
+.top-notices .empty-hint {
+  position: static;
+  top: auto;
+  left: auto;
+  transform: none;
+  max-width: 100%;
+}
+.top-notices .announcement {
+  width: fit-content;
+}
+.top-notices .empty-hint {
+  white-space: normal;
+  text-align: center;
+}
+.top-notices:has(.announcement) ~ .toast {
+  top: 168px;
+}
+@media (max-width: 760px) {
+  .top-notices {
+    top: 144px;
+    width: calc(100vw - 32px);
+  }
+  .top-notices:has(.announcement) ~ .toast {
+    top: 208px;
+  }
+}
+.spot-modal {
+  width: min(470px, 100%);
+}
