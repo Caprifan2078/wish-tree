@@ -1,0 +1,13 @@
+# Локальная разработка без Discord. НЕ используй DEV_AUTH=1 в продакшене!
+DEV_AUTH=1
+
+# Для реального входа через Discord (можно проверить и локально):
+# redirect URI в Discord Developer Portal: http://localhost:8787/api/auth/callback
+# Прод: https://wish-tree.tsar-wish-tree.workers.dev/api/auth/callback
+DISCORD_CLIENT_ID=
+DISCORD_CLIENT_SECRET=
+DISCORD_GUILD_ID=1054855477349056592
+# Список Discord ID администраторов через запятую (необязательно, если задан ADMIN_ROLE_ID)
+ADMIN_DISCORD_IDS=778156507786903552
+# Роль администратора на сервере (необязательно)
+ADMIN_ROLE_ID=
