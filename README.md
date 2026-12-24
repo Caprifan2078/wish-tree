@@ -45,7 +45,7 @@ npm run offline3d -- http://localhost:4173 wish-tree-3d-offline.html
 ## Развёртывание на Vercel и Turso
 
 1. Создай пустую базу `wish-tree` в Turso Cloud Free и отдельную базу для Preview. Получи URL каждой базы и токен с правами чтения и записи. [Создание базы и команды Turso CLI](https://docs.turso.tech/cli/db/create)
-2. В окружении терминала задай `TURSO_DATABASE_URL` и `TURSO_AUTH_TOKEN` для выбранной базы и запусти `npm run db:migrate -- --target=remote`. Повтори для второй базы. Миграции применяются по имени файла и помечаются в `schema_migrations` в той же транзакции. Выполняй этот шаг до выкладки зависимого кода. Для локальных демо-данных используй `npm run db:seed`.
+2. В окружении терминала задай `TURSO_DATABASE_URL` и `TURSO_AUTH_TOKEN` для Production и запусти `npm run db:migrate:production`. Команда сохранит дамп в `dumps/` перед миграцией. Затем задай переменные для Preview и запусти `npm run db:migrate -- --target=remote`. Миграции применяются по имени файла и помечаются в `schema_migrations` в той же транзакции. Выполняй этот шаг до выкладки зависимого кода. Для локальных демо-данных используй `npm run db:seed`.
 3. Подключи репозиторий к одному проекту Vercel Hobby для личного или некоммерческого использования. До первой выкладки укажи согласованную ветку для Production и настрой серверные переменные отдельно для Preview и Production. Используй разные URL базы и токены. Vercel получает Node.js 24.x из `package.json`, а команды сборки, маршруты и заголовки из `vercel.json`. [Vercel Hobby](https://vercel.com/docs/plans/hobby) · [Переменные окружения Vercel](https://vercel.com/docs/environment-variables)
 4. Проверь Preview, затем выложи на Production. Открой `/` и `/admin` напрямую, проверь `/api/health`, `/api/bootstrap`, JSON 404 у неизвестного пути и у `/api/auth/dev`, обе сцены, текстуры и экспорты. Стабильный адрес проекта вида `https://<проект>.vercel.app` подходит для первого публичного теста. Проверочное пожелание должно остаться после повторного деплоя с той же базой. [Vite на Vercel](https://vercel.com/docs/frameworks/frontend/vite)
 
@@ -61,6 +61,8 @@ npm run offline3d -- http://localhost:4173 wish-tree-3d-offline.html
 | `LOCAL_DATABASE_PATH` и `DEV_AUTH`                               | Локальный путь к SQLite и переключатель демо-входа. Демо-вход доступен только при `DEV_AUTH=1` через локальную точку запуска.                                                               |
 
 В Discord Developer Portal зарегистрируй точный redirect URI `${APP_ORIGIN}/api/auth/callback`. При начале входа через другой адрес приложение сначала перенаправит пользователя на канонический хост. Discord проверяет членство на сервере через scope `guilds.members.read`. Сессия живёт семь дней, а бан отзывает сессии пользователя. [Discord OAuth2](https://docs.discord.com/developers/topics/oauth2)
+
+При каждом входе через Discord сайт сверяет роли пользователя с `ADMIN_ROLE_IDS` и обновляет доступ к админке. Локально правки `.env` подхватываются при следующем входе. Изменения переменных окружения в Vercel вступают в силу после нового деплоя. [Переменные окружения Vercel](https://vercel.com/docs/environment-variables/managing-environment-variables)
 
 ### Внешний домен
 

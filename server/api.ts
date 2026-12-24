@@ -26,6 +26,7 @@ const STATE_COOKIE = 'wt_oauth_state';
 const NEXT_COOKIE = 'wt_oauth_next';
 const SESSION_TTL_DAYS = 7;
 const DISCORD_API = 'https://discord.com/api/v10';
+const DISCORD_UNKNOWN_MEMBER = 10007;
 
 interface UserRow {
   id: number;
@@ -138,14 +139,18 @@ function avatarUrl(discordId: string, avatar: string | null): string | null {
   return `https://cdn.discordapp.com/avatars/${discordId}/${avatar}.${ext}?size=128`;
 }
 
-function sessionUser(row: UserRow): SessionUser {
+function hasAdminAccess(user: UserRow, env: Env): boolean {
+  return user.is_admin === 1 && (user.discord_id !== 'dev-admin' || env.devAuth);
+}
+
+function sessionUser(row: UserRow, env: Env): SessionUser {
   return {
     id: row.id,
     discordId: row.discord_id,
     nickname: row.display_name,
     username: row.username,
     avatarUrl: avatarUrl(row.discord_id, row.avatar),
-    isAdmin: row.is_admin === 1,
+    isAdmin: hasAdminAccess(row, env),
     banned: row.banned_at !== null,
     banReason: row.ban_reason,
   };
@@ -220,14 +225,36 @@ function withSetCookie(response: Response, setCookie: string): Response {
 async function createSession(
   request: Request,
   env: Env,
-  userId: number,
+  profile: {
+    discordId: string;
+    username: string;
+    displayName: string;
+    avatar: string | null;
+    isAdmin: boolean;
+  },
 ): Promise<string> {
   const token = randomToken(32);
   const tokenHash = await sha256Hex(token);
-  const expiresAt = new Date(Date.now() + SESSION_TTL_DAYS * 86400_000).toISOString();
+  const now = new Date();
+  const expiresAt = new Date(now.getTime() + SESSION_TTL_DAYS * 86400_000).toISOString();
   await env.getDatabase().batch([
-    statement('DELETE FROM sessions WHERE expires_at <= ?', new Date().toISOString()),
-    statement('INSERT INTO sessions (token_hash, user_id, expires_at) VALUES (?, ?, ?)', tokenHash, userId, expiresAt),
+    statement(
+      `INSERT INTO users (discord_id, username, display_name, avatar, is_admin, last_login_at)
+       VALUES (?, ?, ?, ?, ?, ?)
+       ON CONFLICT(discord_id) DO UPDATE SET
+         username = excluded.username,
+         display_name = excluded.display_name,
+         avatar = excluded.avatar,
+         is_admin = excluded.is_admin,
+         last_login_at = excluded.last_login_at`,
+      profile.discordId, profile.username, profile.displayName, profile.avatar, profile.isAdmin ? 1 : 0, now.toISOString(),
+    ),
+    statement('DELETE FROM sessions WHERE expires_at <= ?', now.toISOString()),
+    statement(
+      `INSERT INTO sessions (token_hash, user_id, expires_at)
+       SELECT ?, id, ? FROM users WHERE discord_id = ?`,
+      tokenHash, expiresAt, profile.discordId,
+    ),
   ], 'write');
   return cookieString(request, SESSION_COOKIE, token, {
     maxAge: SESSION_TTL_DAYS * 86400,
@@ -364,7 +391,7 @@ async function handleBootstrap(request: Request, env: Env, auth: { user: UserRow
     settings: PublicSettings;
     stats: { wishes: number; people: number };
   } = {
-    user: auth ? sessionUser(auth.user) : null,
+    user: auth ? sessionUser(auth.user, env) : null,
     devMode: env.devAuth && isLoopbackHost(new URL(request.url).hostname),
     loginEnabled:
       env.discordOAuthEnabled &&
@@ -399,50 +426,18 @@ function handleLogin(request: Request, env: Env, url: URL): Response {
     scope: 'identify guilds.members.read',
     state,
   });
-  const cookies = [cookieString(request, STATE_COOKIE, state, { maxAge: 600 })];
-  if (safeNext) {
-    cookies.push(cookieString(request, NEXT_COOKIE, safeNext, { maxAge: 600 }));
-  }
+  const cookies = [
+    cookieString(request, STATE_COOKIE, state, { maxAge: 600 }),
+    cookieString(request, NEXT_COOKIE, safeNext ?? '', { maxAge: safeNext ? 600 : 0 }),
+  ];
   return redirect(`https://discord.com/oauth2/authorize?${params.toString()}`, cookies);
 }
 
-async function upsertUser(
-  env: Env,
-  profile: {
-    discordId: string;
-    username: string;
-    displayName: string;
-    avatar: string | null;
-    isAdmin: boolean;
-  },
-): Promise<UserRow> {
-  const now = new Date().toISOString();
-  const row = await first<UserRow>(
-    env.getDatabase(),
-    `INSERT INTO users (discord_id, username, display_name, avatar, is_admin, last_login_at)
-     VALUES (?, ?, ?, ?, ?, ?)
-     ON CONFLICT(discord_id) DO UPDATE SET
-       username = excluded.username,
-       display_name = excluded.display_name,
-       avatar = excluded.avatar,
-       is_admin = excluded.is_admin,
-       last_login_at = excluded.last_login_at
-     RETURNING *`,
-    [
-      profile.discordId,
-      profile.username,
-      profile.displayName,
-      profile.avatar,
-      profile.isAdmin ? 1 : 0,
-      now,
-    ],
-  );
-  if (!row) throw new Error('Failed to upsert user');
-  return row;
-}
-
-function parseRoleIds(value = ''): string[] {
-  return value.split(',').map((id) => id.trim()).filter(Boolean);
+async function revokeDiscordAccess(env: Env, discordId: string): Promise<void> {
+  await env.getDatabase().batch([
+    statement('UPDATE users SET is_admin = 0 WHERE discord_id = ?', discordId),
+    statement('DELETE FROM sessions WHERE user_id = (SELECT id FROM users WHERE discord_id = ?)', discordId),
+  ], 'write');
 }
 
 async function handleCallback(request: Request, env: Env, url: URL): Promise<Response> {
@@ -484,9 +479,9 @@ async function handleCallback(request: Request, env: Env, url: URL): Promise<Res
     const authHeaders = { Authorization: `Bearer ${accessToken}` };
     const [userRes, memberRes] = await Promise.all([
       fetch(`${DISCORD_API}/users/@me`, { headers: authHeaders }),
-      fetch(`${DISCORD_API}/users/@me/guilds/${guildId}/member`, { headers: authHeaders }),
+      fetch(`${DISCORD_API}/users/@me/guilds/${guildId}/member`, { headers: authHeaders, cache: 'no-store' }),
     ]);
-    if (!userRes.ok || !memberRes.ok) return redirect('/?auth=denied', clearOAuth);
+    if (!userRes.ok) return redirect('/?auth=denied', clearOAuth);
 
     const profile = (await userRes.json()) as {
       id: string;
@@ -494,25 +489,30 @@ async function handleCallback(request: Request, env: Env, url: URL): Promise<Res
       global_name?: string | null;
       avatar?: string | null;
     };
+    if (!memberRes.ok) {
+      if (memberRes.status === 404) {
+        const error: unknown = await memberRes.json().catch(() => null);
+        if (error && typeof error === 'object' && 'code' in error && error.code === DISCORD_UNKNOWN_MEMBER) {
+          await revokeDiscordAccess(env, profile.id);
+        }
+      }
+      return redirect('/?auth=denied', clearOAuth);
+    }
     const member = (await memberRes.json()) as { roles?: string[]; nick?: string | null };
     const roles = Array.isArray(member.roles) ? member.roles : [];
-    const roleIds = parseRoleIds(env.discordRoleIds);
-    if (roleIds.length > 0 && !roles.some((roleId) => roleIds.includes(roleId))) {
+    if (env.discordRoleIds.length > 0 && !env.discordRoleIds.some((roleId) => roles.includes(roleId))) {
+      await revokeDiscordAccess(env, profile.id);
       return redirect('/?auth=denied', clearOAuth);
     }
 
-    const adminRoleIds = parseRoleIds(env.adminRoleIds);
-    const isAdmin = roles.some((roleId) => adminRoleIds.includes(roleId));
-
-    const row = await upsertUser(env, {
+    const sessionCookie = await createSession(request, env, {
       discordId: profile.id,
       username: profile.username,
       // Prefer the member's server nickname inside our Discord guild over the global profile name.
       displayName: member.nick?.trim() || profile.global_name || profile.username,
       avatar: profile.avatar ?? null,
-      isAdmin,
+      isAdmin: env.adminRoleIds.some((roleId) => roles.includes(roleId)),
     });
-    const sessionCookie = await createSession(request, env, row.id);
     return redirect(safeNext, [...clearOAuth, sessionCookie]);
   } catch (err) {
     console.error('OAuth callback failed', err);
@@ -547,8 +547,7 @@ async function handleDevLogin(request: Request, env: Env): Promise<Response> {
       isAdmin: false,
     };
   }
-  const row = await upsertUser(env, profile);
-  const cookie = await createSession(request, env, row.id);
+  const cookie = await createSession(request, env, profile);
   const safeNext = safeNextPath(url.searchParams.get('next')) ?? '/';
   return redirect(safeNext, [cookie]);
 }
@@ -571,7 +570,7 @@ async function handleSaveWish(request: Request, env: Env, auth: { user: UserRow 
     return json({ error: 'Твой аккаунт заблокирован администратором' }, 403);
   }
   const settings = await loadSettings(env);
-  if (!settings.submissionsOpen && user.is_admin !== 1) {
+  if (!settings.submissionsOpen && !hasAdminAccess(user, env)) {
     return json({ error: 'Приём пожеланий сейчас закрыт' }, 403);
   }
 
@@ -616,7 +615,7 @@ async function handleSaveRoomWish(request: Request, env: Env, auth: { user: User
     return json({ error: 'Твой аккаунт заблокирован администратором' }, 403);
   }
   const settings = await loadSettings(env);
-  if (!settings.submissionsOpen && user.is_admin !== 1) {
+  if (!settings.submissionsOpen && !hasAdminAccess(user, env)) {
     return json({ error: 'Приём пожеланий сейчас закрыт' }, 403);
   }
   await env.getDatabase().execute(statement(
@@ -686,7 +685,7 @@ async function handleAdminOverview(env: Env): Promise<Response> {
     nickname: row.display_name,
     username: row.username,
     avatarUrl: avatarUrl(row.discord_id, row.avatar),
-    isAdmin: row.is_admin === 1,
+    isAdmin: hasAdminAccess(row, env),
     banned: row.banned_at !== null,
     banReason: row.ban_reason,
     createdAt: row.created_at,
@@ -901,7 +900,7 @@ async function handleApi(request: Request, env: Env, url: URL): Promise<Response
     if (!overview && !settings && !hide && !wish && !ban) return json({ error: 'Не найдено' }, 404);
     if (!checkOrigin(request, env)) return json({ error: 'Forbidden' }, 403);
     if (!auth) return json({ error: 'Нужно войти через Discord' }, 401);
-    if (auth.user.is_admin !== 1) return json({ error: 'Недостаточно прав' }, 403);
+    if (!hasAdminAccess(auth.user, env)) return json({ error: 'Недостаточно прав' }, 403);
     const actor = auth.user;
 
     if (overview) return handleAdminOverview(env);

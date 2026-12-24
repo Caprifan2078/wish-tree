@@ -49,19 +49,22 @@ test("Vercel dispatches the original and rewritten URLs with the same API rules"
 });
 
 test("OAuth keeps the canonical callback, role checks and separate HTTPS cookies", async () => {
+  const vars = {
+    APP_ORIGIN: appOrigin,
+    DISCORD_OAUTH_ENABLED: "true",
+    DISCORD_CLIENT_ID: "test-id",
+    DISCORD_CLIENT_SECRET: "test-secret",
+    DISCORD_GUILD_ID: "test-guild",
+    DISCORD_ROLE_IDS: "member",
+    ADMIN_ROLE_IDS: "admin, other-admin",
+  };
   const env = {
-    ...authConfig({
-      APP_ORIGIN: appOrigin,
-      DISCORD_OAUTH_ENABLED: "true",
-      DISCORD_CLIENT_ID: "test-id",
-      DISCORD_CLIENT_SECRET: "test-secret",
-      DISCORD_GUILD_ID: "test-guild",
-      DISCORD_ROLE_IDS: "member",
-      ADMIN_ROLE_IDS: "admin",
-    }),
+    ...authConfig(vars),
     getDatabase: () => db,
   };
-  const request = (path: string, init?: RequestInit) => handleRequest(new Request(appOrigin + path, init), env);
+  const envWithoutAdminRole = { ...env, ...authConfig({ ...vars, ADMIN_ROLE_IDS: "other-admin" }) };
+  const request = (path: string, init?: RequestInit, config = env) =>
+    handleRequest(new Request(appOrigin + path, init), config);
 
   const alias = await handleRequest(new Request("https://preview.example/api/auth/login?next=/admin"), env);
   expect(alias.headers.get("location")).toBe(appOrigin + "/api/auth/login?next=%2Fadmin");
@@ -75,6 +78,7 @@ test("OAuth keeps the canonical callback, role checks and separate HTTPS cookies
   expect(cookies.every((cookie) => ["HttpOnly", "SameSite=Lax", "Secure"].every((flag) => cookie.includes(flag)))).toBe(true);
 
   let roles = ["admin"];
+  let memberError: { status: number; code: number } | undefined;
   vi.stubGlobal(
     "fetch",
     vi.fn(async (url: string, init?: RequestInit) => {
@@ -83,7 +87,11 @@ test("OAuth keeps the canonical callback, role checks and separate HTTPS cookies
         expect((init?.body as URLSearchParams).get("code")).toBe("test-code");
         return Response.json({ access_token: "test-access" });
       }
-      if (url.endsWith("/member")) return Response.json({ roles, nick: "Ник на сервере" });
+      if (url.endsWith("/member")) {
+        expect(init?.cache).toBe("no-store");
+        if (memberError) return Response.json({ code: memberError.code }, { status: memberError.status });
+        return Response.json({ roles, nick: "Ник на сервере" });
+      }
       return Response.json({ id: "123456789012345678", username: "test-user" });
     }),
   );
@@ -98,18 +106,63 @@ test("OAuth keeps the canonical callback, role checks and separate HTTPS cookies
   expect(denied.headers.get("location")).toBe("/?auth=denied");
   expect(denied.headers.getSetCookie()).toHaveLength(2);
 
-  for (const isAdmin of [false, true]) {
-    roles = isAdmin ? ["member", "admin"] : ["member"];
-    const allowed = await request(callbackPath, init);
+  async function completeLogin(config = env) {
+    const login = await request("/api/auth/login?next=/admin", undefined, config);
+    const state = new URL(login.headers.get("location")!).searchParams.get("state");
+    const cookie = login.headers.getSetCookie().map((cookie) => cookie.split(";")[0]).join("; ");
+    return request(`/api/auth/callback?code=test-code&state=${state}`, { headers: { Cookie: cookie } }, config);
+  }
+
+  async function signIn(isAdmin: boolean, config = env) {
+    const allowed = await completeLogin(config);
     expect(allowed.headers.get("location")).toBe("/admin");
     expect(allowed.headers.getSetCookie()).toHaveLength(3);
     const session = allowed.headers.getSetCookie().find((cookie) => cookie.startsWith("wt_session="))!;
     expect(session).toContain("Max-Age=604800");
-    const res = await request("/api/bootstrap", { headers: { Cookie: session.split(";")[0] } });
+    const init = { headers: { Cookie: session.split(";")[0] } };
+    const res = await request("/api/bootstrap", init, config);
     const bootstrap = await res.json();
     expect(bootstrap.user).toMatchObject({ isAdmin, discordId: "123456789012345678", nickname: "Ник на сервере" });
     expect(bootstrap.devMode).toBe(false);
+    expect((await request("/api/admin/overview", init, config)).status).toBe(isAdmin ? 200 : 403);
+    return init;
   }
+
+  async function signOut(session: RequestInit, config = env) {
+    const logout = await request("/api/auth/logout", { ...session, method: "POST" }, config);
+    expect(logout.status).toBe(200);
+    expect(logout.headers.getSetCookie()[0]).toContain("Max-Age=0");
+    const bootstrap = await request("/api/bootstrap", session, config);
+    expect((await bootstrap.json()).user).toBeNull();
+  }
+
+  roles = ["member", "admin"];
+  await signOut(await signIn(true));
+  await signOut(await signIn(false, envWithoutAdminRole));
+
+  const secondAdminSession = await signIn(true);
+  roles = ["member"];
+  const memberSession = await signIn(false);
+  expect((await request("/api/admin/overview", secondAdminSession)).status).toBe(403);
+  await signOut(memberSession);
+
+  roles = ["member", "admin"];
+  const thirdAdminSession = await signIn(true);
+  roles = [];
+  const deniedAfterRemovingRoles = await completeLogin();
+  expect(deniedAfterRemovingRoles.headers.get("location")).toBe("/?auth=denied");
+  expect((await request("/api/admin/overview", thirdAdminSession)).status).toBe(401);
+
+  roles = ["member", "admin", "other-admin"];
+  const sessionWithBothRoles = await signIn(true, envWithoutAdminRole);
+
+  memberError = { status: 503, code: 0 };
+  expect((await completeLogin()).headers.get("location")).toBe("/?auth=denied");
+  expect((await request("/api/admin/overview", sessionWithBothRoles)).status).toBe(200);
+
+  memberError = { status: 404, code: 10007 };
+  expect((await completeLogin()).headers.get("location")).toBe("/?auth=denied");
+  expect((await request("/api/admin/overview", sessionWithBothRoles)).status).toBe(401);
 });
 
 test("a failed SQL script rolls back its schema changes", async () => {

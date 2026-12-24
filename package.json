@@ -9,9 +9,9 @@
     "preview": "vite preview",
     "test": "vitest run",
     "offline3d": "node scripts/build-offline3d.mts",
-    "dev:api": "node --env-file-if-exists=.env server/local.ts",
+    "dev:api": "node server/local.ts",
     "db:migrate": "node scripts/db.ts migrate",
-    "db:migrate:production": "node --env-file-if-exists=.env scripts/db.ts migrate --target=remote",
+    "db:migrate:production": "node --env-file-if-exists=.env scripts/db.ts migrate --target=production",
     "db:dump": "node scripts/dump.ts",
     "db:pull:production": "node scripts/dump.ts --restore-local",
     "db:seed": "node scripts/db.ts seed"

@@ -4,6 +4,7 @@ import { parseArgs } from 'node:util';
 import { first, statement, writeTransaction } from '../server/database.ts';
 import { localDatabase } from '../server/local-database.ts';
 import { tursoDatabase } from '../server/turso.ts';
+import { saveTursoDump } from './turso-dump.ts';
 
 const [command, ...args] = process.argv.slice(2);
 const { values } = parseArgs({
@@ -13,13 +14,14 @@ const { values } = parseArgs({
     'database-path': { type: 'string' },
   },
 });
-const remote = values.target === 'remote';
+const production = values.target === 'production';
+const remote = production || values.target === 'remote';
 const localPath = values['database-path'];
 const migrate = command === 'migrate' && (values.target === undefined || remote) &&
   (localPath === undefined || (!remote && localPath.trim() !== ''));
 const seed = command === 'seed' && args.length === 0;
 if (!migrate && !seed) {
-  throw new Error('Use npm run db:migrate [-- --database-path <path> | -- --target=remote] or npm run db:seed');
+  throw new Error('Use npm run db:migrate [-- --database-path <path> | -- --target=remote], npm run db:migrate:production, or npm run db:seed');
 }
 
 if (!remote) {
@@ -29,6 +31,8 @@ if (!remote) {
     if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
   }
 }
+
+if (production) await saveTursoDump();
 
 const db = remote ? tursoDatabase() : localDatabase(localPath);
 try {

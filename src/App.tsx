@@ -56,7 +56,7 @@ function HomePage() {
 
   const refresh = useCallback(async () => {
     try {
-      const state = await api<Bootstrap>('/api/bootstrap');
+      const state = await api<Bootstrap>('/api/bootstrap', { cache: 'no-store' });
       setData(state);
       setLoadError(null);
     } catch (err) {
@@ -133,6 +133,7 @@ function HomePage() {
     setBusyLogout(true);
     try {
       await api('/api/auth/logout', { method: 'POST' });
+      setData((state) => state && { ...state, user: null, myWish: null, myRoomWish: null });
       setSelectedId(null);
       setModalOpen(false);
       await refresh();

@@ -146,8 +146,9 @@ export default function AdminPage() {
   const handleLogout = async () => {
     try {
       await api('/api/auth/logout', { method: 'POST' });
-    } finally {
       window.location.href = '/';
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Не удалось выйти');
     }
   };
 

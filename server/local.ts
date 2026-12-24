@@ -1,15 +1,26 @@
 import { createServer } from 'node:http';
+import { readFile } from 'node:fs/promises';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
+import { parseEnv } from 'node:util';
 import { handleRequest } from './api.ts';
 import { authConfig } from './config.ts';
 import { localDatabase } from './local-database.ts';
 
 const host = '127.0.0.1';
 const port = 8787;
-const config = authConfig(process.env, true);
-const db = localDatabase();
-const env = { ...config, getDatabase: () => db };
+
+async function readLocalEnv(): Promise<NodeJS.ProcessEnv> {
+  const contents = await readFile('.env', 'utf8').catch((error: NodeJS.ErrnoException) => {
+    if (error.code === 'ENOENT') return '';
+    throw error;
+  });
+  return { ...parseEnv(contents), ...process.env };
+}
+
+const vars = await readLocalEnv();
+authConfig(vars, true);
+const db = localDatabase(vars.LOCAL_DATABASE_PATH?.trim() || undefined);
 
 const server = createServer(async (req, res) => {
   try {
@@ -32,7 +43,8 @@ const server = createServer(async (req, res) => {
         ? { body: Readable.toWeb(req), duplex: 'half' }
         : {}),
     });
-    const response = await handleRequest(request, env);
+    const config = authConfig(await readLocalEnv(), true);
+    const response = await handleRequest(request, { ...config, getDatabase: () => db });
     for (const [name, value] of response.headers) {
       if (name !== 'set-cookie') res.setHeader(name, value);
     }
