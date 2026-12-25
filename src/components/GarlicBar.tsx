@@ -1644,7 +1644,13 @@ function WallBarrel({ x, y, z }: { x: number; y: number; z: number }) {
 /* The boar with the garmoshka                                         */
 /* ------------------------------------------------------------------ */
 
-function Kaban({ onKaban }: { onKaban?: () => void }) {
+function Kaban({
+  onKaban,
+  position = [1.6, 0, -1.05],
+}: {
+  onKaban?: () => void;
+  position?: [number, number, number];
+}) {
   const kabanTex = useTexture('/kaban.webp');
   const swayRef = useRef<THREE.Group>(null);
   const labelRef = useRef<THREE.Mesh>(null);
@@ -1716,7 +1722,7 @@ function Kaban({ onKaban }: { onKaban?: () => void }) {
   }, [kabanTex]);
 
   return (
-    <group position={[1.6, 0, -1.05]}>
+    <group position={position}>
       {/* soft ground shadow */}
       <mesh position={[0, 0.025, 0.05]} rotation-x={-Math.PI / 2}>
         <circleGeometry args={[0.62, 20]} />
@@ -2050,14 +2056,334 @@ function Lighting() {
   );
 }
 
+/* ------------------------------------------------------------------ */
+/* Normal, own-style pub (no photo murals, no reference replica)       */
+/* ------------------------------------------------------------------ */
+
+function drawPubSign(ctx: CanvasRenderingContext2D, w: number, h: number) {
+  ctx.clearRect(0, 0, w, h);
+  const board = ctx.createLinearGradient(0, 0, 0, h);
+  board.addColorStop(0, '#4a2d18');
+  board.addColorStop(0.5, '#3a2212');
+  board.addColorStop(1, '#2a170c');
+  ctx.fillStyle = board;
+  ctx.beginPath();
+  ctx.roundRect(6, 6, w - 12, h - 12, 26);
+  ctx.fill();
+  ctx.strokeStyle = '#c9973f';
+  ctx.lineWidth = 10;
+  ctx.beginPath();
+  ctx.roundRect(20, 20, w - 40, h - 40, 18);
+  ctx.stroke();
+  ctx.fillStyle = '#ffe3a1';
+  ctx.font = '800 128px Georgia, "Times New Roman", serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('GARLIC KINGS', w / 2, h / 2 - 14);
+  ctx.font = '600 40px Georgia, "Times New Roman", serif';
+  ctx.fillStyle = '#d9b25c';
+  ctx.fillText('ТАВЕРНА · ЭЛЬ · МЁД', w / 2, h - 62);
+}
+
+function PubShellNormal() {
+  const backTex = useMemo(() => brickTexture('back-n', 7, 3.2), []);
+  const floorTex = useMemo(() => canvasTexture('floor', 512, 512, drawFloor, [7, 5]), []);
+  const signTex = useMemo(() => canvasTexture('pub-sign', 1024, 256, drawPubSign), []);
+  const bottles: Array<{ x: number; y: number; color: string }> = [];
+  const colors = ['#3f6b3a', '#7a3b22', '#b08a3e', '#3b4f7a', '#6a2a3a', '#2f5a4a', '#8a5a2a'];
+  for (let row = 0; row < 3; row++) {
+    const shelfY = 1.45 + row * 0.6;
+    for (let i = 0; i < 14; i++) {
+      if ((i + row * 3) % 5 === 4) continue;
+      bottles.push({ x: 2.55 + i * 0.415, y: shelfY + 0.03, color: colors[(i + row) % colors.length] });
+    }
+  }
+  return (
+    <group>
+      {/* worn plank floor */}
+      <mesh rotation-x={-Math.PI / 2} position={[0, -0.005, -1.05]}>
+        <planeGeometry args={[17.5, 12.3]} />
+        <meshStandardMaterial map={floorTex} roughness={0.5} metalness={0.08} />
+      </mesh>
+      {/* warm brick back wall */}
+      <mesh position={[0, 3.3, -7.28]}>
+        <boxGeometry args={[17.8, 6.6, 0.3]} />
+        <meshStandardMaterial map={backTex} color="#d6c2a4" roughness={0.93} />
+      </mesh>
+      {/* plaster side walls with wooden wainscot */}
+      {[-8.75, 8.75].map((x) => (
+        <mesh key={x} position={[x, 3.3, -1.05]}>
+          <boxGeometry args={[0.3, 6.6, 12.6]} />
+          <meshStandardMaterial color="#cdb48d" roughness={0.92} />
+        </mesh>
+      ))}
+      {[-8.58, 8.58].map((x) => (
+        <group key={x}>
+          <mesh position={[x, 0.68, -1.05]}>
+            <boxGeometry args={[0.08, 1.36, 12.2]} />
+            <meshStandardMaterial color="#4b2f1a" roughness={0.68} />
+          </mesh>
+          <mesh position={[x, 1.4, -1.05]}>
+            <boxGeometry args={[0.12, 0.1, 12.2]} />
+            <meshStandardMaterial color="#2c1a0d" roughness={0.6} />
+          </mesh>
+          <mesh position={[x, 0.12, -1.05]}>
+            <boxGeometry args={[0.1, 0.24, 12.2]} />
+            <meshStandardMaterial color="#24150b" roughness={0.8} />
+          </mesh>
+        </group>
+      ))}
+      {/* snow-view arched windows on both walls */}
+      <group position={[8.57, 0, 0]} rotation-y={-Math.PI / 2}>
+        <ArchedWindow x={1.9} z={0} width={1.7} height={3.3} bottom={1.6} />
+        <ArchedWindow x={-1.1} z={0} width={1.7} height={3.3} bottom={1.6} flip />
+      </group>
+      <group position={[-8.57, 0, 0]} rotation-y={Math.PI / 2}>
+        <ArchedWindow x={-1.9} z={0} width={1.7} height={3.3} bottom={1.6} />
+        <ArchedWindow x={1.1} z={0} width={1.7} height={3.3} bottom={1.6} flip />
+      </group>
+      {/* dark roof slab + wooden ceiling */}
+      <mesh position={[0, 6.72, -1.05]}>
+        <boxGeometry args={[17.8, 0.22, 12.6]} />
+        <meshStandardMaterial color="#1a1009" roughness={0.92} />
+      </mesh>
+      <mesh position={[0, 6.58, -1.05]} rotation-x={Math.PI / 2}>
+        <planeGeometry args={[17.2, 12.2]} />
+        <meshStandardMaterial color="#3a2716" roughness={0.85} />
+      </mesh>
+      {[-6.2, -2.6, 1.0, 4.6].map((x) => (
+        <mesh key={x} position={[x, 6.44, -1.05]}>
+          <boxGeometry args={[0.28, 0.3, 12.6]} />
+          <meshStandardMaterial color="#2a180d" roughness={0.84} />
+        </mesh>
+      ))}
+      {/* back-bar wooden panel, shelves and bottles */}
+      <mesh position={[5.32, 2.45, -7.0]}>
+        <boxGeometry args={[6.25, 3.3, 0.08]} />
+        <meshStandardMaterial color="#3c2617" roughness={0.75} />
+      </mesh>
+      {[0, 1, 2].map((row) => (
+        <mesh key={row} position={[5.32, 1.45 + row * 0.6, -6.78]}>
+          <boxGeometry args={[5.95, 0.07, 0.36]} />
+          <meshStandardMaterial color="#5b3a20" roughness={0.55} />
+        </mesh>
+      ))}
+      {[-2.88, 0, 2.88].map((dx) => (
+        <mesh key={dx} position={[5.32 + dx, 2.1, -6.82]}>
+          <boxGeometry args={[0.08, 2.4, 0.1]} />
+          <meshStandardMaterial color="#2c1a0d" roughness={0.7} />
+        </mesh>
+      ))}
+      {bottles.map((b, i) => (
+        <Bottle key={i} x={b.x} y={b.y} z={-6.74} color={b.color} />
+      ))}
+      {/* simple sign above the shelves */}
+      <mesh position={[5.32, 3.95, -6.93]}>
+        <planeGeometry args={[4.4, 1.1]} />
+        <meshBasicMaterial map={signTex} transparent toneMapped={false} />
+      </mesh>
+      {/* dartboard on the left part of the back wall */}
+      <group position={[-6.2, 3.1, -7.12]}>
+        <mesh>
+          <circleGeometry args={[0.46, 28]} />
+          <meshStandardMaterial color="#e7d8b6" roughness={0.85} />
+        </mesh>
+        <mesh position={[0, 0, 0.005]}>
+          <ringGeometry args={[0.3, 0.4, 24]} />
+          <meshStandardMaterial color="#9a2c22" roughness={0.8} />
+        </mesh>
+        <mesh position={[0, 0, 0.008]}>
+          <ringGeometry args={[0.13, 0.24, 24]} />
+          <meshStandardMaterial color="#2f5a3c" roughness={0.8} />
+        </mesh>
+        <mesh position={[0, 0, 0.011]}>
+          <circleGeometry args={[0.07, 20]} />
+          <meshStandardMaterial color="#9a2c22" roughness={0.8} />
+        </mesh>
+      </group>
+    </group>
+  );
+}
+
+function BarCounterNormal() {
+  return (
+    <group position={[6.75, 0, 0]}>
+      {/* wooden panelled counter front */}
+      <mesh position={[-1.35, 0.56, -5.12]}>
+        <boxGeometry args={[6.0, 1.12, 0.66]} />
+        <meshStandardMaterial color="#5a3a22" roughness={0.55} />
+      </mesh>
+      <mesh position={[-1.35, 0.08, -5.12]}>
+        <boxGeometry args={[6.12, 0.16, 0.78]} />
+        <meshStandardMaterial color="#2a180d" roughness={0.75} />
+      </mesh>
+      {[-3.7, -2.47, -1.24, -0.01, 1.22].map((x) => (
+        <group key={x}>
+          <mesh position={[x, 0.57, -4.775]}>
+            <boxGeometry args={[1.04, 0.7, 0.03]} />
+            <meshStandardMaterial color="#3e2716" roughness={0.62} />
+          </mesh>
+          <mesh position={[x, 0.57, -4.755]}>
+            <boxGeometry args={[0.9, 0.56, 0.03]} />
+            <meshStandardMaterial color="#6d492a" roughness={0.52} />
+          </mesh>
+        </group>
+      ))}
+      {/* polished wooden top + edge + brass foot rail */}
+      <mesh position={[-1.35, 1.14, -5.12]}>
+        <boxGeometry args={[6.36, 0.11, 1.0]} />
+        <meshStandardMaterial color="#3c2414" roughness={0.3} metalness={0.12} />
+      </mesh>
+      <mesh position={[-1.35, 1.07, -4.64]}>
+        <boxGeometry args={[6.22, 0.08, 0.09]} />
+        <meshStandardMaterial color="#6d492a" roughness={0.38} />
+      </mesh>
+      <mesh position={[-1.35, 0.26, -4.55]} rotation-z={Math.PI / 2}>
+        <cylinderGeometry args={[0.034, 0.034, 5.95, 10]} />
+        <meshStandardMaterial color="#c9973f" metalness={0.9} roughness={0.3} />
+      </mesh>
+      {[-3.85, -1.35, 1.15].map((x) => (
+        <mesh key={x} position={[x, 0.26, -4.67]}>
+          <boxGeometry args={[0.05, 0.05, 0.26]} />
+          <meshStandardMaterial color="#c9973f" metalness={0.9} roughness={0.3} />
+        </mesh>
+      ))}
+      {/* beer taps */}
+      {[-3.2, -2.65, -2.1, -1.55].map((x, i) => (
+        <group key={x} position={[x, 1.2, -5.0]}>
+          <mesh position={[0, 0.2, 0]}>
+            <cylinderGeometry args={[0.024, 0.032, 0.42, 8]} />
+            <meshStandardMaterial color="#c9973f" metalness={0.9} roughness={0.3} />
+          </mesh>
+          <mesh position={[0, 0.42, 0.13]} rotation-x={-0.5}>
+            <boxGeometry args={[0.055, 0.055, 0.34]} />
+            <meshStandardMaterial color={i % 2 ? '#9a2f22' : '#24201c'} roughness={0.5} />
+          </mesh>
+        </group>
+      ))}
+      {/* a couple of mugs and a vase on the counter */}
+      {[0.1, 0.42, 0.74].map((x) => (
+        <group key={x} position={[x, 1.24, -5.2]}>
+          <mesh position={[0, 0.09, 0]}>
+            <cylinderGeometry args={[0.075, 0.065, 0.18, 12]} />
+            <meshStandardMaterial color="#e6d8bc" roughness={0.55} />
+          </mesh>
+          <mesh position={[0.08, 0.09, 0]} rotation-z={Math.PI / 2}>
+            <torusGeometry args={[0.05, 0.015, 6, 12]} />
+            <meshStandardMaterial color="#e6d8bc" roughness={0.55} />
+          </mesh>
+        </group>
+      ))}
+      <SunflowerVase x={-1.5} y={1.2} z={-5.18} />
+    </group>
+  );
+}
+
+function HallNormal() {
+  return (
+    <group>
+      <Banquette
+        x={-6.2}
+        z={-6.86}
+        len={3.4}
+        base="#7a2c22"
+        dark="#4a1812"
+        light="#9a4232"
+        tuftKey="red-emb"
+      />
+      <LongTable x={-6.1} z={-5.92} len={1.9} width={0.52} height={1.04} />
+      <BentChair x={-6.6} z={-5.34} rotY={Math.PI} tall />
+      <BentChair x={-5.6} z={-5.34} rotY={Math.PI} tall />
+      <TableCaddy x={-6.1} y={1.1} z={-5.92} />
+
+      <RoundTable x={-3.3} z={-5.6} radius={0.6} />
+      <BentChair x={-4.0} z={-5.6} rotY={Math.PI / 2} />
+      <BentChair x={-2.6} z={-5.6} rotY={-Math.PI / 2} />
+      <BentChair x={-3.3} z={-4.92} rotY={Math.PI} />
+      <TableCaddy x={-3.3} y={1.09} z={-5.6} />
+
+      <RoundTable x={-5.8} z={-3.0} radius={0.56} />
+      <BentChair x={-5.8} z={-3.68} rotY={0} />
+      <BentChair x={-6.45} z={-3.0} rotY={Math.PI / 2} />
+      <TableCaddy x={-5.8} y={1.05} z={-3.0} />
+
+      <RoundTable x={-3.3} z={-2.5} radius={0.56} />
+      <BentChair x={-3.3} z={-1.82} rotY={0} />
+      <BentChair x={-3.95} z={-2.5} rotY={Math.PI / 2} />
+      <TableCaddy x={-3.3} y={1.05} z={-2.5} />
+
+      <LongTable x={-0.7} z={0.9} len={3.2} width={1.0} />
+      {[-1.8, -0.7, 0.4].map((x) => (
+        <BentChair key={`n-${x}`} x={x} z={0.18} rotY={0} />
+      ))}
+      {[-1.8, -0.7, 0.4].map((x) => (
+        <BentChair key={`s-${x}`} x={x} z={1.62} rotY={Math.PI} />
+      ))}
+      <TableCaddy x={-1.5} y={0.85} z={0.9} />
+      <TableCaddy x={0.1} y={0.85} z={0.9} />
+
+      <LongTable x={4.4} z={2.0} len={2.5} width={0.98} />
+      {[3.65, 5.15].map((x) => (
+        <BentChair key={`rn-${x}`} x={x} z={1.3} rotY={0} />
+      ))}
+      {[3.65, 5.15].map((x) => (
+        <BentChair key={`rs-${x}`} x={x} z={2.7} rotY={Math.PI} />
+      ))}
+      <TableCaddy x={4.4} y={0.85} z={2.0} />
+
+      <Banquette
+        x={6.95}
+        z={-1.7}
+        len={2.4}
+        rotY={-Math.PI / 2}
+        base="#6b2a20"
+        dark="#401610"
+        light="#8a3a2a"
+        tuftKey="red-side"
+      />
+      <LongTable x={5.86} z={-1.7} len={1.8} width={0.76} rotY={Math.PI / 2} />
+      <BentChair x={5.1} z={-2.2} rotY={Math.PI / 2} />
+      <BentChair x={5.1} z={-1.2} rotY={Math.PI / 2} />
+      <TableCaddy x={5.86} y={0.85} z={-1.7} rotY={Math.PI / 2} />
+
+      {/* tall stools along the bar */}
+      {[2.85, 4.05, 5.25, 6.45, 7.65].map((x) => (
+        <BentChair key={`bar-${x}`} x={x} z={-4.02} rotY={Math.PI} tall color="#3a2414" />
+      ))}
+
+      <Barrel x={-8.05} z={-6.0} scale={0.88} />
+      <Barrel x={-7.95} z={-5.25} scale={0.72} />
+    </group>
+  );
+}
+
+function LightingNormal() {
+  return (
+    <group>
+      <ambientLight intensity={0.32} color="#ffd9b6" />
+      <hemisphereLight args={['#ffd6a4', '#2a1810', 0.38]} />
+      <pointLight position={[0, 5.6, 3.5]} intensity={26} distance={24} decay={2} color="#ffd2a2" />
+      <pointLight position={[-4.6, 4.4, -2.4]} intensity={22} distance={13} decay={2} color="#ffb45c" />
+      <pointLight position={[0.4, 4.8, 0.2]} intensity={24} distance={13} decay={2} color="#ffb45c" />
+      <pointLight position={[5.2, 4.2, -4.0]} intensity={26} distance={13} decay={2} color="#ffbe6e" />
+      <pointLight position={[5.4, 3.6, -6.2]} intensity={14} distance={8} decay={2} color="#d6e6ff" />
+      <Lamp x={-4.6} y={4.95} z={-2.5} shade="#5a2a1e" />
+      <Lamp x={-1.0} y={4.95} z={-1.2} shade="#4a2a18" />
+      <Lamp x={2.6} y={5.0} z={-2.6} shade="#5a2a1e" />
+      <Lamp x={5.9} y={4.9} z={-3.5} shade="#3c2a1e" />
+      <Lamp x={6.0} y={4.85} z={0.4} shade="#3a2a20" />
+    </group>
+  );
+}
+
 export default function GarlicBar({ onKaban }: { onKaban?: () => void }) {
   return (
     <group>
-      <PubShell />
-      <BarCounter />
-      <Hall />
-      <Lighting />
-      <Kaban onKaban={onKaban} />
+      <PubShellNormal />
+      <BarCounterNormal />
+      <HallNormal />
+      <LightingNormal />
+      <Kaban onKaban={onKaban} position={[-2.3, 0, -6.5]} />
     </group>
   );
 }

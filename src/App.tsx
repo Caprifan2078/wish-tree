@@ -51,7 +51,6 @@ function HomePage() {
   const [scene, setScene] = useState<'square' | 'room' | 'bar'>('square');
   const [snow, setSnow] = useState(true);
   const [autoRotate, setAutoRotate] = useState(true);
-  const [eggNotice, setEggNotice] = useState(false);
   const [busyLogout, setBusyLogout] = useState(false);
   const mobile = useMobileUi();
   const [touchHint, setTouchHint] = useState(true);
@@ -95,10 +94,8 @@ function HomePage() {
     return () => window.clearTimeout(timer);
   }, [sceneReady]);
 
-  const roomWishes = useMemo(() => data?.roomWishes ?? [], [data]);
-  const activeWishes =
-    scene === 'bar' ? [] : scene === 'room' ? roomWishes : (data?.wishes ?? []);
-  const activeMyWish = scene === 'bar' ? null : scene === 'room' ? (data?.myRoomWish ?? null) : (data?.myWish ?? null);
+  const activeWishes = scene === 'square' ? (data?.wishes ?? []) : [];
+  const activeMyWish = scene === 'square' ? (data?.myWish ?? null) : null;
 
   const selectedWish = useMemo(
     () => activeWishes.find((w) => w.id === selectedId) ?? null,
@@ -116,21 +113,17 @@ function HomePage() {
       setModalOpen(false);
       await refresh();
       setSelectedId(wish.id);
-      setToast(
-        scene === 'room'
-          ? '✨ Поздравление оставлено на домашней ёлке!'
-          : '✨ Игрушка повешена на ёлку! Пусть желание сбудется.',
-      );
+      setToast('✨ Игрушка повешена на ёлку! Пусть желание сбудется.');
     },
-    [refresh, scene],
+    [refresh],
   );
 
   const handleDeleted = useCallback(async () => {
     setModalOpen(false);
     setSelectedId(null);
     await refresh();
-    setToast(scene === 'room' ? 'Поздравление убрано из зала.' : 'Игрушка убрана с ёлки.');
-  }, [refresh, scene]);
+    setToast('Игрушка убрана с ёлки.');
+  }, [refresh]);
 
   const handleLogout = async () => {
     setBusyLogout(true);
@@ -153,12 +146,6 @@ function HomePage() {
   }, []);
 
   useEffect(() => {
-    if (!eggNotice) return;
-    const timer = window.setTimeout(() => setEggNotice(false), 9000);
-    return () => window.clearTimeout(timer);
-  }, [eggNotice]);
-
-  useEffect(() => {
     if (!mobile || !touchHint || !sceneReady) return;
     const timer = window.setTimeout(() => setTouchHint(false), 9000);
     return () => window.clearTimeout(timer);
@@ -168,7 +155,6 @@ function HomePage() {
     setScene('room');
     setSelectedId(null);
     setHover(null);
-    setEggNotice(true);
     setTouchHint(false);
     setModalOpen(false);
   }, []);
@@ -177,14 +163,12 @@ function HomePage() {
     setScene('square');
     setSelectedId(null);
     setHover(null);
-    setEggNotice(false);
   }, []);
 
   const handleEnterBar = useCallback(() => {
     setScene('bar');
     setSelectedId(null);
     setHover(null);
-    setEggNotice(true);
     setTouchHint(false);
     setModalOpen(false);
   }, []);
@@ -193,12 +177,6 @@ function HomePage() {
     setScene('square');
     setSelectedId(null);
     setHover(null);
-    setEggNotice(false);
-  }, []);
-
-  const handleKaban = useCallback(() => {
-    setEggNotice(false);
-    setToast('🐗 Кабан сыграл аккорд на гармошке!');
   }, []);
 
   const handleManualRotate = useCallback(() => {
@@ -247,7 +225,7 @@ function HomePage() {
   let ctaDisabled = false;
   if (!user) {
     if (devMode) {
-      ctaLabel = scene === 'room' ? 'Войти и оставить поздравление' : 'Войти и повесить игрушку';
+      ctaLabel = 'Войти и повесить игрушку';
     } else if (loginEnabled) {
       ctaLabel = 'Войти через Discord';
     } else {
@@ -260,8 +238,6 @@ function HomePage() {
   } else if (!settings.submissionsOpen && !user.isAdmin) {
     ctaLabel = 'Приём пожеланий закрыт';
     ctaDisabled = true;
-  } else if (scene === 'room') {
-    ctaLabel = activeMyWish ? 'Изменить поздравление' : 'Оставить поздравление';
   } else {
     ctaLabel = myWish ? 'Изменить моё пожелание' : 'Повесить игрушку';
   }
@@ -307,7 +283,6 @@ function HomePage() {
           onReady={handleTreeReady}
           onEnterRoom={handleEnterRoom}
           onEnterBar={handleEnterBar}
-          onKaban={handleKaban}
           onManualRotate={handleManualRotate}
         />
       </div>
@@ -414,7 +389,7 @@ function HomePage() {
       )}
 
       <div className="cta-dock">
-        {!offlineArchive && scene !== 'bar' && (
+        {!offlineArchive && scene === 'square' && (
           <button className="btn btn-primary btn-cta" onClick={handleCta} disabled={ctaDisabled}>
             {ctaLabel}
           </button>
@@ -425,35 +400,16 @@ function HomePage() {
             {user && myWish && !myWish.hidden ? ' · твоя игрушка уже там' : ''}
           </div>
         )}
-        {scene === 'room' && (
-          <div className="wish-counter">
-            В Каминном зале: {roomWishes.length}{' '}
-            {pluralCongrats(roomWishes.length)}
-            {user && activeMyWish ? ' · твоё поздравление уже там' : ''}
-          </div>
-        )}
       </div>
 
       {scene !== 'square' && (
-        <>
-          {eggNotice && (
-            <div className="easter-banner" role="status">
-              <span className="easter-banner-title">🎉 Пасхалка!</span>
-              <span>
-                {scene === 'bar'
-                  ? 'Ты нашёл паб «Garlic Kings» на площади. Кликни по Кабану — он сыграет на гармошке!'
-                  : 'Ты нашёл Каминный зал — оставь здесь ещё одно поздравление на домашней ёлке.'}
-              </span>
-            </div>
-          )}
-          <button
-            type="button"
-            className="btn btn-primary room-exit"
-            onClick={scene === 'bar' ? handleLeaveBar : handleLeaveRoom}
-          >
-            ← На площадь
-          </button>
-        </>
+        <button
+          type="button"
+          className="btn btn-primary room-exit"
+          onClick={scene === 'bar' ? handleLeaveBar : handleLeaveRoom}
+        >
+          ← На площадь
+        </button>
       )}
 
       {hover && !selectedWish && !modalOpen && (
@@ -488,12 +444,12 @@ function HomePage() {
         </aside>
       )}
 
-      {modalOpen && user && canWrite && scene !== 'bar' && (
+      {modalOpen && user && canWrite && scene === 'square' && (
         <WishModal
           myWish={activeMyWish}
           isAdmin={user.isAdmin}
           slot={activeMyWish?.slot ?? suggestedSlot}
-          variant={scene === 'room' ? 'room' : 'main'}
+          variant="main"
           defaultNickname={user.nickname}
           onClose={() => setModalOpen(false)}
           onSaved={(wish) => void handleSaved(wish)}
@@ -510,14 +466,6 @@ function pluralWishes(n: number): string {
   if (mod10 === 1 && mod100 !== 11) return 'пожелание';
   if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return 'пожелания';
   return 'пожеланий';
-}
-
-function pluralCongrats(n: number): string {
-  const mod10 = n % 10;
-  const mod100 = n % 100;
-  if (mod10 === 1 && mod100 !== 11) return 'поздравление';
-  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return 'поздравления';
-  return 'поздравлений';
 }
 
 export default function App() {

@@ -33,11 +33,6 @@ export const OFFLINE_ASSET_PATHS: readonly string[] = [
   '/favicon-64.png',
   '/favicon-180.png',
   '/kaban.webp',
-  '/bar/backwall.webp',
-  '/bar/barback.webp',
-  '/bar/windows.webp',
-  '/bar/left.webp',
-  '/bar/valance.webp',
   '/room/meetup.webp',
   '/room/crest.mp3',
 ];

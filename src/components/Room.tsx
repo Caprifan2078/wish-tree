@@ -780,32 +780,59 @@ function CrestPainting() {
 /* Window, walls, toys, mini tree                                      */
 /* ------------------------------------------------------------------ */
 
-function WindowSnow() {
+function SnowLayer({
+  count,
+  seed,
+  size,
+  z,
+  speedMin,
+  speedMax,
+  driftMin,
+  driftMax,
+  opacity = 0.95,
+}: {
+  count: number;
+  seed: number;
+  size: number;
+  z: number;
+  speedMin: number;
+  speedMax: number;
+  driftMin: number;
+  driftMax: number;
+  opacity?: number;
+}) {
   const ref = useRef<THREE.Points>(null);
-  const count = 64;
   const flakes = useMemo(() => {
-    let seed = 90210;
+    let s = seed;
     const rnd = () => {
-      seed = (seed * 1664525 + 1013904223) >>> 0;
-      return seed / 4294967296;
+      s = (s * 1664525 + 1013904223) >>> 0;
+      return s / 4294967296;
     };
     const positions = new Float32Array(count * 3);
     const data = Array.from({ length: count }, (_, i) => {
-      positions[i * 3] = -1.0 + rnd() * 2.0;
-      positions[i * 3 + 1] = -1.52 + rnd() * 3.04;
-      positions[i * 3 + 2] = 0.02 + rnd() * 0.03;
-      return { x: positions[i * 3], speed: 0.28 + rnd() * 0.65, phase: rnd() * Math.PI * 2, drift: 0.04 + rnd() * 0.07 };
+      const x = -1.04 + rnd() * 2.08;
+      const y = -1.56 + rnd() * 3.12;
+      positions[i * 3] = x;
+      positions[i * 3 + 1] = y;
+      positions[i * 3 + 2] = 0;
+      return {
+        x,
+        speed: speedMin + rnd() * (speedMax - speedMin),
+        phase: rnd() * Math.PI * 2,
+        drift: driftMin + rnd() * (driftMax - driftMin),
+      };
     });
     return { positions, data };
-  }, []);
+  }, [count, seed, speedMin, speedMax, driftMin, driftMax]);
+
   useFrame(({ clock }, delta) => {
     const { positions, data } = flakes;
     const t = clock.elapsedTime;
     for (let i = 0; i < count; i++) {
       const d = data[i];
       let y = positions[i * 3 + 1] - d.speed * delta;
-      if (y < -1.55) y += 3.1;
-      positions[i * 3] = THREE.MathUtils.clamp(d.x + Math.sin(t * 0.9 + d.phase) * d.drift, -1.02, 1.02);
+      if (y < -1.58) y += 3.16;
+      positions[i * 3] = THREE.MathUtils.clamp(d.x + Math.sin(t * 0.85 + d.phase) * d.drift, -1.05, 1.05);
       positions[i * 3 + 1] = y;
     }
     if (ref.current) {
@@ -813,23 +840,54 @@ function WindowSnow() {
       attr.needsUpdate = true;
     }
   });
+
   return (
-    <points ref={ref} position={[0, 0, 0.035]} frustumCulled={false}>
+    <points ref={ref} position={[0, 0, z]} frustumCulled={false}>
       <bufferGeometry>
         <bufferAttribute attach="attributes-position" args={[flakes.positions, 3]} />
       </bufferGeometry>
       <pointsMaterial
         map={glowTexture()}
-        color="#eff6ff"
-        size={0.105}
+        color="#f2f8ff"
+        size={size}
         transparent
-        opacity={0.95}
+        opacity={opacity}
         depthWrite={false}
         blending={THREE.AdditiveBlending}
         sizeAttenuation
         toneMapped={false}
       />
     </points>
+  );
+}
+
+function WindowSnow() {
+  return (
+    <>
+      {/* fine distant flakes */}
+      <SnowLayer
+        count={72}
+        seed={90210}
+        size={0.075}
+        z={0.02}
+        speedMin={0.22}
+        speedMax={0.55}
+        driftMin={0.03}
+        driftMax={0.08}
+        opacity={0.8}
+      />
+      {/* larger, faster flakes in front */}
+      <SnowLayer
+        count={48}
+        seed={4711}
+        size={0.14}
+        z={0.027}
+        speedMin={0.45}
+        speedMax={0.95}
+        driftMin={0.05}
+        driftMax={0.13}
+      />
+    </>
   );
 }
 

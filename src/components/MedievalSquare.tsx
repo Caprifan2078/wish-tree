@@ -428,7 +428,7 @@ function MedievalHouse({
 
 function PubDoor({ onEnter }: { onEnter?: () => void }) {
   return (
-    <group position={[-8.05, 0, -1.85]} rotation-y={0.55}>
+    <group position={[-7.23, 0, -7.04]} rotation-y={0.1}>
       {/* stone step */}
       <mesh position={[0, 0.07, 0.32]}>
         <boxGeometry args={[2.6, 0.14, 1.15]} />

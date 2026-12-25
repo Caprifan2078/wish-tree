@@ -1807,14 +1807,14 @@ function easeInOutCubic(t: number): number {
 
 function CameraDirector({
   selectedPlacement,
-  treeRef,
   interactRef,
+  cameraOverrideRef,
   scene,
   mobile,
 }: {
   selectedPlacement: OrnamentPlacement | null;
-  treeRef: RefObject<THREE.Group | null>;
   interactRef: { current: number };
+  cameraOverrideRef: { current: boolean };
   scene: SceneKind;
   mobile: boolean;
 }) {
@@ -1871,7 +1871,6 @@ function CameraDirector({
     if (!controls) return;
     const now = performance.now();
     const activeNow = now - interactRef.current < 120;
-    const focusInteracting = now - interactRef.current < 900;
     const focused = selectedPlacement !== null;
 
     if (focused && selectedPlacement) {
@@ -1884,16 +1883,17 @@ function CameraDirector({
         goTo.current = null;
         resetFov();
       }
-      if (focusInteracting) return;
+      // Let the user inspect the toy from another angle once they drag the camera.
+      if (cameraOverrideRef.current) return;
       const k = 1 - Math.exp(-delta * 4.2);
-      const rot = treeRef.current?.rotation.y ?? 0;
       const scale = scene === 'room' ? ROOM_TREE_SCALE : 1;
-      const wx = (selectedPlacement.x * Math.cos(rot) + selectedPlacement.z * Math.sin(rot)) * scale;
-      const wz = (-selectedPlacement.x * Math.sin(rot) + selectedPlacement.z * Math.cos(rot)) * scale;
+      // The tree turns to bring the chosen toy to the front (+z), so its world
+      // position after the turn is fixed and does not depend on the current angle.
+      const radius = Math.hypot(selectedPlacement.x, selectedPlacement.z) * scale;
       const wy = selectedPlacement.y * scale;
       // Narrow portrait screens need a wider shot; the bottom sheet hides the lower part.
-      targetVec.set(wx * 0.82, wy - (mobile ? 0.6 : 0), wz * 0.62);
-      posVec.set(wx * 0.82, wy + (mobile ? 1.6 : 1.25), wz + (mobile ? 13.5 : 9.3));
+      targetVec.set(0, wy - (mobile ? 0.6 : 0), radius * 0.62);
+      posVec.set(0, wy + (mobile ? 1.6 : 1.25), radius + (mobile ? 13.5 : 9.3));
       controls.target.lerp(targetVec, k);
       camera.position.lerp(posVec, k);
       camera.lookAt(controls.target);
@@ -2052,6 +2052,7 @@ function SceneContent({
   const [hoveredId, setHoveredId] = useState<number | null>(null);
   const interactRef = useRef(0);
   const treeInteractRef = useRef(0);
+  const cameraOverrideRef = useRef(false);
   const treeRef = useRef<THREE.Group>(null);
   const swingRef = useRef<OrnamentSwing>({ velocity: 0, delta: 0 });
   const sceneRef = useRef(scene);
@@ -2110,15 +2111,19 @@ function SceneContent({
     return wish ? ornamentPlacement(wish.slot, wish.spot, ornamentRadialInset(wish)) : null;
   }, [wishes, selectedId]);
 
+  useEffect(() => {
+    cameraOverrideRef.current = false;
+  }, [selectedId]);
+
   useFrame((_, delta) => {
     const g = treeRef.current;
     if (!g) return;
     if (selectedPlacement) {
-      // Turn the tree like a turntable so the selected toy faces the camera.
-      const target = Math.PI / 2 - selectedPlacement.angle;
+      // Turn the tree like a turntable so the selected toy faces the camera (+z).
+      const target = selectedPlacement.angle - Math.PI / 2;
       let diff = target - g.rotation.y;
       diff = Math.atan2(Math.sin(diff), Math.cos(diff));
-      g.rotation.y += diff * Math.min(1, delta * 5.5);
+      g.rotation.y += diff * Math.min(1, delta * 4.2);
     } else if (
       autoRotate &&
       hoveredId === null &&
@@ -2239,6 +2244,7 @@ function SceneContent({
         }
       } else if (controls) {
         if (d.mode === 'camera') {
+          if (d.moved > 4) cameraOverrideRef.current = true;
           orbitVec.copy(camera.position).sub(controls.target);
           orbitSph.setFromVector3(orbitVec);
           const maxTheta = 1.0;
@@ -2471,8 +2477,8 @@ function SceneContent({
       />
       <CameraDirector
         selectedPlacement={selectedPlacement}
-        treeRef={treeRef}
         interactRef={interactRef}
+        cameraOverrideRef={cameraOverrideRef}
         scene={scene}
         mobile={mobile}
       />
