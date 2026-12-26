@@ -53,7 +53,7 @@ function getMailTexture(): THREE.CanvasTexture {
     96,
     96,
     (ctx, w, h) => {
-      ctx.fillStyle = '#252c36';
+      ctx.fillStyle = '#1f252e';
       ctx.fillRect(0, 0, w, h);
       const cols = 8;
       const rows = 8;
@@ -61,7 +61,7 @@ function getMailTexture(): THREE.CanvasTexture {
         for (let c = -1; c <= cols; c++) {
           const x = (c + (r & 1 ? 0.5 : 0)) * (w / cols) + w / (cols * 2);
           const y = r * (h / rows) + h / (rows * 2);
-          ctx.strokeStyle = '#9aa7b8';
+          ctx.strokeStyle = '#8793a6';
           ctx.lineWidth = 2.6;
           ctx.beginPath();
           ctx.arc(x, y, 4.2, 0, Math.PI * 2);
@@ -71,7 +71,7 @@ function getMailTexture(): THREE.CanvasTexture {
           ctx.beginPath();
           ctx.arc(x, y, 2.9, 0, Math.PI * 2);
           ctx.stroke();
-          ctx.strokeStyle = '#d6e0ee';
+          ctx.strokeStyle = '#c3cfdf';
           ctx.lineWidth = 1.2;
           ctx.beginPath();
           ctx.arc(x, y, 4.2, Math.PI * 1.05, Math.PI * 1.6);
@@ -1774,17 +1774,17 @@ function TsarDais() {
               </mesh>
             );
           })}
-          {/* eight tall crown points, alternating high and low, with gold pearl finials */}
+          {/* eight tall crown points, alternating high and low, seated into the band with gold pearl finials */}
           {Array.from({ length: 8 }, (_, i) => {
             const a = (i / 8) * Math.PI * 2;
             const h = i % 2 === 0 ? 0.17 : 0.115;
             return (
-              <group key={i} position={[Math.sin(a) * 0.226, 0.088, Math.cos(a) * 0.226]} rotation-y={a}>
-                <mesh position={[0, h * 0.5, 0]} scale={[0.036, h * 0.5, 0.022]}>
+              <group key={i} position={[Math.sin(a) * 0.222, 0.05, Math.cos(a) * 0.222]} rotation-y={a}>
+                <mesh position={[0, h * 0.5, 0]} scale={[0.038, h * 0.5, 0.024]}>
                   <octahedronGeometry args={[1, 0]} />
                   <meshPhysicalMaterial {...GOLD} />
                 </mesh>
-                <mesh position={[0, h + 0.008, 0]}>
+                <mesh position={[0, h + 0.006, 0]}>
                   <sphereGeometry args={[0.014, 10, 8]} />
                   <meshPhysicalMaterial {...GOLD} />
                 </mesh>
