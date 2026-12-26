@@ -50,10 +50,10 @@ function getBarSignTexture(): THREE.CanvasTexture {
 let cachedMailTexture: THREE.CanvasTexture | null = null;
 function getMailTexture(): THREE.CanvasTexture {
   return (cachedMailTexture ??= makeCanvasTexture(
-    64,
-    64,
+    96,
+    96,
     (ctx, w, h) => {
-      ctx.fillStyle = '#2f3642';
+      ctx.fillStyle = '#252c36';
       ctx.fillRect(0, 0, w, h);
       const cols = 8;
       const rows = 8;
@@ -61,20 +61,25 @@ function getMailTexture(): THREE.CanvasTexture {
         for (let c = -1; c <= cols; c++) {
           const x = (c + (r & 1 ? 0.5 : 0)) * (w / cols) + w / (cols * 2);
           const y = r * (h / rows) + h / (rows * 2);
-          ctx.strokeStyle = '#b7c2d1';
-          ctx.lineWidth = 2.1;
+          ctx.strokeStyle = '#9aa7b8';
+          ctx.lineWidth = 2.6;
           ctx.beginPath();
-          ctx.arc(x, y, 3.1, 0, Math.PI * 2);
+          ctx.arc(x, y, 4.2, 0, Math.PI * 2);
           ctx.stroke();
-          ctx.strokeStyle = 'rgba(10,13,18,0.9)';
-          ctx.lineWidth = 1;
+          ctx.strokeStyle = 'rgba(6,9,14,0.95)';
+          ctx.lineWidth = 1.7;
           ctx.beginPath();
-          ctx.arc(x, y, 2.1, 0, Math.PI * 2);
+          ctx.arc(x, y, 2.9, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.strokeStyle = '#d6e0ee';
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.arc(x, y, 4.2, Math.PI * 1.05, Math.PI * 1.6);
           ctx.stroke();
         }
       }
     },
-    [6, 4],
+    [9, 6],
   ));
 }
 
@@ -1041,6 +1046,24 @@ function CrownEmblem({
   );
 }
 
+// sagittal profile (radius, height) of the tsar's sugarloaf bascinet, rim to apex
+const BASCINET_PROFILE: Array<[number, number]> = [
+  [0.196, 1.795],
+  [0.202, 1.825],
+  [0.205, 1.865],
+  [0.203, 1.91],
+  [0.196, 1.96],
+  [0.184, 2.015],
+  [0.167, 2.07],
+  [0.146, 2.125],
+  [0.122, 2.18],
+  [0.096, 2.235],
+  [0.07, 2.285],
+  [0.045, 2.325],
+  [0.022, 2.36],
+  [0.0, 2.385],
+];
+
 function TsarDais() {
   const STEEL = { color: '#aeb9c7', roughness: 0.3, metalness: 0.83, clearcoat: 0.4, clearcoatRoughness: 0.2 } as const;
   const STEEL_DARK = { color: '#6e7a8b', roughness: 0.4, metalness: 0.76 } as const;
@@ -1072,29 +1095,35 @@ function TsarDais() {
   }, []);
   useEffect(() => () => axeGeo.dispose(), [axeGeo]);
 
-  // royal bascinet: one smooth ogival skull lathed from rim to point
+  // royal bascinet: one smooth ogival skull lathed from rim to a tall point
   const bascinetGeo = useMemo(() => {
-    const profile: Array<[number, number]> = [
-      [0.201, 1.795],
-      [0.208, 1.83],
-      [0.211, 1.88],
-      [0.209, 1.93],
-      [0.202, 1.975],
-      [0.19, 2.02],
-      [0.173, 2.06],
-      [0.15, 2.098],
-      [0.121, 2.132],
-      [0.088, 2.162],
-      [0.052, 2.188],
-      [0.02, 2.205],
-      [0.0, 2.212],
-    ];
     return new THREE.LatheGeometry(
-      profile.map(([x, y]) => new THREE.Vector2(x, y)),
+      BASCINET_PROFILE.map(([x, y]) => new THREE.Vector2(x, y)),
       44,
     );
   }, []);
   useEffect(() => () => bascinetGeo.dispose(), [bascinetGeo]);
+
+  // low steel comb running front to back over the skull, the crown of a sugarloaf helm
+  const combGeo = useMemo(() => {
+    const pts = BASCINET_PROFILE.map(([r, y]): [number, number] => [r + 0.012, y]);
+    pts[pts.length - 1] = [0, pts[pts.length - 1][1] + 0.014];
+    const shape = new THREE.Shape();
+    shape.moveTo(pts[0][0], 1.79);
+    for (let i = 1; i < pts.length; i++) shape.lineTo(pts[i][0], pts[i][1]);
+    for (let i = pts.length - 2; i >= 0; i--) shape.lineTo(-pts[i][0], pts[i][1]);
+    shape.closePath();
+    const geo = new THREE.ExtrudeGeometry(shape, {
+      depth: 0.015,
+      bevelEnabled: true,
+      bevelThickness: 0.003,
+      bevelSize: 0.003,
+      bevelSegments: 1,
+    });
+    geo.translate(0, 0, -0.0075);
+    return geo;
+  }, []);
+  useEffect(() => () => combGeo.dispose(), [combGeo]);
 
   // mail aventail flaring from the helmet rim over the shoulders, open at the face
   const aventailGeo = useMemo(() => {
@@ -1648,14 +1677,17 @@ function TsarDais() {
             <meshStandardMaterial color="#544130" roughness={0.9} />
           </mesh>
         ))}
-        {/* royal bascinet (reference): smooth pointed steel skull, gold brow band with rivets,
-            hinged cheek plates, textured mail aventail over the shoulders, royal crown */}
+        {/* royal bascinet (reference): pointed sugarloaf steel skull with a comb, dark mail
+            aventail draped to the shoulders, hinged cheek plates, tall gold crown at the brow */}
         <mesh geometry={bascinetGeo} position={[0, 0, -0.008]}>
+          <meshPhysicalMaterial {...STEEL} side={THREE.DoubleSide} />
+        </mesh>
+        <mesh geometry={combGeo} position={[0, 0, -0.008]} rotation-y={Math.PI / 2}>
           <meshPhysicalMaterial {...STEEL} side={THREE.DoubleSide} />
         </mesh>
         {/* lower side and back wall of the skull descending to the neck */}
         <mesh position={[0, 1.745, -0.008]}>
-          <cylinderGeometry args={[0.201, 0.207, 0.11, 40, 1, true, 0.62, Math.PI * 2 - 1.24]} />
+          <cylinderGeometry args={[0.198, 0.207, 0.11, 40, 1, true, 0.62, Math.PI * 2 - 1.24]} />
           <meshPhysicalMaterial {...STEEL} side={THREE.DoubleSide} />
         </mesh>
         {/* mail aventail draped from the rim over the shoulders, open at the face */}
@@ -1663,53 +1695,46 @@ function TsarDais() {
           <meshStandardMaterial
             map={mailTex}
             bumpMap={mailTex}
-            bumpScale={0.02}
-            color="#c5cedb"
-            roughness={0.56}
-            metalness={0.52}
+            bumpScale={0.012}
+            roughness={0.5}
+            metalness={0.35}
             side={THREE.DoubleSide}
           />
         </mesh>
-        {/* gold brow band with a row of dark rivets */}
-        <mesh position={[0, 1.805, -0.008]} rotation-x={Math.PI / 2}>
-          <torusGeometry args={[0.214, 0.016, 10, 44]} />
-          <meshPhysicalMaterial {...GOLD} />
+        {/* mail collar closing the opening under the beard */}
+        <mesh position={[0, 1.4, -0.008]}>
+          <cylinderGeometry args={[0.197, 0.224, 0.1, 18, 1, true, -0.52, 1.04]} />
+          <meshStandardMaterial
+            map={mailTex}
+            bumpMap={mailTex}
+            bumpScale={0.012}
+            roughness={0.5}
+            metalness={0.35}
+            side={THREE.DoubleSide}
+          />
         </mesh>
-        <mesh position={[0, 1.805, -0.008]}>
-          <cylinderGeometry args={[0.218, 0.219, 0.026, 44, 1, true]} />
-          <meshPhysicalMaterial color="#d4a23c" roughness={0.26} metalness={0.86} side={THREE.DoubleSide} />
-        </mesh>
-        {Array.from({ length: 16 }, (_, i) => {
-          const a = (i / 16) * Math.PI * 2;
-          return (
-            <mesh key={i} position={[Math.sin(a) * 0.231, 1.805, Math.cos(a) * 0.231 - 0.008]}>
-              <sphereGeometry args={[0.0095, 8, 8]} />
-              <meshStandardMaterial color="#3a3f47" metalness={0.72} roughness={0.34} />
-            </mesh>
-          );
-        })}
-        {/* hinged curved cheek plates framing the face */}
+        {/* hinged curved cheek plates framing the face over the mail */}
         {[-1, 1].map((side) => (
           <group key={side}>
-            <mesh position={[0, 1.65, -0.008]}>
+            <mesh position={[0, 1.655, -0.008]}>
               <cylinderGeometry
-                args={[0.218, 0.252, 0.19, 14, 1, true, side > 0 ? 0.56 : Math.PI * 2 - 1.5, 0.94]}
+                args={[0.217, 0.25, 0.195, 16, 1, true, side > 0 ? 0.52 : Math.PI * 2 - 1.46, 0.94]}
               />
               <meshPhysicalMaterial {...STEEL} side={THREE.DoubleSide} />
             </mesh>
-            <mesh position={[side * 0.201, 1.747, 0.016]}>
+            <mesh position={[side * 0.209, 1.712, 0.024]}>
               <cylinderGeometry args={[0.019, 0.019, 0.075, 10]} />
               <meshPhysicalMaterial {...STEEL_DARK} />
             </mesh>
-            <mesh position={[side * 0.201, 1.787, 0.016]}>
+            <mesh position={[side * 0.209, 1.754, 0.024]}>
               <sphereGeometry args={[0.014, 10, 8]} />
               <meshPhysicalMaterial {...GOLD} />
             </mesh>
             {[
-              [1.685, 0.226],
-              [1.615, 0.236],
+              [1.69, 0.225],
+              [1.62, 0.236],
             ].map(([y, r], i) => {
-              const a = side > 0 ? 1.02 : Math.PI * 2 - 1.02;
+              const a = side > 0 ? 1.0 : Math.PI * 2 - 1.0;
               return (
                 <mesh key={i} position={[Math.sin(a) * r, y, Math.cos(a) * r - 0.008]}>
                   <sphereGeometry args={[0.01, 8, 8]} />
@@ -1719,58 +1744,78 @@ function TsarDais() {
             })}
           </group>
         ))}
-        {/* gold finial on the ogival apex */}
-        <mesh position={[0, 2.226, -0.008]}>
-          <sphereGeometry args={[0.022, 14, 12]} />
+        {/* gold finial on the apex of the comb */}
+        <mesh position={[0, 2.415, -0.008]}>
+          <sphereGeometry args={[0.021, 14, 12]} />
           <meshPhysicalMaterial {...GOLD} />
         </mesh>
-        {/* royal gold crown fitted around the bascinet, leaving the steel point visible above */}
-        <group position={[0, 1.815, -0.008]}>
+        {/* tall royal gold crown worn at the brow of the bascinet, the long steel point
+            and comb rise well above it */}
+        <group position={[0, 1.8, -0.008]}>
           <mesh rotation-x={Math.PI / 2}>
-            <torusGeometry args={[0.222, 0.016, 10, 44]} />
+            <torusGeometry args={[0.224, 0.014, 10, 48]} />
             <meshPhysicalMaterial {...GOLD} />
           </mesh>
-          <mesh position={[0, 0.03, 0]}>
-            <cylinderGeometry args={[0.224, 0.221, 0.062, 44, 1, true]} />
+          <mesh position={[0, 0.044, 0]}>
+            <cylinderGeometry args={[0.226, 0.222, 0.088, 48, 1, true]} />
             <meshPhysicalMaterial {...GOLD} side={THREE.DoubleSide} />
           </mesh>
-          <mesh rotation-x={Math.PI / 2} position={[0, 0.062, 0]}>
-            <torusGeometry args={[0.223, 0.011, 8, 44]} />
+          <mesh rotation-x={Math.PI / 2} position={[0, 0.088, 0]}>
+            <torusGeometry args={[0.226, 0.011, 8, 48]} />
             <meshPhysicalMaterial {...GOLD} />
           </mesh>
+          {/* row of dark rivets on the lower rim of the band */}
+          {Array.from({ length: 16 }, (_, i) => {
+            const a = (i / 16) * Math.PI * 2;
+            return (
+              <mesh key={i} position={[Math.sin(a) * 0.237, 0.0, Math.cos(a) * 0.237]}>
+                <sphereGeometry args={[0.0085, 8, 8]} />
+                <meshStandardMaterial color="#3a3f47" metalness={0.72} roughness={0.34} />
+              </mesh>
+            );
+          })}
+          {/* eight tall crown points, alternating high and low, with gold pearl finials */}
           {Array.from({ length: 8 }, (_, i) => {
             const a = (i / 8) * Math.PI * 2;
-            const leafH = i === 0 || i === 4 ? 0.1 : i % 2 === 0 ? 0.08 : 0.062;
-            const half = leafH * 0.55;
+            const h = i % 2 === 0 ? 0.17 : 0.115;
             return (
-              <group key={i} position={[Math.sin(a) * 0.222, 0.062, Math.cos(a) * 0.222]} rotation-y={a}>
-                <mesh position={[0, half, 0]} scale={[0.038, half, 0.024]}>
+              <group key={i} position={[Math.sin(a) * 0.226, 0.088, Math.cos(a) * 0.226]} rotation-y={a}>
+                <mesh position={[0, h * 0.5, 0]} scale={[0.036, h * 0.5, 0.022]}>
                   <octahedronGeometry args={[1, 0]} />
                   <meshPhysicalMaterial {...GOLD} />
                 </mesh>
-                <mesh position={[0, leafH * 1.1 + 0.01, 0]}>
+                <mesh position={[0, h + 0.008, 0]}>
                   <sphereGeometry args={[0.014, 10, 8]} />
                   <meshPhysicalMaterial {...GOLD} />
                 </mesh>
-                {i % 2 === 0 && (
-                  <mesh position={[0, 0.014, 0.022]}>
-                    <sphereGeometry args={[0.012, 10, 8]} />
-                    <meshStandardMaterial color="#b4202e" roughness={0.22} metalness={0.3} />
-                  </mesh>
-                )}
               </group>
             );
           })}
-          <mesh position={[0, 0.032, 0.23]}>
-            <sphereGeometry args={[0.02, 12, 10]} />
-            <meshStandardMaterial color="#2f55c9" roughness={0.18} metalness={0.2} />
+          {/* sapphire in a gold bezel at the front of the band */}
+          <mesh position={[0, 0.046, 0.238]}>
+            <sphereGeometry args={[0.019, 14, 12]} />
+            <meshStandardMaterial color="#2f55c9" roughness={0.16} metalness={0.25} emissive="#16327a" emissiveIntensity={0.45} />
           </mesh>
-          {[-0.8, -0.5, -0.25, 0.25, 0.5, 0.8].map((a) => (
-            <mesh key={a} position={[Math.sin(a) * 0.226, 0.024, Math.cos(a) * 0.226]}>
-              <sphereGeometry args={[0.0085, 8, 8]} />
-              <meshStandardMaterial color="#5a1d22" roughness={0.2} />
-            </mesh>
-          ))}
+          <mesh position={[0, 0.046, 0.236]}>
+            <torusGeometry args={[0.027, 0.007, 8, 20]} />
+            <meshPhysicalMaterial {...GOLD} />
+          </mesh>
+          {/* ruby cabochons between the points */}
+          {Array.from({ length: 8 }, (_, i) => {
+            const a = ((i + 0.5) / 8) * Math.PI * 2;
+            return (
+              <group key={i} position={[Math.sin(a) * 0.23, 0.046, Math.cos(a) * 0.23]} rotation-y={a}>
+                <mesh position={[0, 0, 0.008]}>
+                  <sphereGeometry args={[0.0125, 10, 8]} />
+                  <meshStandardMaterial color="#b4202e" roughness={0.2} metalness={0.3} emissive="#4a0a10" emissiveIntensity={0.35} />
+                </mesh>
+                <mesh position={[0, 0, 0.006]}>
+                  <torusGeometry args={[0.016, 0.004, 6, 14]} />
+                  <meshPhysicalMaterial {...GOLD} />
+                </mesh>
+              </group>
+            );
+          })}
         </group>
       </group>
 
