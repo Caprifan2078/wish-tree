@@ -51,6 +51,8 @@ export default function WishModal({
   const [confirmDelete, setConfirmDelete] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const modalRef = useRef<HTMLFormElement>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
 
   const length = useMemo(() => charCount(text.trim()), [text]);
   const over = length > WISH_MAX;
@@ -61,7 +63,7 @@ export default function WishModal({
     const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        onClose();
+        onCloseRef.current();
         return;
       }
       if (e.key !== 'Tab') return;
@@ -94,7 +96,7 @@ export default function WishModal({
       window.clearTimeout(timer);
       previousFocus?.focus?.();
     };
-  }, [onClose]);
+  }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -139,7 +141,14 @@ export default function WishModal({
   };
 
   return (
-    <div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+    <div
+      className="modal-backdrop"
+      onMouseDown={(e) => {
+        if (e.target !== e.currentTarget) return;
+        e.preventDefault();
+        onClose();
+      }}
+    >
       <form ref={modalRef} className="wish-modal" onSubmit={handleSubmit} role="dialog" aria-modal="true" aria-label="Пожелание">
         <button type="button" className="icon-btn modal-close" onClick={onClose} aria-label="Закрыть">
           ✕
