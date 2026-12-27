@@ -108,156 +108,223 @@ function getTabardTexture(): THREE.CanvasTexture {
       ctx.fillRect(x, 0, 1, h);
     }
 
-    // ---- dark heraldic griffin (winged lion) rampant, in profile to dexter ----
-    const ink = '#16110e';
-    ctx.fillStyle = ink;
-    ctx.strokeStyle = ink;
+    // ---- crowned heraldic griffin rampant, dexter, sable with or beak, tongue and talons ----
+    const ink = '#17110d';
+    const gold = '#e8b64c';
+    const goldSoft = 'rgba(232,182,76,0.55)';
+    const paintGold = (lw = 2.4) => {
+      ctx.fillStyle = gold;
+      ctx.fill();
+      ctx.strokeStyle = '#2c1c0a';
+      ctx.lineWidth = lw;
+      ctx.stroke();
+    };
     ctx.lineCap = 'round';
-    // tail curling behind the rump
+    ctx.lineJoin = 'round';
+
+    const leaf = (bx: number, by: number, a: number, len: number, wd: number, vein: boolean) => {
+      const dx = Math.cos(a);
+      const dy = Math.sin(a);
+      const nx = -dy;
+      const ny = dx;
+      const tx = bx + dx * len;
+      const ty = by + dy * len;
+      const mx = bx + dx * len * 0.5;
+      const my = by + dy * len * 0.5;
+      ctx.beginPath();
+      ctx.moveTo(bx, by);
+      ctx.quadraticCurveTo(mx + nx * wd * 0.62, my + ny * wd * 0.62, tx, ty);
+      ctx.quadraticCurveTo(mx - nx * wd * 0.34, my - ny * wd * 0.34, bx, by);
+      ctx.closePath();
+      ctx.fillStyle = ink;
+      ctx.fill();
+      if (vein) {
+        ctx.strokeStyle = goldSoft;
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.moveTo(bx, by);
+        ctx.quadraticCurveTo(mx + nx * wd * 0.1, my + ny * wd * 0.1, tx, ty);
+        ctx.stroke();
+      }
+    };
+
+    const limb = (pts: Array<[number, number]>, wd: number) => {
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = wd;
+      ctx.beginPath();
+      ctx.moveTo(pts[0][0], pts[0][1]);
+      for (let i = 1; i < pts.length; i++) {
+        const [px, py] = pts[i - 1];
+        const [cx2, cy2] = pts[i];
+        ctx.quadraticCurveTo(px, py, (px + cx2) / 2, (py + cy2) / 2);
+      }
+      const last = pts[pts.length - 1];
+      ctx.lineTo(last[0], last[1]);
+      ctx.stroke();
+    };
+
+    const talon = (x: number, y: number, a: number, len = 20) => {
+      for (const d of [-0.55, 0, 0.55]) {
+        const ha = a + d * 0.7;
+        const ex = x + Math.cos(ha) * len;
+        const ey = y + Math.sin(ha) * len;
+        const hx = ex + Math.cos(ha + 0.95) * len * 0.42;
+        const hy = ey + Math.sin(ha + 0.95) * len * 0.42;
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.quadraticCurveTo(ex, ey, hx, hy);
+        ctx.quadraticCurveTo(ex - Math.cos(ha) * 5, ey - Math.sin(ha) * 5, x, y);
+        ctx.closePath();
+        paintGold(1.8);
+      }
+    };
+
+    // far wing, lifted behind the shoulder
+    for (const [bx, by, a, len, wd] of [
+      [238, 344, -1.76, 136, 34],
+      [240, 344, -1.54, 156, 38],
+      [242, 342, -1.31, 172, 40],
+      [244, 340, -1.08, 168, 38],
+      [246, 338, -0.85, 150, 34],
+    ] as Array<[number, number, number, number, number]>) {
+      leaf(bx, by, a, len, wd, true);
+    }
+
+    // tail with a lion tuft, curling up behind the rump
+    ctx.strokeStyle = ink;
     ctx.lineWidth = 15;
     ctx.beginPath();
-    ctx.moveTo(286, 470);
-    ctx.bezierCurveTo(350, 500, 404, 452, 388, 388);
+    ctx.moveTo(316, 440);
+    ctx.bezierCurveTo(376, 470, 430, 426, 408, 366);
+    ctx.bezierCurveTo(398, 336, 368, 328, 380, 296);
     ctx.stroke();
-    ctx.beginPath();
-    ctx.ellipse(400, 372, 16, 24, 0.5, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.beginPath();
-    ctx.moveTo(420, 360);
-    ctx.lineTo(438, 342);
-    ctx.lineTo(426, 376);
-    ctx.closePath();
-    ctx.fill();
-    // torso
-    ctx.beginPath();
-    ctx.ellipse(266, 356, 46, 86, -0.16, 0, Math.PI * 2);
-    ctx.fill();
-    // haunch
-    ctx.beginPath();
-    ctx.ellipse(288, 420, 46, 52, 0.3, 0, Math.PI * 2);
-    ctx.fill();
-    // hind legs: one planted, one raised
-    ctx.lineWidth = 22;
-    ctx.beginPath();
-    ctx.moveTo(280, 450);
-    ctx.lineTo(266, 520);
-    ctx.lineTo(252, 560);
-    ctx.stroke();
-    ctx.lineWidth = 9;
-    ctx.beginPath();
-    ctx.moveTo(252, 560);
-    ctx.lineTo(228, 574);
-    ctx.moveTo(252, 560);
-    ctx.lineTo(252, 590);
-    ctx.moveTo(256, 560);
-    ctx.lineTo(280, 578);
-    ctx.stroke();
-    ctx.lineWidth = 20;
-    ctx.beginPath();
-    ctx.moveTo(300, 432);
-    ctx.lineTo(350, 460);
-    ctx.lineTo(344, 506);
-    ctx.stroke();
-    ctx.lineWidth = 8;
-    ctx.beginPath();
-    ctx.moveTo(344, 506);
-    ctx.lineTo(322, 520);
-    ctx.moveTo(344, 506);
-    ctx.lineTo(348, 534);
-    ctx.moveTo(344, 506);
-    ctx.lineTo(370, 518);
-    ctx.stroke();
-
-    // spreading wing raised high
-    const feathers: Array<[number, number, number, number, number]> = [
-      // [startX, startY, tipX, tipY, width]
-      [244, 300, 196, 148, 30],
-      [244, 310, 150, 186, 30],
-      [246, 322, 124, 238, 29],
-      [250, 336, 122, 292, 27],
-      [254, 350, 140, 344, 24],
-    ];
-    for (const [sx, sy, tx, ty, wd] of feathers) {
-      const nx = -(ty - sy);
-      const ny = tx - sx;
-      const nl = Math.hypot(nx, ny) || 1;
-      const ox = (nx / nl) * wd * 0.5;
-      const oy = (ny / nl) * wd * 0.5;
-      ctx.beginPath();
-      ctx.moveTo(sx + ox, sy + oy);
-      ctx.quadraticCurveTo((sx + tx) / 2 + ox * 1.25, (sy + ty) / 2 + oy * 1.25, tx, ty);
-      ctx.quadraticCurveTo((sx + tx) / 2 - ox * 1.1, (sy + ty) / 2 - oy * 1.1, sx - ox, sy - oy);
-      ctx.closePath();
-      ctx.fill();
+    for (const [a, len, wd] of [
+      [-0.82, 46, 30],
+      [-1.3, 48, 30],
+      [-1.78, 42, 28],
+    ] as Array<[number, number, number]>) {
+      leaf(380, 296, a, len, wd, false);
     }
-    // wing shoulder
-    ctx.beginPath();
-    ctx.ellipse(246, 328, 30, 44, -0.25, 0, Math.PI * 2);
-    ctx.fill();
 
-    // neck and head with eagle beak and ear tuft
-    ctx.beginPath();
-    ctx.moveTo(240, 300);
-    ctx.quadraticCurveTo(206, 268, 196, 228);
-    ctx.quadraticCurveTo(188, 206, 172, 206);
-    ctx.quadraticCurveTo(188, 190, 212, 196);
-    ctx.quadraticCurveTo(240, 214, 258, 262);
-    ctx.closePath();
-    ctx.fill();
-    ctx.beginPath();
-    ctx.arc(186, 196, 24, 0, Math.PI * 2);
-    ctx.fill();
-    // hooked beak
-    ctx.beginPath();
-    ctx.moveTo(166, 184);
-    ctx.quadraticCurveTo(140, 186, 130, 210);
-    ctx.quadraticCurveTo(150, 200, 168, 208);
-    ctx.closePath();
-    ctx.fill();
-    // ear tufts
-    ctx.beginPath();
-    ctx.moveTo(196, 174);
-    ctx.lineTo(184, 150);
-    ctx.lineTo(206, 170);
-    ctx.closePath();
-    ctx.fill();
-    // eye glint
-    ctx.fillStyle = '#e9b74b';
-    ctx.beginPath();
-    ctx.arc(182, 194, 4.6, 0, Math.PI * 2);
-    ctx.fill();
+    // far hind leg, planted
+    limb([[318, 462], [344, 512], [360, 552]], 24);
+    talon(360, 552, 1.15, 22);
+    // far foreleg, raised
+    limb([[228, 360], [188, 366], [152, 344]], 22);
+    talon(152, 344, -1.9, 20);
+
+    // torso, haunch, neck and head
     ctx.fillStyle = ink;
+    ctx.beginPath();
+    ctx.moveTo(236, 332);
+    ctx.bezierCurveTo(204, 354, 202, 398, 216, 434);
+    ctx.bezierCurveTo(226, 464, 252, 484, 288, 486);
+    ctx.bezierCurveTo(322, 488, 350, 464, 344, 430);
+    ctx.bezierCurveTo(340, 398, 326, 366, 312, 338);
+    ctx.bezierCurveTo(292, 312, 258, 310, 236, 332);
+    ctx.closePath();
+    ctx.fill();
+    ctx.beginPath();
+    ctx.ellipse(290, 438, 48, 56, 0.32, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(236, 342);
+    ctx.bezierCurveTo(216, 312, 198, 286, 186, 256);
+    ctx.lineTo(218, 234);
+    ctx.bezierCurveTo(238, 266, 256, 300, 272, 332);
+    ctx.closePath();
+    ctx.fill();
+    ctx.beginPath();
+    ctx.ellipse(184, 224, 31, 24, -0.28, 0, Math.PI * 2);
+    ctx.fill();
 
-    // forelegs: one raised against the chest, one reaching down
-    ctx.lineWidth = 21;
+    // crest feathers on the nape
+    for (const [a, len, wd] of [
+      [-1.35, 34, 18],
+      [-0.95, 38, 18],
+      [-0.55, 34, 16],
+    ] as Array<[number, number, number]>) {
+      leaf(196, 210, a, len, wd, false);
+    }
+
+    // golden hooked beak, tongue and eye
     ctx.beginPath();
-    ctx.moveTo(244, 356);
-    ctx.lineTo(176, 336);
-    ctx.lineTo(140, 360);
+    ctx.moveTo(160, 208);
+    ctx.bezierCurveTo(134, 206, 110, 218, 96, 246);
+    ctx.bezierCurveTo(112, 240, 124, 246, 130, 260);
+    ctx.bezierCurveTo(142, 244, 152, 238, 166, 236);
+    ctx.closePath();
+    paintGold(2.6);
+    ctx.beginPath();
+    ctx.moveTo(132, 250);
+    ctx.lineTo(110, 268);
+    ctx.lineTo(139, 258);
+    ctx.closePath();
+    paintGold(2.2);
+    ctx.beginPath();
+    ctx.arc(181, 219, 5.4, 0, Math.PI * 2);
+    paintGold(2.2);
+    ctx.fillStyle = ink;
+    ctx.beginPath();
+    ctx.arc(179.5, 219.5, 2.3, 0, Math.PI * 2);
+    ctx.fill();
+
+    // golden crown on the brow
+    ctx.fillStyle = gold;
+    ctx.beginPath();
+    ctx.moveTo(156, 205);
+    ctx.lineTo(152, 183);
+    ctx.lineTo(166, 193);
+    ctx.lineTo(175, 172);
+    ctx.lineTo(188, 193);
+    ctx.lineTo(202, 181);
+    ctx.lineTo(200, 204);
+    ctx.closePath();
+    paintGold(2.4);
+    for (const [cxr, cyr] of [[152, 182], [175, 171], [202, 180]] as Array<[number, number]>) {
+      ctx.beginPath();
+      ctx.arc(cxr, cyr, 3.6, 0, Math.PI * 2);
+      paintGold(1.8);
+    }
+
+    // near hind leg and near foreleg
+    limb([[286, 452], [258, 504], [232, 548]], 26);
+    talon(232, 548, 2.2, 24);
+    limb([[232, 368], [180, 402], [138, 420]], 24);
+    talon(138, 420, 2.72, 22);
+
+    // near wing, held high
+    for (const [bx, by, a, len, wd] of [
+      [262, 352, -1.52, 194, 42],
+      [263, 352, -1.28, 210, 48],
+      [264, 350, -1.02, 212, 50],
+      [264, 348, -0.76, 198, 48],
+      [264, 346, -0.5, 178, 44],
+      [263, 344, -0.26, 150, 38],
+    ] as Array<[number, number, number, number, number]>) {
+      leaf(bx, by, a, len, wd, true);
+    }
+
+    // feathering on the neck and a muscle line on the haunch
+    ctx.strokeStyle = 'rgba(232,182,76,0.34)';
+    ctx.lineWidth = 2;
+    for (const [sx, sy, ex, ey] of [
+      [206, 282, 228, 268],
+      [214, 302, 238, 288],
+      [224, 322, 248, 308],
+    ] as Array<[number, number, number, number]>) {
+      ctx.beginPath();
+      ctx.moveTo(sx, sy);
+      ctx.quadraticCurveTo((sx + ex) / 2 + 5, (sy + ey) / 2 - 4, ex, ey);
+      ctx.stroke();
+    }
+    ctx.beginPath();
+    ctx.moveTo(266, 400);
+    ctx.quadraticCurveTo(300, 408, 318, 442);
     ctx.stroke();
-    ctx.lineWidth = 8;
     ctx.beginPath();
-    ctx.moveTo(140, 360);
-    ctx.lineTo(112, 346);
-    ctx.moveTo(140, 360);
-    ctx.lineTo(114, 372);
-    ctx.moveTo(140, 360);
-    ctx.lineTo(132, 388);
-    ctx.stroke();
-    ctx.lineWidth = 21;
-    ctx.beginPath();
-    ctx.moveTo(240, 400);
-    ctx.lineTo(190, 420);
-    ctx.lineTo(168, 404);
-    ctx.stroke();
-    ctx.lineWidth = 8;
-    ctx.beginPath();
-    ctx.moveTo(168, 404);
-    ctx.lineTo(140, 398);
-    ctx.moveTo(168, 404);
-    ctx.lineTo(146, 418);
-    ctx.moveTo(168, 404);
-    ctx.lineTo(160, 430);
+    ctx.moveTo(224, 372);
+    ctx.quadraticCurveTo(244, 396, 246, 428);
     ctx.stroke();
 
     // subtle dark outline wear so the beast sits in the cloth
@@ -581,11 +648,16 @@ function RoyalStaff({ position, bump }: { position: V3; bump: THREE.Texture }) {
 /* ------------------------------------------------------------------ */
 
 const CRAB_POS: V3 = [-0.88, 0, 1.08];
-const CRAB_YAW = 0.35 + Math.PI;
+/** Model faces local +Z; yaw turns the crab to face the home camera (group yaw -0.42). */
+const CRAB_YAW = 0.13;
 const CRAB_SCALE = 0.62;
 const CRAB_LIFT = 0.39 * CRAB_SCALE;
-/** Point on the crab's collar where the leash ends, in knight-local space. */
-const LEASH_END: V3 = [CRAB_POS[0] - 0.05, CRAB_LIFT + 0.105, CRAB_POS[2] - 0.17];
+/** Point on the crab's collar (back D-ring) where the leash ends, in knight-local space. */
+const LEASH_END: V3 = [
+  CRAB_POS[0] + 0.01 * Math.cos(CRAB_YAW) - 0.185 * Math.sin(CRAB_YAW),
+  CRAB_LIFT + 0.1,
+  CRAB_POS[2] - 0.01 * Math.sin(CRAB_YAW) - 0.185 * Math.cos(CRAB_YAW),
+];
 
 function CrabPet() {
   const { scene } = useGLTF('/crab/crab.glb');
@@ -619,17 +691,17 @@ function CrabPet() {
           <torusGeometry args={[0.14, 0.013, 10, 36]} />
           <meshStandardMaterial {...LEATHER_RED} />
         </mesh>
-        <mesh position={[0.02, 0.08, -0.2]} rotation-y={0.2}>
+        <mesh position={[0.02, 0.08, 0.2]} rotation-y={0.2}>
           <boxGeometry args={[0.045, 0.04, 0.018]} />
           <meshPhysicalMaterial {...GOLD} />
         </mesh>
         {/* D-ring on the back of the collar where the leash clips */}
-        <mesh position={[0.01, 0.1, 0.185]} rotation-y={Math.PI / 2}>
+        <mesh position={[0.01, 0.1, -0.185]} rotation-y={Math.PI / 2}>
           <torusGeometry args={[0.024, 0.007, 8, 18]} />
           <meshPhysicalMaterial {...GOLD} />
         </mesh>
         {/* round gold pet tag */}
-        <mesh position={[0.085, 0.015, -0.212]} rotation-x={Math.PI / 2}>
+        <mesh position={[0.085, 0.015, 0.212]} rotation-x={Math.PI / 2}>
           <cylinderGeometry args={[0.024, 0.024, 0.009, 14]} />
           <meshPhysicalMaterial {...GOLD} />
         </mesh>
@@ -968,18 +1040,25 @@ function Head({ bump, wingGeo }: { bump: THREE.Texture; wingGeo: THREE.ExtrudeGe
         <meshPhysicalMaterial {...GOLD} />
       </mesh>
       {[
-        { x: 0, rx: -0.42, rz: 0.0, len: 0.44, rad: 0.036, col: '#b3232c' },
-        { x: -0.045, rx: -0.58, rz: -0.2, len: 0.4, rad: 0.032, col: '#a51e26' },
-        { x: 0.045, rx: -0.58, rz: 0.2, len: 0.4, rad: 0.032, col: '#a51e26' },
-        { x: -0.075, rx: -0.8, rz: -0.36, len: 0.34, rad: 0.028, col: '#8a141b' },
-        { x: 0.075, rx: -0.8, rz: 0.36, len: 0.34, rad: 0.028, col: '#8a141b' },
-        { x: -0.02, rx: -1.02, rz: -0.1, len: 0.32, rad: 0.028, col: '#9c1a22' },
-        { x: 0.025, rx: -1.02, rz: 0.14, len: 0.3, rad: 0.026, col: '#9c1a22' },
+        { x: 0, rx: -0.12, rz: 0.0, len: 0.62, rad: 0.052, col: '#e8372f' },
+        { x: -0.035, rx: -0.36, rz: -0.18, len: 0.58, rad: 0.048, col: '#de2d2b' },
+        { x: 0.035, rx: -0.36, rz: 0.18, len: 0.58, rad: 0.048, col: '#de2d2b' },
+        { x: -0.06, rx: -0.64, rz: -0.38, len: 0.52, rad: 0.044, col: '#d42426' },
+        { x: 0.06, rx: -0.64, rz: 0.38, len: 0.52, rad: 0.044, col: '#d42426' },
+        { x: -0.085, rx: -0.9, rz: -0.56, len: 0.46, rad: 0.04, col: '#c81d22' },
+        { x: 0.085, rx: -0.9, rz: 0.56, len: 0.46, rad: 0.04, col: '#c81d22' },
+        { x: 0, rx: -0.98, rz: 0.0, len: 0.42, rad: 0.038, col: '#bd181f' },
       ].map((f, i) => (
-        <group key={i} position={[f.x, 1.955, -0.045]} rotation={[f.rx, 0, f.rz]}>
-          <mesh position={[0, f.len * 0.5, 0]} scale={[1, 1, 0.42]}>
-            <coneGeometry args={[f.rad, f.len, 10]} />
-            <meshStandardMaterial color={f.col} roughness={0.66} metalness={0.02} />
+        <group key={i} position={[f.x, 1.945, -0.045]} rotation={[f.rx, 0, f.rz]}>
+          <mesh position={[0, f.len * 0.5, 0]} scale={[f.rad, f.len * 0.5, f.rad * 0.45]}>
+            <sphereGeometry args={[1, 12, 14]} />
+            <meshStandardMaterial
+              color={f.col}
+              roughness={0.58}
+              metalness={0.02}
+              emissive="#6a1012"
+              emissiveIntensity={0.34}
+            />
           </mesh>
         </group>
       ))}
@@ -1089,11 +1168,11 @@ export default function PetKnight({
     );
     const tabardSkirt = latheGeo(
       [
-        [0.258, 1.0],
-        [0.276, 0.9],
-        [0.294, 0.8],
-        [0.313, 0.7],
         [0.333, 0.605],
+        [0.313, 0.7],
+        [0.294, 0.8],
+        [0.276, 0.9],
+        [0.258, 1.0],
       ],
       22,
       -0.52,
