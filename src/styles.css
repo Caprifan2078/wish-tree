@@ -2674,6 +2674,16 @@ button:disabled {
   border-color: rgba(246, 196, 83, 0.65);
   box-shadow: 0 0 0 3px rgba(246, 196, 83, 0.14);
 }
+.wish-input.is-locked {
+  background: rgba(255, 255, 255, 0.04);
+  border-color: rgba(255, 255, 255, 0.08);
+  color: rgba(226, 233, 246, 0.82);
+  cursor: default;
+}
+.wish-input.is-locked:focus {
+  border-color: rgba(255, 255, 255, 0.08);
+  box-shadow: none;
+}
 
 /* Camera preset buttons above the scene toggles */
 .camera-presets {

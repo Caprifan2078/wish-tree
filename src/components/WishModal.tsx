@@ -53,6 +53,8 @@ export default function WishModal({
 
   const length = useMemo(() => charCount(text.trim()), [text]);
   const over = length > WISH_MAX;
+  // Чат 24.12: ник тянется из Discord и неизменяем; редактировать его может только админ.
+  const nicknameValue = isAdmin ? nickname : defaultNickname ?? nickname;
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -69,7 +71,7 @@ export default function WishModal({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
-    const validation = validateWishInput({ nickname, text, color, shape, badge, spot });
+    const validation = validateWishInput({ nickname: nicknameValue, text, color, shape, badge, spot });
     if (!validation.ok) {
       setError(validation.error);
       return;
@@ -143,10 +145,12 @@ export default function WishModal({
         </label>
         <input
           id="wish-nickname"
-          className="wish-input"
+          className={`wish-input ${!isAdmin ? 'is-locked' : ''}`}
           type="text"
-          value={nickname}
+          value={nicknameValue}
+          readOnly={!isAdmin}
           onChange={(e) => {
+            if (!isAdmin) return;
             setNickname(e.target.value);
             setError(null);
           }}
@@ -157,10 +161,14 @@ export default function WishModal({
         />
         <div className="field-meta">
           <span className="hint">
-            {isRoom ? 'Так тебя увидят гости Каминного зала' : 'Так тебя увидят гости ёлки рядом с пожеланием'}
+            {!isAdmin
+              ? 'Ник берётся из Discord и не редактируется'
+              : isRoom
+                ? 'Так тебя увидят гости Каминного зала'
+                : 'Так тебя увидят гости ёлки рядом с пожеланием'}
           </span>
           <span className="counter">
-            {Array.from(nickname.trim()).length} / {NICKNAME_MAX}
+            {Array.from(nicknameValue.trim()).length} / {NICKNAME_MAX}
           </span>
         </div>
 

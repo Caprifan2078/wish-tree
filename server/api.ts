@@ -1,4 +1,5 @@
 import {
+  NICKNAME_MAX,
   PALETTE_HEX,
   WISH_MAX,
   type AdminOverview,
@@ -521,8 +522,13 @@ async function handleDevLogin(request: Request, env: Env): Promise<Response> {
 async function handleSaveWish(request: Request, env: Env, auth: { user: UserRow }): Promise<Response> {
   const body = await readJson(request);
   if (!body) return json({ error: 'Некорректный запрос' }, 400);
+  const user = auth.user;
+  // Чат 24.12: обычные пользователи не меняют ник — он тянется из Discord; редактировать может только админ.
+  const forcedNickname = hasAdminAccess(user, env)
+    ? undefined
+    : Array.from((user.display_name || user.username || '').trim()).slice(0, NICKNAME_MAX).join('');
   const validation = validateWishInput({
-    nickname: body.nickname,
+    nickname: forcedNickname ?? body.nickname,
     text: body.text,
     color: body.color,
     shape: body.shape,
@@ -530,8 +536,8 @@ async function handleSaveWish(request: Request, env: Env, auth: { user: UserRow 
     spot: body.spot,
   });
   if (!validation.ok) return json({ error: validation.error }, 400);
-  const { nickname, text, color, shape, badge, spot } = validation.value;
-  const user = auth.user;
+  const { text, color, shape, badge, spot } = validation.value;
+  const nickname = forcedNickname ?? validation.value.nickname;
   if (user.banned_at) {
     return json({ error: 'Твой аккаунт заблокирован администратором' }, 403);
   }
@@ -565,8 +571,12 @@ async function handleDeleteOwnWish(env: Env, auth: { user: UserRow }): Promise<R
 async function handleSaveRoomWish(request: Request, env: Env, auth: { user: UserRow }): Promise<Response> {
   const body = await readJson(request);
   if (!body) return json({ error: 'Некорректный запрос' }, 400);
+  const user = auth.user;
+  const forcedNickname = hasAdminAccess(user, env)
+    ? undefined
+    : Array.from((user.display_name || user.username || '').trim()).slice(0, NICKNAME_MAX).join('');
   const validation = validateWishInput({
-    nickname: body.nickname,
+    nickname: forcedNickname ?? body.nickname,
     text: body.text,
     color: body.color,
     shape: body.shape,
@@ -575,8 +585,7 @@ async function handleSaveRoomWish(request: Request, env: Env, auth: { user: User
   });
   if (!validation.ok) return json({ error: validation.error }, 400);
   const { text, color, shape, badge, spot } = validation.value;
-  const nickname = validation.value.nickname ?? '';
-  const user = auth.user;
+  const nickname = forcedNickname ?? validation.value.nickname ?? '';
   if (user.banned_at) {
     return json({ error: 'Твой аккаунт заблокирован администратором' }, 403);
   }
