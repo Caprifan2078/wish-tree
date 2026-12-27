@@ -61,7 +61,8 @@ export function ornamentPlacement(
   const t = Math.max(0, Math.min(1, chosen.t));
   const y = ORNAMENT_Y_MIN + t * (ORNAMENT_Y_MAX - ORNAMENT_Y_MIN);
   const angle = chosen.angle;
-  const r = Math.max(0.12, treeSurfaceRadius(y) + 0.02 - Math.max(0, radialInset));
+  // keep ornaments in front of the branch cards so needles never draw over them
+  const r = Math.max(0.12, treeSurfaceRadius(y) + 0.24 + Math.max(0, radialInset) * 0.55);
   return {
     x: Math.cos(angle) * r,
     y,
