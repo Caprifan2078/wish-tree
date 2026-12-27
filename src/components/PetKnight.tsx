@@ -31,16 +31,16 @@ const RED_PLATE = {
 } as const;
 const MAIL = { color: '#59616e', metalness: 0.55, roughness: 0.68 } as const;
 const GOLD = {
-  color: '#c49633',
-  metalness: 0.9,
-  roughness: 0.33,
-  emissive: '#35240a',
-  emissiveIntensity: 0.12,
-  clearcoat: 0.15,
-  clearcoatRoughness: 0.3,
+  color: '#e9b74b',
+  metalness: 0.93,
+  roughness: 0.24,
+  emissive: '#5a3a08',
+  emissiveIntensity: 0.18,
+  clearcoat: 0.35,
+  clearcoatRoughness: 0.2,
 } as const;
-const GOLD_DEEP = { color: '#8e661f', metalness: 0.88, roughness: 0.42 } as const;
-const BRASS = { color: '#987a3c', metalness: 0.84, roughness: 0.42 } as const;
+const GOLD_DEEP = { color: '#b17f28', metalness: 0.9, roughness: 0.32 } as const;
+const BRASS = { color: '#b08a45', metalness: 0.86, roughness: 0.36 } as const;
 const BRONZE = { color: '#5e421d', metalness: 0.72, roughness: 0.46 } as const;
 const LEATHER = { color: '#33200f', roughness: 0.86, metalness: 0.02 } as const;
 const LEATHER_RED = { color: '#6a171b', roughness: 0.74, metalness: 0.02 } as const;
@@ -107,6 +107,28 @@ function saltireCloth(
   const rnd = weave(ctx, w, h, seed);
   const cx = w / 2;
   const ang = Math.atan(slope);
+  // heraldic field: terracotta-red top and bottom wedges, dark umber side wedges
+  const red = ctx.createLinearGradient(0, 0, 0, h);
+  red.addColorStop(0, '#c23b2a');
+  red.addColorStop(0.5, '#b63526');
+  red.addColorStop(1, '#a93022');
+  ctx.fillStyle = red;
+  ctx.fillRect(0, 0, w, h);
+  const dark = ctx.createLinearGradient(0, 0, 0, h);
+  dark.addColorStop(0, '#3d1c13');
+  dark.addColorStop(0.5, '#34160f');
+  dark.addColorStop(1, '#2a100b');
+  ctx.fillStyle = dark;
+  ctx.beginPath();
+  ctx.moveTo(cx, cy);
+  ctx.lineTo(-12, cy - slope * (cx + 12));
+  ctx.lineTo(-12, cy + slope * (cx + 12));
+  ctx.closePath();
+  ctx.moveTo(cx, cy);
+  ctx.lineTo(w + 12, cy - slope * (w + 12 - cx));
+  ctx.lineTo(w + 12, cy + slope * (w + 12 - cx));
+  ctx.closePath();
+  ctx.fill();
   // clip to the two gold saltire arms
   ctx.save();
   ctx.beginPath();
@@ -119,76 +141,68 @@ function saltireCloth(
   }
   ctx.clip();
   const gold = ctx.createLinearGradient(0, 0, w, h);
-  gold.addColorStop(0, '#a17c2c');
-  gold.addColorStop(0.3, '#8d6a22');
-  gold.addColorStop(0.62, '#ab8532');
-  gold.addColorStop(1, '#7a5a1b');
+  gold.addColorStop(0, '#efc232');
+  gold.addColorStop(0.35, '#e4b320');
+  gold.addColorStop(0.7, '#eec02e');
+  gold.addColorStop(1, '#d6a419');
   ctx.fillStyle = gold;
   ctx.fillRect(0, 0, w, h);
-  for (let i = 0; i < 1200; i++) {
+  // subtle woven cloth grain, no wear or dirt — clean heraldic paint
+  for (let i = 0; i < 700; i++) {
     const x = rnd() * w;
     const y = rnd() * h;
-    ctx.fillStyle = rnd() < 0.5 ? 'rgba(255,224,150,0.06)' : 'rgba(56,34,6,0.08)';
-    ctx.fillRect(x, y, 4 + rnd() * 7, 1 + rnd() * 2);
-  }
-  // light wear where the crimson ground starts to show through the gilt
-  for (let i = 0; i < 32; i++) {
-    const x = rnd() * w;
-    const y = rnd() * h;
-    const rx = 2 + rnd() * 9;
-    const ry = 2 + rnd() * 6;
-    ctx.fillStyle = `rgba(112,24,28,${0.1 + rnd() * 0.24})`;
-    ctx.beginPath();
-    ctx.ellipse(x, y, rx, ry, rnd() * Math.PI, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  ctx.strokeStyle = 'rgba(48,30,8,0.62)';
-  ctx.lineWidth = 5;
-  for (const a of [ang, -ang]) {
-    ctx.save();
-    ctx.translate(cx, cy);
-    ctx.rotate(a);
-    ctx.strokeRect(-w * 2, -band / 2, w * 4, band);
-    ctx.restore();
+    ctx.fillStyle = rnd() < 0.5 ? 'rgba(255,236,170,0.06)' : 'rgba(120,84,12,0.05)';
+    ctx.fillRect(x, y, 5 + rnd() * 8, 1 + rnd() * 2);
   }
   ctx.restore();
-  // grime and scuffs over the whole cloth
-  for (let i = 0; i < 46; i++) {
+  // soft fold shading over the whole cloth
+  for (let i = 0; i < 12; i++) {
     const x = rnd() * w;
-    const y = rnd() * h;
-    const r = 10 + rnd() * 46;
-    const g = ctx.createRadialGradient(x, y, 0, x, y, r);
-    g.addColorStop(0, rnd() < 0.6 ? `rgba(28,10,10,${0.08 + rnd() * 0.16})` : `rgba(50,32,20,${0.08 + rnd() * 0.14})`);
+    const r = 60 + rnd() * 120;
+    const g = ctx.createRadialGradient(x, h * 0.5, 0, x, h * 0.5, r);
+    g.addColorStop(0, 'rgba(20,8,6,0.07)');
     g.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.fillStyle = g;
-    ctx.beginPath();
-    ctx.arc(x, y, r, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  for (let i = 0; i < 90; i++) {
-    const x = rnd() * w;
-    const y = rnd() * h;
-    const a = rnd() * Math.PI;
-    const l = 8 + rnd() * 42;
-    ctx.strokeStyle = rnd() < 0.5 ? `rgba(250,235,205,${0.05 + rnd() * 0.12})` : `rgba(22,8,8,${0.1 + rnd() * 0.2})`;
-    ctx.lineWidth = 0.6 + rnd() * 1.2;
-    ctx.beginPath();
-    ctx.moveTo(x, y);
-    ctx.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l);
-    ctx.stroke();
+    ctx.fillRect(0, 0, w, h);
   }
 }
 
 function getTabardTexture(): THREE.CanvasTexture {
   return (cachedTabard ??= makeTex(512, 704, (ctx, w, h) => {
-    const ground = ctx.createLinearGradient(0, 0, 0, h);
-    ground.addColorStop(0, '#520d12');
-    ground.addColorStop(0.22, '#6d141a');
-    ground.addColorStop(0.72, '#691319');
-    ground.addColorStop(1, '#3f0a0e');
-    ctx.fillStyle = ground;
-    ctx.fillRect(0, 0, w, h);
+    saltireCloth(ctx, w, h, 336, 0.68, 150, 7331);
     // side fold shading
+    const sideG = ctx.createLinearGradient(0, 0, w, 0);
+    sideG.addColorStop(0, 'rgba(10,2,3,0.4)');
+    sideG.addColorStop(0.14, 'rgba(10,2,3,0)');
+    sideG.addColorStop(0.86, 'rgba(10,2,3,0)');
+    sideG.addColorStop(1, 'rgba(10,2,3,0.4)');
+    ctx.fillStyle = sideG;
+    ctx.fillRect(0, 0, w, h);
+    const hem = ctx.createLinearGradient(0, h - 80, 0, h);
+    hem.addColorStop(0, 'rgba(12,4,5,0)');
+    hem.addColorStop(1, 'rgba(12,4,5,0.5)');
+    ctx.fillStyle = hem;
+    ctx.fillRect(0, h - 80, w, 80);
+  }));
+}
+
+function getTassetTexture(): THREE.CanvasTexture {
+  return (cachedTasset ??= makeTex(384, 512, (ctx, w, h) => {
+    saltireCloth(ctx, w, h, 248, 0.72, 112, 1887);
+    ctx.strokeStyle = 'rgba(44,20,12,0.85)';
+    ctx.lineWidth = 16;
+    ctx.strokeRect(8, 8, w - 16, h - 16);
+    const hem = ctx.createLinearGradient(0, h - 100, 0, h);
+    hem.addColorStop(0, 'rgba(10,4,4,0)');
+    hem.addColorStop(1, 'rgba(10,4,4,0.55)');
+    ctx.fillStyle = hem;
+    ctx.fillRect(0, h - 100, w, 100);
+  }));
+}
+
+function getBackTabardTexture(): THREE.CanvasTexture {
+  return (cachedBackTabard ??= makeTex(512, 512, (ctx, w, h) => {
+    saltireCloth(ctx, w, h, 256, 0.68, 140, 4417);
     const sideG = ctx.createLinearGradient(0, 0, w, 0);
     sideG.addColorStop(0, 'rgba(10,2,3,0.45)');
     sideG.addColorStop(0.16, 'rgba(10,2,3,0)');
@@ -196,102 +210,9 @@ function getTabardTexture(): THREE.CanvasTexture {
     sideG.addColorStop(1, 'rgba(10,2,3,0.45)');
     ctx.fillStyle = sideG;
     ctx.fillRect(0, 0, w, h);
-    saltireCloth(ctx, w, h, 350, 0.62, 122, 7331);
-    // gilt edge trim down both sides of the tabard
-    for (const [x0, dir] of [[6, 1], [w - 6, -1]] as Array<[number, number]>) {
-      ctx.fillStyle = 'rgba(30,18,6,0.85)';
-      ctx.fillRect(Math.min(x0, x0 + dir * 26), 0, 26, h);
-      ctx.fillStyle = '#8f6b24';
-      ctx.fillRect(Math.min(x0 + dir * 4, x0 + dir * 20), 0, 16, h);
-      ctx.fillStyle = 'rgba(214,170,86,0.35)';
-      ctx.fillRect(Math.min(x0 + dir * 8, x0 + dir * 11), 0, 3, h);
-    }
-    // V-neck braid and gilt clasp
-    ctx.lineCap = 'round';
-    for (const [x0, x1] of [[118, 256], [394, 256]] as Array<[number, number]>) {
-      ctx.strokeStyle = '#2c1b06';
-      ctx.lineWidth = 18;
-      ctx.beginPath();
-      ctx.moveTo(x0, -4);
-      ctx.lineTo(x1, 96);
-      ctx.stroke();
-      ctx.strokeStyle = '#a17c2c';
-      ctx.lineWidth = 11;
-      ctx.beginPath();
-      ctx.moveTo(x0, -4);
-      ctx.lineTo(x1, 96);
-      ctx.stroke();
-      ctx.strokeStyle = 'rgba(255,226,150,0.35)';
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.moveTo(x0 - 2, -2);
-      ctx.lineTo(x1 - 2, 94);
-      ctx.stroke();
-    }
-    ctx.fillStyle = '#2a1a06';
-    ctx.beginPath();
-    ctx.arc(256, 98, 16, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#a17c2c';
-    ctx.beginPath();
-    ctx.arc(256, 98, 11.5, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#6d5018';
-    ctx.beginPath();
-    ctx.arc(256, 98, 5, 0, Math.PI * 2);
-    ctx.fill();
-    const hem = ctx.createLinearGradient(0, h - 90, 0, h);
-    hem.addColorStop(0, 'rgba(12,4,5,0)');
-    hem.addColorStop(1, 'rgba(12,4,5,0.6)');
-    ctx.fillStyle = hem;
-    ctx.fillRect(0, h - 90, w, 90);
-  }));
-}
-
-function getTassetTexture(): THREE.CanvasTexture {
-  return (cachedTasset ??= makeTex(384, 512, (ctx, w, h) => {
-    const ground = ctx.createLinearGradient(0, 0, 0, h);
-    ground.addColorStop(0, '#560e13');
-    ground.addColorStop(0.25, '#70151b');
-    ground.addColorStop(0.78, '#691319');
-    ground.addColorStop(1, '#3d0a0e');
-    ctx.fillStyle = ground;
-    ctx.fillRect(0, 0, w, h);
-    saltireCloth(ctx, w, h, 250, 0.7, 78, 1887);
-    ctx.strokeStyle = 'rgba(24,8,6,0.85)';
-    ctx.lineWidth = 16;
-    ctx.strokeRect(8, 8, w - 16, h - 16);
-    ctx.strokeStyle = 'rgba(150,116,42,0.85)';
-    ctx.lineWidth = 5;
-    ctx.strokeRect(20, 20, w - 40, h - 40);
-    const hem = ctx.createLinearGradient(0, h - 110, 0, h);
-    hem.addColorStop(0, 'rgba(10,4,4,0)');
-    hem.addColorStop(1, 'rgba(10,4,4,0.62)');
-    ctx.fillStyle = hem;
-    ctx.fillRect(0, h - 110, w, 110);
-  }));
-}
-
-function getBackTabardTexture(): THREE.CanvasTexture {
-  return (cachedBackTabard ??= makeTex(512, 512, (ctx, w, h) => {
-    const ground = ctx.createLinearGradient(0, 0, 0, h);
-    ground.addColorStop(0, '#4d0c11');
-    ground.addColorStop(0.22, '#661319');
-    ground.addColorStop(0.75, '#611218');
-    ground.addColorStop(1, '#3a090d');
-    ctx.fillStyle = ground;
-    ctx.fillRect(0, 0, w, h);
-    const sideG = ctx.createLinearGradient(0, 0, w, 0);
-    sideG.addColorStop(0, 'rgba(10,2,3,0.5)');
-    sideG.addColorStop(0.18, 'rgba(10,2,3,0)');
-    sideG.addColorStop(0.82, 'rgba(10,2,3,0)');
-    sideG.addColorStop(1, 'rgba(10,2,3,0.5)');
-    ctx.fillStyle = sideG;
-    ctx.fillRect(0, 0, w, h);
-    saltireCloth(ctx, w, h, 262, 0.62, 96, 4417);
     const hem = ctx.createLinearGradient(0, h - 70, 0, h);
     hem.addColorStop(0, 'rgba(10,4,4,0)');
-    hem.addColorStop(1, 'rgba(10,4,4,0.65)');
+    hem.addColorStop(1, 'rgba(10,4,4,0.6)');
     ctx.fillStyle = hem;
     ctx.fillRect(0, h - 70, w, 70);
   }));
@@ -571,96 +492,113 @@ function RoyalStaff({ position, bump }: { position: V3; bump: THREE.Texture }) {
   const geos = useMemo(() => ({ flange: makeFlangeGeometry() }), []);
   useEffect(() => () => geos.flange.dispose(), [geos]);
 
-  const cordWraps = useMemo(() => [-0.15, -0.112, -0.075, -0.038, 0.0, 0.038, 0.075, 0.112, 0.15], []);
-  const collars = useMemo(() => [0.17, 0.5, 0.82, 0.915, 1.325, 1.56, 1.72], []);
+  const cordWraps = useMemo(() => [-0.15, -0.11, -0.07, -0.03, 0.01, 0.05, 0.09, 0.13, 0.17], []);
+  const collars = useMemo(() => [0.17, 0.5, 0.82, 1.42, 1.56, 1.72], []);
 
   return (
     <group position={position} rotation-z={0.012}>
-      {/* butt ferrule */}
-      <mesh position={[0, 0.06, 0]}>
-        <coneGeometry args={[0.036, 0.12, 16]} />
+      {/* gilt eagle at the butt end, as on the royal heavy mace (head on the opposite end) */}
+      <mesh position={[0, 0.12, 0]}>
+        <coneGeometry args={[0.04, 0.16, 12]} />
         <meshPhysicalMaterial {...GOLD_DEEP} />
       </mesh>
-      {/* gilt shaft */}
-      <mesh position={[0, 0.975, 0]} castShadow>
-        <cylinderGeometry args={[0.023, 0.028, 1.75, 20]} />
-        <meshPhysicalMaterial {...GOLD} bumpMap={bump} bumpScale={0.08} roughness={0.32} />
-      </mesh>
-      {collars.map((y) => (
-        <mesh key={y} position={[0, y, 0]} rotation-x={Math.PI / 2}>
-          <torusGeometry args={[0.028, 0.006, 8, 20]} />
-          <meshPhysicalMaterial {...GOLD_DEEP} />
-        </mesh>
-      ))}
-      {/* cord-wrapped leather grip where the gauntlet closes on the shaft */}
-      <mesh position={[0, 1.12, 0]}>
-        <cylinderGeometry args={[0.031, 0.031, 0.36, 18]} />
-        <meshStandardMaterial {...LEATHER} />
-      </mesh>
-      {cordWraps.map((dy) => (
-        <mesh key={dy} position={[0, 1.12 + dy, 0]} rotation-x={Math.PI / 2}>
-          <torusGeometry args={[0.033, 0.0034, 8, 20]} />
-          <meshStandardMaterial color="#24140c" roughness={0.85} />
-        </mesh>
-      ))}
-      {/* gilt eagle-head finial above the grip */}
-      <mesh position={[0, 1.845, 0]} rotation-x={Math.PI / 2}>
-        <torusGeometry args={[0.044, 0.013, 10, 24]} />
-        <meshPhysicalMaterial {...GOLD_DEEP} />
-      </mesh>
-      <mesh position={[0, 1.9, 0.008]} scale={[0.044, 0.088, 0.05]} castShadow>
+      <mesh position={[0, 0.32, 0]} scale={[0.056, 0.095, 0.062]} castShadow>
         <sphereGeometry args={[1, 18, 14]} />
         <meshPhysicalMaterial {...GOLD} bumpMap={bump} bumpScale={0.1} />
       </mesh>
-      <mesh position={[0, 1.985, 0.034]} scale={[0.036, 0.05, 0.058]} castShadow>
+      <mesh position={[0, 0.425, 0.026]} scale={[0.046, 0.05, 0.06]} castShadow>
         <sphereGeometry args={[1, 18, 14]} />
         <meshPhysicalMaterial {...GOLD} />
       </mesh>
-      {/* hooked beak */}
-      <mesh position={[0, 1.972, 0.092]} rotation-x={2.25}>
-        <coneGeometry args={[0.022, 0.072, 12]} />
+      <mesh position={[0, 0.415, 0.09]} rotation-x={2.05}>
+        <coneGeometry args={[0.026, 0.08, 12]} />
         <meshPhysicalMaterial {...GOLD_DEEP} />
       </mesh>
-      {/* swept-back wings fanning up along the upper shaft */}
       {[1, -1].map((s) => (
-        <group key={s} position={[s * 0.052, 1.895, -0.008]} rotation-z={s * -0.5}>
-          <mesh scale={[0.017, 0.12, 0.048]} castShadow>
-            <sphereGeometry args={[1, 14, 12]} />
-            <meshPhysicalMaterial {...GOLD} bumpMap={bump} bumpScale={0.15} />
-          </mesh>
-          {[0.05, 0.0, -0.05].map((dy, i) => (
-            <mesh key={i} position={[s * 0.012, dy, 0.01]} scale={[0.012, 0.024, 0.044]}>
+        <mesh key={s} position={[s * 0.022, 0.432, 0.066]}>
+          <sphereGeometry args={[0.008, 8, 8]} />
+          <meshStandardMaterial color="#2a1206" roughness={0.5} />
+        </mesh>
+      ))}
+      {[1, -1].map((s) => (
+        <group key={s} position={[s * 0.042, 0.33, -0.004]} rotation-z={s * 0.5} rotation-y={s * -0.25}>
+          {[
+            [0.0, 0.17, 0.02, 0.06],
+            [-0.03, 0.12, 0.0, 0.05],
+            [-0.055, 0.07, -0.016, 0.042],
+          ].map(([dx, len, dz, wd], i) => (
+            <mesh key={i} position={[s * dx, len * 0.55, dz]} rotation-z={s * (0.1 + i * 0.3)} scale={[0.015, len * 0.58, wd]} castShadow>
+              <sphereGeometry args={[1, 14, 12]} />
+              <meshPhysicalMaterial {...(i === 2 ? GOLD_DEEP : GOLD)} bumpMap={bump} bumpScale={0.15} />
+            </mesh>
+          ))}
+          {[0.1, 0.055, 0.01].map((dy, i) => (
+            <mesh key={`f${i}`} position={[s * (0.04 + i * 0.022), dy, 0.022]} rotation-z={s * (0.45 + i * 0.3)} scale={[0.01, 0.065, 0.018]}>
               <sphereGeometry args={[1, 10, 8]} />
               <meshPhysicalMaterial {...GOLD_DEEP} />
             </mesh>
           ))}
         </group>
       ))}
-      {/* six-petal flanged head at the tip — dark closed bud like the armory skin */}
-      <mesh position={[0, 2.125, 0]} scale={[0.036, 0.07, 0.036]}>
+      {/* dark warded shaft — the armory skin has a dark wrapped haft, not gilt */}
+      <mesh position={[0, 0.975, 0]} castShadow>
+        <cylinderGeometry args={[0.024, 0.03, 1.75, 18]} />
+        <meshStandardMaterial color="#3b1a14" roughness={0.78} metalness={0.06} bumpMap={bump} bumpScale={0.2} />
+      </mesh>
+      {collars.map((y) => (
+        <mesh key={y} position={[0, y, 0]} rotation-x={Math.PI / 2}>
+          <torusGeometry args={[0.032, 0.0075, 8, 20]} />
+          <meshPhysicalMaterial {...GOLD} />
+        </mesh>
+      ))}
+      {/* red cord wrap running down the haft */}
+      {[0.22, 0.26, 0.3, 0.34, 0.38, 0.42, 0.46, 0.86, 0.9, 0.94, 0.98, 1.02, 1.5, 1.54, 1.58, 1.62].map((y) => (
+        <mesh key={y} position={[0, y, 0]} rotation-x={Math.PI / 2}>
+          <torusGeometry args={[0.031, 0.005, 8, 20]} />
+          <meshStandardMaterial color="#7a1d1f" roughness={0.82} />
+        </mesh>
+      ))}
+      {/* cord-wrapped leather grip where the gauntlet closes on the shaft */}
+      <mesh position={[0, 1.12, 0]}>
+        <cylinderGeometry args={[0.034, 0.034, 0.38, 18]} />
+        <meshStandardMaterial {...LEATHER} />
+      </mesh>
+      {cordWraps.map((dy) => (
+        <mesh key={dy} position={[0, 1.12 + dy, 0]} rotation-x={Math.PI / 2}>
+          <torusGeometry args={[0.036, 0.0045, 8, 20]} />
+          <meshStandardMaterial color="#24140c" roughness={0.85} />
+        </mesh>
+      ))}
+      {/* gilt socket under the head */}
+      <mesh position={[0, 1.88, 0]} rotation-x={Math.PI / 2}>
+        <torusGeometry args={[0.04, 0.012, 10, 24]} />
+        <meshPhysicalMaterial {...GOLD} />
+      </mesh>
+      {/* heavy golden six-flange mace head at the tip — the royal heavy mace */}
+      <mesh position={[0, 2.02, 0]} scale={[0.052, 0.085, 0.052]} castShadow>
         <sphereGeometry args={[1, 16, 12]} />
-        <meshPhysicalMaterial {...PLATE_DARK} map={getSteelWear()} />
+        <meshPhysicalMaterial {...GOLD} bumpMap={bump} bumpScale={0.12} />
       </mesh>
       {Array.from({ length: 6 }, (_, i) => {
         const a = (i / 6) * Math.PI * 2;
         return (
-          <mesh key={i} position={[0, 2.05, 0]} rotation-y={a} scale={[0.84, 0.62, 0.84]} castShadow>
+          <mesh key={i} position={[0, 2.07, 0]} rotation-y={a} scale={[0.98, 0.72, 0.98]} castShadow>
             <primitive object={geos.flange} attach="geometry" />
-            <meshPhysicalMaterial {...PLATE_DARK} map={getSteelWear()} bumpMap={bump} bumpScale={0.1} />
+            <meshPhysicalMaterial {...GOLD} bumpMap={bump} bumpScale={0.14} map={getSteelWear()} />
           </mesh>
         );
       })}
-      <mesh position={[0, 2.252, 0]} rotation-x={Math.PI / 2}>
-        <torusGeometry args={[0.03, 0.008, 8, 20]} />
-        <meshPhysicalMaterial {...GOLD} />
-      </mesh>
-      <mesh position={[0, 2.315, 0]}>
-        <coneGeometry args={[0.026, 0.09, 10]} />
+      <mesh position={[0, 2.27, 0]} rotation-x={Math.PI / 2}>
+        <torusGeometry args={[0.036, 0.01, 8, 20]} />
         <meshPhysicalMaterial {...GOLD_DEEP} />
       </mesh>
-      <mesh position={[0, 2.375, 0]}>
-        <sphereGeometry args={[0.017, 12, 10]} />
+      <mesh position={[0, 2.34, 0]}>
+        <coneGeometry args={[0.028, 0.1, 10]} />
         <meshPhysicalMaterial {...GOLD} />
+      </mesh>
+      <mesh position={[0, 2.4, 0]}>
+        <sphereGeometry args={[0.019, 12, 10]} />
+        <meshPhysicalMaterial {...GOLD_DEEP} />
       </mesh>
     </group>
   );
