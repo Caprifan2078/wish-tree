@@ -485,12 +485,18 @@ function drawMeadSign(ctx: CanvasRenderingContext2D, w: number, h: number) {
   ctx.fillStyle = '#e0ad4b';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.font = `800 ${Math.round(w * 0.32)}px Georgia, "Times New Roman", serif`;
-  ctx.fillText('MEAD', w / 2, h * 0.2);
-  ctx.font = `800 ${Math.round(w * 0.5)}px Georgia, "Times New Roman", serif`;
-  ctx.fillText('&', w / 2, h * 0.5);
-  ctx.font = `800 ${Math.round(w * 0.3)}px Georgia, "Times New Roman", serif`;
-  ctx.fillText('MEAT', w / 2, h * 0.8);
+  const fit = (text: string, maxSize: number, y: number) => {
+    let size = maxSize;
+    ctx.font = `800 ${size}px Georgia, "Times New Roman", serif`;
+    while (ctx.measureText(text).width > w - 46 && size > 10) {
+      size -= 1;
+      ctx.font = `800 ${size}px Georgia, "Times New Roman", serif`;
+    }
+    ctx.fillText(text, w / 2, y);
+  };
+  fit('MEAD', Math.round(w * 0.32), h * 0.2);
+  fit('&', Math.round(w * 0.5), h * 0.5);
+  fit('MEAT', Math.round(w * 0.3), h * 0.8);
   ctx.strokeStyle = 'rgba(224,173,75,0.55)';
   ctx.lineWidth = 4;
   for (const y of [h * 0.35, h * 0.65]) {
@@ -891,27 +897,120 @@ function drawPoster(ctx: CanvasRenderingContext2D, w: number, h: number) {
   ctx.fillRect(w * 0.25, h - 28, w * 0.5, 3);
 }
 
-function drawPinball(ctx: CanvasRenderingContext2D, w: number, h: number) {
+function drawPinballBack(ctx: CanvasRenderingContext2D, w: number, h: number) {
   const g = ctx.createLinearGradient(0, 0, 0, h);
   g.addColorStop(0, '#3a0b08');
-  g.addColorStop(0.45, '#a3211a');
-  g.addColorStop(0.6, '#f0a52c');
-  g.addColorStop(1, '#3a1508');
+  g.addColorStop(0.5, '#8f1c15');
+  g.addColorStop(1, '#2a0806');
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, w, h);
-  ctx.fillStyle = '#ffe27a';
-  ctx.font = '700 44px Georgia, "Times New Roman", serif';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText('GOBLIN', w / 2, h * 0.36);
-  ctx.fillText('PUNCH', w / 2, h * 0.5);
+  ctx.strokeStyle = '#d9a94e';
+  ctx.lineWidth = 12;
+  ctx.strokeRect(8, 8, w - 16, h - 16);
   const lights = ['#ff5a3a', '#ffd24a', '#5ad0ff', '#7dff8a', '#ff7ad9'];
   for (let i = 0; i < 10; i++) {
     ctx.fillStyle = lights[i % lights.length];
-    const x = 24 + (i % 5) * ((w - 48) / 4);
-    const y = i < 5 ? h * 0.16 : h * 0.8;
+    const x = 34 + (i % 5) * ((w - 68) / 4);
+    const y = i < 5 ? 34 : h - 34;
     ctx.beginPath();
-    ctx.arc(x, y, 10, 0, Math.PI * 2);
+    ctx.arc(x, y, 11, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.fillStyle = '#ffe27a';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  let size = 62;
+  ctx.font = `800 ${size}px Georgia, "Times New Roman", serif`;
+  while (ctx.measureText('GOBLIN').width > w - 56 && size > 20) {
+    size -= 2;
+    ctx.font = `800 ${size}px Georgia, "Times New Roman", serif`;
+  }
+  ctx.fillStyle = '#2a0806';
+  ctx.fillText('GOBLIN', w / 2 + 3, h * 0.43 + 4);
+  ctx.fillText('PUNCH', w / 2 + 3, h * 0.62 + 4);
+  ctx.fillStyle = '#ffe27a';
+  ctx.fillText('GOBLIN', w / 2, h * 0.43);
+  ctx.fillText('PUNCH', w / 2, h * 0.62);
+}
+
+function drawPinballPlay(ctx: CanvasRenderingContext2D, w: number, h: number) {
+  const g = ctx.createLinearGradient(0, 0, 0, h);
+  g.addColorStop(0, '#16321c');
+  g.addColorStop(0.55, '#1d4a28');
+  g.addColorStop(1, '#0e2213');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, w, h);
+  ctx.strokeStyle = '#caa25a';
+  ctx.lineWidth = 10;
+  ctx.strokeRect(6, 6, w - 12, h - 12);
+  // lane chevrons
+  ctx.fillStyle = '#ffd24a';
+  for (const cy of [0.34, 0.46]) {
+    const cx = w / 2;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy * h - 26);
+    ctx.lineTo(cx + 26, cy * h + 4);
+    ctx.lineTo(cx + 12, cy * h + 4);
+    ctx.lineTo(cx, cy * h - 12);
+    ctx.lineTo(cx - 12, cy * h + 4);
+    ctx.lineTo(cx - 26, cy * h + 4);
+    ctx.closePath();
+    ctx.fill();
+  }
+  // bumpers
+  const bumpers: Array<[number, number, string]> = [
+    [0.28, 0.22, '#ff5a3a'],
+    [0.72, 0.22, '#5ad0ff'],
+    [0.5, 0.36, '#ffd24a'],
+  ];
+  for (const [bx, by, color] of bumpers) {
+    ctx.fillStyle = '#0d1c10';
+    ctx.beginPath();
+    ctx.arc(w * bx, h * by, 30, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.arc(w * bx, h * by, 22, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#fff6d8';
+    ctx.beginPath();
+    ctx.arc(w * bx, h * by, 8, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  // slingshots
+  ctx.fillStyle = '#e8e2cf';
+  ctx.beginPath();
+  ctx.moveTo(w * 0.16, h * 0.6);
+  ctx.lineTo(w * 0.34, h * 0.68);
+  ctx.lineTo(w * 0.16, h * 0.72);
+  ctx.closePath();
+  ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(w * 0.84, h * 0.6);
+  ctx.lineTo(w * 0.66, h * 0.68);
+  ctx.lineTo(w * 0.84, h * 0.72);
+  ctx.closePath();
+  ctx.fill();
+  // headline
+  ctx.fillStyle = '#ffe27a';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  let size = 52;
+  ctx.font = `900 ${size}px Georgia, "Times New Roman", serif`;
+  while (ctx.measureText('PUNCH!').width > w - 44 && size > 16) {
+    size -= 2;
+    ctx.font = `900 ${size}px Georgia, "Times New Roman", serif`;
+  }
+  ctx.fillText('PUNCH!', w / 2, h * 0.83);
+  // flippers
+  ctx.fillStyle = '#f0ead6';
+  for (const s of [-1, 1]) {
+    const bx = w / 2 + s * 16;
+    ctx.beginPath();
+    ctx.moveTo(bx, h * 0.93);
+    ctx.lineTo(bx + s * 62, h * 0.88);
+    ctx.lineTo(bx + s * 66, h * 0.95);
+    ctx.closePath();
     ctx.fill();
   }
 }
@@ -1278,17 +1377,18 @@ function WindowView({ z }: { z: number }) {
 }
 
 function Pinball({ x, z, rotY = 0.14 }: { x: number; z: number; rotY?: number }) {
-  const tex = useMemo(() => canvasTexture('pinball', 256, 256, drawPinball), []);
+  const playTex = useMemo(() => canvasTexture('pinball-play', 256, 384, drawPinballPlay), []);
+  const backTex = useMemo(() => canvasTexture('pinball-back', 384, 320, drawPinballBack), []);
   return (
     <group position={[x, 0, z]} rotation-y={rotY}>
       <mesh position={[0, 0.42, 0]}>
         <boxGeometry args={[0.9, 0.72, 1.35]} />
         <meshStandardMaterial color="#2a140b" roughness={0.55} />
       </mesh>
-      {/* tilted playfield */}
-      <mesh position={[0, 0.8, 0.08]} rotation-x={-0.32}>
+      {/* tilted playfield, sloping down toward the player like a real pinball table */}
+      <mesh position={[0, 0.83, 0.12]} rotation-x={-Math.PI / 2 + 0.33}>
         <planeGeometry args={[0.76, 1.12]} />
-        <meshBasicMaterial map={tex} toneMapped={false} />
+        <meshBasicMaterial map={playTex} toneMapped={false} />
       </mesh>
       {/* backbox */}
       <mesh position={[0, 1.14, -0.56]}>
@@ -1297,7 +1397,7 @@ function Pinball({ x, z, rotY = 0.14 }: { x: number; z: number; rotY?: number })
       </mesh>
       <mesh position={[0, 1.16, -0.4]}>
         <planeGeometry args={[0.82, 0.7]} />
-        <meshBasicMaterial map={tex} toneMapped={false} />
+        <meshBasicMaterial map={backTex} toneMapped={false} />
       </mesh>
       <mesh position={[0, 1.62, -0.56]}>
         <boxGeometry args={[0.98, 0.08, 0.34]} />
@@ -2842,12 +2942,18 @@ function nDrawBanner(ctx: CanvasRenderingContext2D, w: number, h: number, kind: 
     ctx.lineTo(hx - hs * 0.78 + i * hs * 0.32, hy + hs * 1.02);
     ctx.stroke();
   }
-  ctx.fillStyle = '#f0e6cf';
-  ctx.font = `800 ${Math.round(w * (navy ? 0.145 : 0.12))}px Georgia, "Times New Roman", serif`;
-  ctx.fillText(navy ? 'GOBLINNES' : 'ГОБЛИНСКИЙ', w / 2, h * 0.66);
-  ctx.fillStyle = '#cc4a30';
-  ctx.font = `italic 700 ${Math.round(w * 0.125)}px Georgia, "Times New Roman", serif`;
-  ctx.fillText(navy ? 'Goblin Punch' : 'ПУНШ', w / 2, h * 0.76);
+  const fitLine = (text: string, weight: string, maxSize: number, y: number, color: string) => {
+    let size = maxSize;
+    ctx.font = `${weight} ${size}px Georgia, "Times New Roman", serif`;
+    while (ctx.measureText(text).width > w - 52 && size > 10) {
+      size -= 1;
+      ctx.font = `${weight} ${size}px Georgia, "Times New Roman", serif`;
+    }
+    ctx.fillStyle = color;
+    ctx.fillText(text, w / 2, y);
+  };
+  fitLine(navy ? 'GOBLINNES' : 'ГОБЛИНСКИЙ', '800', Math.round(w * (navy ? 0.145 : 0.12)), h * 0.66, '#f0e6cf');
+  fitLine(navy ? 'Goblin Punch' : 'ПУНШ', 'italic 700', Math.round(w * 0.125), h * 0.76, '#cc4a30');
   ctx.fillStyle = trim;
   ctx.fillRect(26, h - 72, w - 52, 4);
 }
@@ -3112,35 +3218,77 @@ function nDrawArt(ctx: CanvasRenderingContext2D, w: number, h: number, variant: 
         ctx.fillRect(rnd() * w, rnd() * h, 8 + rnd() * 40, 2 + rnd() * 6);
       }
       ctx.fillStyle = '#2a1c10';
-      ctx.font = `900 ${Math.round(w * 0.17)}px Georgia, "Times New Roman", serif`;
       ctx.textAlign = 'center';
+      {
+        let size = Math.round(w * 0.17);
+        ctx.font = `900 ${size}px Georgia, "Times New Roman", serif`;
+        while (ctx.measureText('РАЗЫСКИВАЕТСЯ').width > w * 0.86 && size > 12) {
+          size -= 1;
+          ctx.font = `900 ${size}px Georgia, "Times New Roman", serif`;
+        }
+      }
       ctx.fillText('РАЗЫСКИВАЕТСЯ', w / 2, h * 0.14);
       ctx.strokeStyle = '#2a1c10';
       ctx.lineWidth = 4;
-      ctx.strokeRect(w * 0.1, h * 0.2, w * 0.8, h * 0.5);
-      // crude goblin face sketch
-      ctx.fillStyle = 'rgba(60,40,24,0.18)';
-      ctx.fillRect(w * 0.12, h * 0.22, w * 0.76, h * 0.46);
+      ctx.strokeRect(w * 0.08, h * 0.2, w * 0.84, h * 0.5);
+      // chalk sketch: grinning goblin head with pointed ears and fangs
+      ctx.fillStyle = 'rgba(60,40,24,0.16)';
+      ctx.fillRect(w * 0.1, h * 0.22, w * 0.8, h * 0.46);
       ctx.strokeStyle = '#2a1c10';
       ctx.lineWidth = 6;
+      ctx.lineJoin = 'round';
+      ctx.lineCap = 'round';
+      // head
       ctx.beginPath();
-      ctx.ellipse(w * 0.5, h * 0.45, w * 0.2, h * 0.16, 0, 0, Math.PI * 2);
+      ctx.ellipse(w * 0.5, h * 0.45, w * 0.19, h * 0.15, 0, 0, Math.PI * 2);
       ctx.stroke();
+      // pointed ears
       ctx.beginPath();
-      ctx.moveTo(w * 0.3, h * 0.36);
-      ctx.lineTo(w * 0.17, h * 0.28);
-      ctx.moveTo(w * 0.7, h * 0.36);
-      ctx.lineTo(w * 0.83, h * 0.28);
+      ctx.moveTo(w * 0.33, h * 0.4);
+      ctx.lineTo(w * 0.15, h * 0.3);
+      ctx.lineTo(w * 0.34, h * 0.48);
+      ctx.moveTo(w * 0.67, h * 0.4);
+      ctx.lineTo(w * 0.85, h * 0.3);
+      ctx.lineTo(w * 0.66, h * 0.48);
       ctx.stroke();
+      // brows
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.moveTo(w * 0.36, h * 0.4);
+      ctx.lineTo(w * 0.46, h * 0.42);
+      ctx.moveTo(w * 0.64, h * 0.4);
+      ctx.lineTo(w * 0.54, h * 0.42);
+      ctx.stroke();
+      // eyes
       ctx.fillStyle = '#2a1c10';
       ctx.beginPath();
-      ctx.arc(w * 0.42, h * 0.43, 7, 0, Math.PI * 2);
-      ctx.arc(w * 0.58, h * 0.43, 7, 0, Math.PI * 2);
+      ctx.ellipse(w * 0.42, h * 0.45, w * 0.03, h * 0.02, 0, 0, Math.PI * 2);
+      ctx.ellipse(w * 0.58, h * 0.45, w * 0.03, h * 0.02, 0, 0, Math.PI * 2);
       ctx.fill();
+      // nose
+      ctx.lineWidth = 4;
       ctx.beginPath();
-      ctx.moveTo(w * 0.37, h * 0.53);
-      ctx.quadraticCurveTo(w * 0.5, h * 0.6, w * 0.63, h * 0.53);
+      ctx.moveTo(w * 0.5, h * 0.47);
+      ctx.lineTo(w * 0.47, h * 0.52);
+      ctx.lineTo(w * 0.5, h * 0.53);
       ctx.stroke();
+      // toothy grin with two fangs
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.moveTo(w * 0.37, h * 0.55);
+      ctx.quadraticCurveTo(w * 0.5, h * 0.63, w * 0.63, h * 0.55);
+      ctx.stroke();
+      ctx.fillStyle = '#d7c091';
+      for (const f of [0.42, 0.58]) {
+        ctx.beginPath();
+        ctx.moveTo(w * f - w * 0.022, h * 0.575);
+        ctx.lineTo(w * f, h * 0.615);
+        ctx.lineTo(w * f + w * 0.022, h * 0.575);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      }
+      ctx.fillStyle = '#2a1c10';
       ctx.font = `700 ${Math.round(w * 0.075)}px Georgia, "Times New Roman", serif`;
       ctx.fillText('Награда: 1000', w / 2, h * 0.79);
       ctx.fillText('золотых', w / 2, h * 0.86);
@@ -4372,6 +4520,80 @@ function NRightWallDecor() {
 
 /* ----------------------------- people ----------------------------- */
 
+function NHelmet({ helm, headY, plume }: { helm: 0 | 1 | 2; headY: number; plume?: string }) {
+  const steel = { color: '#8b98a8', roughness: 0.36, metalness: 0.78 } as const;
+  const steelDark = { color: '#67717f', roughness: 0.44, metalness: 0.7 } as const;
+  return (
+    <group position={[0, headY, 0]}>
+      {/* mail coif around the neck and cheeks */}
+      <mesh position={[0, -0.02, -0.01]} scale={[1.08, 1.02, 1.04]}>
+        <sphereGeometry args={[0.122, 16, 10, 0, Math.PI * 2, Math.PI * 0.3, Math.PI * 0.62]} />
+        <meshStandardMaterial color="#59616e" roughness={0.72} metalness={0.45} side={THREE.DoubleSide} />
+      </mesh>
+      {helm === 1 && (
+        <group position={[0, 0.035, 0]}>
+          {/* great helm: flat-topped bucket with an eye slit */}
+          <mesh>
+            <cylinderGeometry args={[0.132, 0.145, 0.25, 18]} />
+            <meshStandardMaterial {...steel} />
+          </mesh>
+          <mesh position={[0, 0.125, 0]}>
+            <sphereGeometry args={[0.132, 18, 10, 0, Math.PI * 2, 0, Math.PI * 0.5]} />
+            <meshStandardMaterial {...steel} />
+          </mesh>
+          <mesh position={[0, 0.04, 0.132]}>
+            <boxGeometry args={[0.19, 0.03, 0.03]} />
+            <meshStandardMaterial color="#14110d" roughness={0.85} />
+          </mesh>
+          <mesh position={[0, -0.02, 0.14]}>
+            <boxGeometry args={[0.022, 0.14, 0.022]} />
+            <meshStandardMaterial {...steelDark} />
+          </mesh>
+          <mesh position={[0, 0.095, 0.132]} rotation-x={Math.PI / 2}>
+            <torusGeometry args={[0.132, 0.008, 6, 24]} />
+            <meshStandardMaterial color="#b8893f" roughness={0.35} metalness={0.7} />
+          </mesh>
+          {plume && (
+            <mesh position={[0, 0.19, -0.07]} rotation-x={-0.55}>
+              <coneGeometry args={[0.05, 0.24, 8]} />
+              <meshStandardMaterial color={plume} roughness={0.85} />
+            </mesh>
+          )}
+        </group>
+      )}
+      {helm === 2 && (
+        <group position={[0, 0.04, 0]}>
+          {/* open-faced bascinet with a modest point and face frame */}
+          <mesh position={[0, 0.02, -0.008]} scale={[1, 1.06, 1.02]}>
+            <sphereGeometry args={[0.13, 18, 10, 0, Math.PI * 2, 0, Math.PI * 0.56]} />
+            <meshStandardMaterial {...steel} side={THREE.DoubleSide} />
+          </mesh>
+          <mesh position={[0, 0.15, -0.03]} rotation-x={-0.22}>
+            <coneGeometry args={[0.06, 0.16, 12]} />
+            <meshStandardMaterial {...steel} />
+          </mesh>
+          <mesh position={[0, -0.01, 0.118]} scale={[1, 1.25, 0.6]}>
+            <torusGeometry args={[0.103, 0.014, 8, 26]} />
+            <meshStandardMaterial {...steelDark} />
+          </mesh>
+          {[-0.075, 0, 0.075].map((x) => (
+            <mesh key={x} position={[x, 0.085, 0.115]}>
+              <sphereGeometry args={[0.011, 8, 6]} />
+              <meshStandardMaterial color="#3a3f47" metalness={0.7} roughness={0.35} />
+            </mesh>
+          ))}
+          {plume && (
+            <mesh position={[0, 0.2, -0.08]} rotation-x={-0.5}>
+              <coneGeometry args={[0.045, 0.22, 8]} />
+              <meshStandardMaterial color={plume} roughness={0.85} />
+            </mesh>
+          )}
+        </group>
+      )}
+    </group>
+  );
+}
+
 function NPatron({
   x,
   z,
@@ -4387,6 +4609,9 @@ function NPatron({
   cloak,
   mug = false,
   scale = 1,
+  armor = false,
+  helm = 0,
+  plume,
 }: {
   x: number;
   z: number;
@@ -4402,11 +4627,16 @@ function NPatron({
   cloak?: string;
   mug?: boolean;
   scale?: number;
+  armor?: boolean;
+  helm?: 0 | 1 | 2;
+  plume?: string;
 }) {
   const trouser = '#2a231d';
   const shoulderY = seatY + 0.53;
   const headY = shoulderY + 0.2;
   const hipY = seatY + 0.06;
+  const steel = { color: '#8b98a8', roughness: 0.36, metalness: 0.76 } as const;
+  const steelDark = { color: '#67717f', roughness: 0.44, metalness: 0.7 } as const;
   return (
     <group position={[x, 0, z]} rotation-y={rotY} scale={scale}>
       {/* seated legs */}
@@ -4420,12 +4650,44 @@ function NPatron({
           </mesh>
         </group>
       ))}
-      {/* torso */}
-      <NCyl a={[0, hipY, 0]} b={[0, shoulderY, 0]} r={0.2} r2={0.175} color={tunic} rough={0.88} />
+      {/* torso: cloth tunic or steel cuirass for armoured guests */}
+      <NCyl
+        a={[0, hipY, 0]}
+        b={[0, shoulderY, 0]}
+        r={0.2}
+        r2={0.175}
+        color={armor ? steel.color : tunic}
+        rough={armor ? steel.roughness : 0.88}
+        metal={armor ? steel.metalness : 0}
+      />
       <mesh position={[0, shoulderY - 0.01, 0]} scale={[1.12, 0.6, 0.86]}>
         <sphereGeometry args={[0.2, 14, 10]} />
-        <meshStandardMaterial color={tunic} roughness={0.88} />
+        <meshStandardMaterial
+          color={armor ? steel.color : tunic}
+          roughness={armor ? steel.roughness : 0.88}
+          metalness={armor ? steel.metalness : 0}
+        />
       </mesh>
+      {armor && (
+        <>
+          {/* breastplate ridge and waist tasset */}
+          <mesh position={[0, shoulderY - 0.21, 0.115]} scale={[1.05, 1.12, 0.62]}>
+            <sphereGeometry args={[0.165, 16, 12]} />
+            <meshStandardMaterial {...steel} />
+          </mesh>
+          <mesh position={[0, hipY + 0.1, 0.02]}>
+            <cylinderGeometry args={[0.205, 0.215, 0.12, 16, 1, true]} />
+            <meshStandardMaterial {...steelDark} side={THREE.DoubleSide} />
+          </mesh>
+          {/* pauldrons */}
+          {[-1, 1].map((s) => (
+            <mesh key={`pauld-${s}`} position={[s * 0.205, shoulderY - 0.03, 0.01]} scale={[1.05, 0.82, 0.98]}>
+              <sphereGeometry args={[0.105, 14, 10]} />
+              <meshStandardMaterial {...steel} />
+            </mesh>
+          ))}
+        </>
+      )}
       <mesh position={[0, hipY + 0.09, 0]} rotation-x={Math.PI / 2}>
         <torusGeometry args={[0.198, 0.022, 6, 18]} />
         <meshStandardMaterial color="#24160c" roughness={0.6} />
@@ -4466,7 +4728,7 @@ function NPatron({
           <meshStandardMaterial color={hair} roughness={0.95} />
         </mesh>
       )}
-      {hat === 1 && (
+      {!armor && hat === 1 && (
         <group position={[0, headY + 0.1, 0]}>
           <mesh>
             <cylinderGeometry args={[0.105, 0.125, 0.07, 14]} />
@@ -4478,13 +4740,13 @@ function NPatron({
           </mesh>
         </group>
       )}
-      {hat === 2 && (
+      {!armor && hat === 2 && (
         <mesh position={[0, headY + 0.12, -0.02]}>
           <coneGeometry args={[0.17, 0.26, 14]} />
           <meshStandardMaterial color={cloak ?? '#4a3a2a'} roughness={0.92} />
         </mesh>
       )}
-      {hat === 3 && (
+      {!armor && hat === 3 && (
         <group position={[0, headY + 0.09, 0]}>
           <mesh>
             <cylinderGeometry args={[0.24, 0.25, 0.022, 18]} />
@@ -4496,6 +4758,7 @@ function NPatron({
           </mesh>
         </group>
       )}
+      {armor && <NHelmet helm={helm} headY={headY} plume={plume} />}
       {/* arms resting on the table */}
       {[-1, 1].map((s) => {
         const sh: [number, number, number] = [s * 0.21, shoulderY - 0.04, 0.02];
@@ -4503,11 +4766,11 @@ function NPatron({
         const hand: [number, number, number] = [s * 0.14, handY, handZ];
         return (
           <group key={s}>
-            <NCyl a={sh} b={el} r={0.072} r2={0.06} color={tunic} rough={0.88} />
-            <NCyl a={el} b={hand} r={0.055} r2={0.046} color={skin} rough={0.75} />
+            <NCyl a={sh} b={el} r={0.072} r2={0.06} color={armor ? steel.color : tunic} rough={armor ? steel.roughness : 0.88} metal={armor ? steel.metalness : 0} />
+            <NCyl a={el} b={hand} r={0.058} r2={0.05} color={armor ? steelDark.color : skin} rough={armor ? steelDark.roughness : 0.75} metal={armor ? steelDark.metalness : 0} />
             <mesh position={[hand[0] + s * 0.015, handY + 0.015, handZ + 0.03]}>
               <sphereGeometry args={[0.048, 10, 8]} />
-              <meshStandardMaterial color={skin} roughness={0.75} />
+              <meshStandardMaterial color={armor ? steelDark.color : skin} roughness={armor ? steelDark.roughness : 0.75} metalness={armor ? steelDark.metalness : 0} />
             </mesh>
           </group>
         );
@@ -4843,14 +5106,14 @@ function NHall() {
       <NBarrelTable x={5.55} z={3.65} scale={0.85} />
       <NBarrelTable x={-7.9} z={-6.15} scale={0.72} crate={false} />
 
-      {/* seated guests */}
-      <NPatron x={0.4} z={1.62} rotY={Math.PI} tunic="#4f3b28" hat={1} beard mug />
-      <NPatron x={-0.7} z={0.18} rotY={0} tunic="#3f4d5c" hat={2} mug />
-      <NPatron x={5.15} z={2.7} rotY={Math.PI} tunic="#5a2f35" hair="#8a8a8a" beard />
-      <NPatron x={3.65} z={1.3} rotY={0} tunic="#3d5236" hat={1} mug />
-      <NPatron x={6.42} z={2.25} rotY={Math.PI / 2} tunic="#6a5030" hat={3} beard mug handZ={0.5} />
-      <NPatron x={-6.35} z={2.42} rotY={-Math.PI / 2} tunic="#472f45" hat={2} cloak="#2e2a33" handZ={0.5} />
-      <NPatron x={5.85} z={-3.98} rotY={Math.PI} seatY={0.78} handY={1.27} handZ={0.6} tunic="#3a4a5a" hat={1} />
+      {/* seated guests: men-at-arms in plate armour with steel helmets (bartender stays in cloth) */}
+      <NPatron x={0.4} z={1.62} rotY={Math.PI} tunic="#4f3b28" beard mug armor helm={1} plume="#8e1c2a" />
+      <NPatron x={-0.7} z={0.18} rotY={0} tunic="#3f4d5c" mug armor helm={2} plume="#2b5d9c" />
+      <NPatron x={5.15} z={2.7} rotY={Math.PI} tunic="#5a2f35" hair="#8a8a8a" beard armor helm={1} />
+      <NPatron x={3.65} z={1.3} rotY={0} tunic="#3d5236" mug armor helm={2} />
+      <NPatron x={6.42} z={2.25} rotY={Math.PI / 2} tunic="#6a5030" beard mug handZ={0.5} armor helm={1} plume="#2e6b4f" />
+      <NPatron x={-6.35} z={2.42} rotY={-Math.PI / 2} tunic="#472f45" cloak="#2e2a33" handZ={0.5} armor helm={2} plume="#6d3b32" />
+      <NPatron x={5.85} z={-3.98} rotY={Math.PI} seatY={0.78} handY={1.27} handZ={0.6} tunic="#3a4a5a" armor helm={2} />
 
       {/* bartender in a waistcoat and rolled sleeves */}
       <NBartender x={5.65} z={-5.92} />

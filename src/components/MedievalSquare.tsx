@@ -79,6 +79,22 @@ function getBarSignTexture(): THREE.CanvasTexture {
   }));
 }
 
+let cachedEntranceSign: THREE.CanvasTexture | null = null;
+function getEntranceSignTexture(): THREE.CanvasTexture {
+  return (cachedEntranceSign ??= makeCanvasTexture(384, 112, (ctx, w, h) => {
+    ctx.fillStyle = '#24150c';
+    ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = '#c9973f';
+    ctx.lineWidth = 8;
+    ctx.strokeRect(5, 5, w - 10, h - 10);
+    ctx.fillStyle = '#ffdf9a';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = '800 56px Georgia, "Times New Roman", serif';
+    ctx.fillText('ВХОД', w / 2, h / 2 + 2);
+  }));
+}
+
 let cachedMailTexture: THREE.CanvasTexture | null = null;
 function getMailTexture(): THREE.CanvasTexture {
   return (cachedMailTexture ??= makeCanvasTexture(
@@ -288,6 +304,8 @@ function MedievalHouse({
   roof = '#552822',
   floors = 2,
   doorAction,
+  doorX,
+  canopy = false,
 }: {
   position: [number, number, number];
   rotationY?: number;
@@ -298,6 +316,8 @@ function MedievalHouse({
   roof?: string;
   floors?: number;
   doorAction?: () => void;
+  doorX?: number;
+  canopy?: boolean;
 }) {
   const roofH = Math.min(width * 0.58, 2.8);
   const gable = useMemo(() => gableGeometry(width, roofH, 0.26), [width, roofH]);
@@ -351,14 +371,14 @@ function MedievalHouse({
       {/* windows */}
       {windowRows.map((y, fi) =>
         [-width * 0.24, width * 0.24].map((x, wi) =>
-          fi === 0 && wi === 1 ? null : (
+          fi === 0 && wi === ((doorX ?? width * 0.24) < 0 ? 0 : 1) ? null : (
             <LitWindow key={`${fi}-${wi}`} position={[x, y, depth / 2 + 0.05]} w={0.55} h={floorH * 0.48} />
           ),
         ),
       )}
       {height > 5.4 && <LitWindow position={[0, height + roofH * 0.36, depth / 2 + 0.06]} w={0.44} h={0.55} />}
       {/* door */}
-      <group position={[width * 0.24, 0.7, depth / 2 + 0.06]}>
+      <group position={[doorX ?? width * 0.24, 0.7, depth / 2 + 0.06]}>
         {doorAction && (
           <sprite position={[0, 0.25, 0.14]} scale={[2.1, 2.5, 1]} raycast={() => null}>
             <spriteMaterial
@@ -453,6 +473,48 @@ function MedievalHouse({
             <meshBasicMaterial transparent opacity={0} depthWrite={false} />
           </mesh>
         )}
+        {canopy && (
+          <group>
+            {/* timber brackets */}
+            {[-0.44, 0.44].map((x) => (
+              <mesh key={x} position={[x, 0.78, 0.16]}>
+                <boxGeometry args={[0.07, 0.07, 0.44]} />
+                <meshStandardMaterial color="#3a2111" roughness={0.8} />
+              </mesh>
+            ))}
+            {/* snow-topped porch roof */}
+            <mesh position={[0, 0.86, 0.3]} rotation-x={0.34}>
+              <boxGeometry args={[1.16, 0.07, 0.66]} />
+              <meshStandardMaterial color="#5a2a22" roughness={0.82} />
+            </mesh>
+            <mesh position={[0, 0.905, 0.3]} rotation-x={0.34}>
+              <boxGeometry args={[1.18, 0.045, 0.68]} />
+              <meshStandardMaterial color="#e4eefb" roughness={0.88} />
+            </mesh>
+            <mesh position={[0, 0.8, 0.63]} rotation-x={0.34}>
+              <boxGeometry args={[1.16, 0.09, 0.03]} />
+              <meshStandardMaterial color="#3a2111" roughness={0.8} />
+            </mesh>
+            {/* hanging «ВХОД» board */}
+            <mesh position={[0, 0.6, 0.3]}>
+              <planeGeometry args={[0.74, 0.22]} />
+              <meshBasicMaterial map={getEntranceSignTexture()} transparent toneMapped={false} />
+            </mesh>
+            {/* warm porch lanterns */}
+            {[-0.55, 0.55].map((x) => (
+              <group key={`lantern-${x}`} position={[x, 0.6, 0.34]}>
+                <mesh>
+                  <sphereGeometry args={[0.055, 10, 8]} />
+                  <meshBasicMaterial color="#ffd27a" toneMapped={false} />
+                </mesh>
+                <mesh position={[0, 0.07, 0]}>
+                  <cylinderGeometry args={[0.045, 0.06, 0.03, 8]} />
+                  <meshStandardMaterial color="#1d1b18" metalness={0.7} roughness={0.45} />
+                </mesh>
+              </group>
+            ))}
+          </group>
+        )}
       </group>
       {/* roof panels */}
       {[-1, 1].map((side) => (
@@ -496,7 +558,7 @@ function MedievalHouse({
 
 function BarSign({ onEnter }: { onEnter?: () => void }) {
   return (
-    <group position={[-8.14, 0, -7.04]} rotation-y={0.1}>
+    <group position={[-7.58, 0, -7.02]} rotation-y={0.1}>
       {/* timber signboard mounted on the tavern facade */}
       <mesh position={[0, 2.42, 0.22]}>
         <boxGeometry args={[1.44, 0.77, 0.08]} />
@@ -1086,23 +1148,36 @@ function CrownEmblem({
   );
 }
 
-// sagittal profile (radius, height) of the tsar's sugarloaf bascinet, rim to apex
+// sagittal profile (radius, height) of the tsar's open-faced bascinet (Chivalry 2 reference):
+// rounded skull rising to a modest point, rim at 1.795, apex at 2.25
 const BASCINET_PROFILE: Array<[number, number]> = [
-  [0.196, 1.795],
-  [0.202, 1.825],
-  [0.205, 1.865],
-  [0.203, 1.91],
-  [0.196, 1.96],
-  [0.184, 2.015],
-  [0.167, 2.07],
-  [0.146, 2.125],
-  [0.122, 2.18],
-  [0.096, 2.235],
-  [0.07, 2.285],
-  [0.045, 2.325],
-  [0.022, 2.36],
-  [0.0, 2.385],
+  [0.200, 1.795],
+  [0.206, 1.825],
+  [0.209, 1.865],
+  [0.207, 1.91],
+  [0.200, 1.955],
+  [0.188, 2.0],
+  [0.17, 2.045],
+  [0.146, 2.09],
+  [0.117, 2.13],
+  [0.086, 2.165],
+  [0.056, 2.195],
+  [0.03, 2.22],
+  [0.012, 2.238],
+  [0.0, 2.248],
 ];
+
+function bascinetRadiusAt(y: number): number {
+  const p = BASCINET_PROFILE;
+  if (y <= p[0][1]) return p[0][0];
+  for (let i = 1; i < p.length; i++) {
+    if (y <= p[i][1]) {
+      const t = (y - p[i - 1][1]) / (p[i][1] - p[i - 1][1]);
+      return p[i - 1][0] + (p[i][0] - p[i - 1][0]) * t;
+    }
+  }
+  return p[p.length - 1][0];
+}
 
 function TsarDais() {
   const STEEL = { color: '#aeb9c7', roughness: 0.3, metalness: 0.83, clearcoat: 0.4, clearcoatRoughness: 0.2 } as const;
@@ -1784,79 +1859,48 @@ function TsarDais() {
             })}
           </group>
         ))}
-        {/* gold finial on the apex of the comb */}
-        <mesh position={[0, 2.415, -0.008]}>
-          <sphereGeometry args={[0.021, 14, 12]} />
-          <meshPhysicalMaterial {...GOLD} />
+        {/* steel rim along the lower edge of the skull */}
+        <mesh position={[0, 1.797, -0.008]} rotation-x={Math.PI / 2}>
+          <torusGeometry args={[0.204, 0.011, 8, 42]} />
+          <meshPhysicalMaterial {...STEEL_BRIGHT} />
         </mesh>
-        {/* tall royal gold crown worn at the brow of the bascinet, the long steel point
-            and comb rise well above it */}
-        <group position={[0, 1.8, -0.008]}>
-          <mesh rotation-x={Math.PI / 2}>
-            <torusGeometry args={[0.224, 0.014, 10, 48]} />
-            <meshPhysicalMaterial {...GOLD} />
-          </mesh>
-          <mesh position={[0, 0.044, 0]}>
-            <cylinderGeometry args={[0.226, 0.222, 0.088, 48, 1, true]} />
-            <meshPhysicalMaterial {...GOLD} side={THREE.DoubleSide} />
-          </mesh>
-          <mesh rotation-x={Math.PI / 2} position={[0, 0.088, 0]}>
-            <torusGeometry args={[0.226, 0.011, 8, 48]} />
-            <meshPhysicalMaterial {...GOLD} />
-          </mesh>
-          {/* row of dark rivets on the lower rim of the band */}
-          {Array.from({ length: 16 }, (_, i) => {
-            const a = (i / 16) * Math.PI * 2;
-            return (
-              <mesh key={i} position={[Math.sin(a) * 0.237, 0.0, Math.cos(a) * 0.237]}>
-                <sphereGeometry args={[0.0085, 8, 8]} />
-                <meshStandardMaterial color="#3a3f47" metalness={0.72} roughness={0.34} />
-              </mesh>
-            );
-          })}
-          {/* eight tall crown points, alternating high and low, seated into the band with gold pearl finials */}
-          {Array.from({ length: 8 }, (_, i) => {
-            const a = (i / 8) * Math.PI * 2;
-            const h = i % 2 === 0 ? 0.17 : 0.115;
-            return (
-              <group key={i} position={[Math.sin(a) * 0.222, 0.05, Math.cos(a) * 0.222]} rotation-y={a}>
-                <mesh position={[0, h * 0.5, 0]} scale={[0.038, h * 0.5, 0.024]}>
-                  <octahedronGeometry args={[1, 0]} />
-                  <meshPhysicalMaterial {...GOLD} />
-                </mesh>
-                <mesh position={[0, h + 0.006, 0]}>
-                  <sphereGeometry args={[0.014, 10, 8]} />
-                  <meshPhysicalMaterial {...GOLD} />
-                </mesh>
-              </group>
-            );
-          })}
-          {/* sapphire in a gold bezel at the front of the band */}
-          <mesh position={[0, 0.046, 0.238]}>
-            <sphereGeometry args={[0.019, 14, 12]} />
-            <meshStandardMaterial color="#2f55c9" roughness={0.16} metalness={0.25} emissive="#16327a" emissiveIntensity={0.45} />
-          </mesh>
-          <mesh position={[0, 0.046, 0.236]}>
-            <torusGeometry args={[0.027, 0.007, 8, 20]} />
-            <meshPhysicalMaterial {...GOLD} />
-          </mesh>
-          {/* ruby cabochons between the points */}
-          {Array.from({ length: 8 }, (_, i) => {
-            const a = ((i + 0.5) / 8) * Math.PI * 2;
-            return (
-              <group key={i} position={[Math.sin(a) * 0.23, 0.046, Math.cos(a) * 0.23]} rotation-y={a}>
-                <mesh position={[0, 0, 0.008]}>
-                  <sphereGeometry args={[0.0125, 10, 8]} />
-                  <meshStandardMaterial color="#b4202e" roughness={0.2} metalness={0.3} emissive="#4a0a10" emissiveIntensity={0.35} />
-                </mesh>
-                <mesh position={[0, 0, 0.006]}>
-                  <torusGeometry args={[0.016, 0.004, 6, 14]} />
-                  <meshPhysicalMaterial {...GOLD} />
-                </mesh>
-              </group>
-            );
-          })}
-        </group>
+        {/* breathing holes punched in rows on both sides of the skull (reference) */}
+        {[-1, 1].map((side) => (
+          <group key={`breath-${side}`}>
+            {Array.from({ length: 4 }, (_, row) =>
+              Array.from({ length: 4 }, (_, col) => {
+                const y = 1.94 + row * 0.054;
+                const a = side * (0.5 + col * 0.16);
+                const r = bascinetRadiusAt(y) + 0.003;
+                return (
+                  <mesh key={`${row}-${col}`} position={[Math.sin(a) * r, y, Math.cos(a) * r - 0.008]}>
+                    <sphereGeometry args={[0.0085, 8, 6]} />
+                    <meshStandardMaterial color="#1c2128" roughness={0.62} metalness={0.4} />
+                  </mesh>
+                );
+              }),
+            )}
+          </group>
+        ))}
+        {/* steel frame around the open face */}
+        <mesh position={[0, 1.69, 0.148]} scale={[1, 1.28, 0.6]}>
+          <torusGeometry args={[0.146, 0.017, 10, 40]} />
+          <meshPhysicalMaterial {...STEEL_BRIGHT} />
+        </mesh>
+        {/* riveted steel gorget over the mail collar */}
+        <mesh position={[0, 1.452, -0.008]}>
+          <cylinderGeometry args={[0.222, 0.252, 0.072, 26, 1, true, Math.PI * 0.36, Math.PI * 1.28]} />
+          <meshPhysicalMaterial {...STEEL} side={THREE.DoubleSide} />
+        </mesh>
+        {Array.from({ length: 9 }, (_, i) => {
+          const a = Math.PI * 0.42 + (i / 8) * Math.PI * 1.16;
+          return (
+            <mesh key={`gorget-rivet-${i}`} position={[Math.sin(a) * 0.24, 1.452, Math.cos(a) * 0.24 - 0.008]}>
+              <sphereGeometry args={[0.011, 8, 6]} />
+              <meshStandardMaterial color="#3a3f47" metalness={0.72} roughness={0.34} />
+            </mesh>
+          );
+        })}
       </group>
 
       <pointLight position={[0, 2.4, 1.4]} color="#ffcf8a" intensity={14} distance={9} decay={2} />
@@ -2867,7 +2911,7 @@ export default function MedievalSquare({
       <Church />
       <Castle />
       <TownTower />
-      <MedievalHouse position={[-7.4, 0, -8.7]} rotationY={0.1} width={3.7} height={4.4} plaster="#d3bc96" roof="#542823" />
+      <MedievalHouse position={[-7.4, 0, -8.7]} rotationY={0.1} width={3.7} height={4.4} plaster="#d3bc96" roof="#542823" doorAction={onEnterBar} doorX={-0.35} canopy />
       <MedievalHouse position={[-3.95, 0, -9.7]} rotationY={0.04} width={3.25} height={4.9} plaster="#dcc7a2" roof="#4b2a28" />
       <MedievalHouse position={[-0.35, 0, -10.3]} rotationY={-0.03} width={3.4} height={4.5} plaster="#cdb58e" roof="#5d2e24" />
       <MedievalHouse position={[3.1, 0, -9.8]} rotationY={-0.06} width={3.15} height={4.9} plaster="#d8c29b" roof="#4d2826" />
