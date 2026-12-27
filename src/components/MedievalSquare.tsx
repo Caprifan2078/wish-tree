@@ -729,55 +729,58 @@ function CrestBanner({
   if (wallMount) {
     return (
       <group position={position} rotation-y={rotationY} scale={scale}>
-        {/* rod and brackets fixed to the wall */}
-        <mesh position={[0, 0.03, 0.05]} rotation-z={Math.PI / 2}>
-          <cylinderGeometry args={[0.035, 0.035, 1.58, 10]} />
-          <meshStandardMaterial color="#e2b04a" metalness={0.8} roughness={0.3} />
-        </mesh>
+        {/* wall brackets + rod */}
         {[-0.72, 0.72].map((x) => (
           <mesh key={x} position={[x, 0.03, 0.0]}>
             <boxGeometry args={[0.075, 0.11, 0.16]} />
             <meshStandardMaterial color="#2f2620" metalness={0.45} roughness={0.55} />
           </mesh>
         ))}
-        <mesh position={[0, -0.01, 0.055]} geometry={clothGeo}>
+        <mesh position={[0, 0.03, 0.04]} rotation-z={Math.PI / 2}>
+          <cylinderGeometry args={[0.035, 0.035, 1.58, 10]} />
+          <meshStandardMaterial color="#e2b04a" metalness={0.8} roughness={0.3} />
+        </mesh>
+        {/* cloth hangs in front of the rod; hem bar clamps the top edge */}
+        <mesh position={[0, -0.01, 0.07]} geometry={clothGeo}>
           <meshStandardMaterial color={cloth} roughness={0.85} side={THREE.DoubleSide} />
         </mesh>
-        <mesh position={[0, -0.66, 0.07]}>
+        <mesh position={[0, 0.02, 0.1]}>
+          <boxGeometry args={[1.3, 0.07, 0.05]} />
+          <meshStandardMaterial color="#e2b04a" metalness={0.8} roughness={0.3} />
+        </mesh>
+        {/* crest floats a clear margin in front of the cloth (no z-fight, no poke-through) */}
+        <mesh position={[0, -0.66, 0.125]}>
           <circleGeometry args={[0.43, 36]} />
           {crestMat}
-        </mesh>
-        <mesh position={[0, 0.02, 0.075]}>
-          <boxGeometry args={[1.3, 0.07, 0.06]} />
-          <meshStandardMaterial color="#e2b04a" metalness={0.8} roughness={0.3} />
         </mesh>
       </group>
     );
   }
   return (
     <group position={position} rotation-y={rotationY} scale={scale}>
-      <mesh position={[0, 2.0, 0]}>
+      {/* pole sits behind the cloth so it never cuts through the crest */}
+      <mesh position={[0, 2.0, -0.1]}>
         <cylinderGeometry args={[0.055, 0.075, 4.0, 12]} />
         <meshStandardMaterial color="#3a2413" roughness={0.75} />
       </mesh>
-      <mesh position={[0, 4.04, 0]}>
+      <mesh position={[0, 4.04, -0.1]}>
         <sphereGeometry args={[0.12, 14, 12]} />
         <meshStandardMaterial color="#e2b04a" metalness={0.85} roughness={0.25} />
       </mesh>
-      <mesh position={[0, 3.94, 0]} rotation-z={Math.PI / 2}>
+      <mesh position={[0, 3.96, -0.03]} rotation-z={Math.PI / 2}>
         <cylinderGeometry args={[0.035, 0.035, 1.6, 10]} />
         <meshStandardMaterial color="#e2b04a" metalness={0.8} roughness={0.3} />
       </mesh>
-      <mesh position={[0, 3.9, 0.02]} geometry={clothGeo}>
+      <mesh position={[0, 3.9, 0]} geometry={clothGeo}>
         <meshStandardMaterial color={cloth} roughness={0.85} side={THREE.DoubleSide} />
       </mesh>
-      <mesh position={[0, 3.25, 0.055]}>
+      <mesh position={[0, 3.9, 0.045]}>
+        <boxGeometry args={[1.3, 0.08, 0.05]} />
+        <meshStandardMaterial color="#e2b04a" metalness={0.8} roughness={0.3} />
+      </mesh>
+      <mesh position={[0, 3.25, 0.045]}>
         <circleGeometry args={[0.43, 36]} />
         {crestMat}
-      </mesh>
-      <mesh position={[0, 3.9, 0.06]}>
-        <boxGeometry args={[1.3, 0.08, 0.07]} />
-        <meshStandardMaterial color="#e2b04a" metalness={0.8} roughness={0.3} />
       </mesh>
     </group>
   );
@@ -1834,6 +1837,22 @@ const PATROL_RADIUS = 5.25;
 const PATROL_OMEGA = 0.14;
 type KnightWeapon = 'poleaxe' | 'sword' | 'mace' | 'halberd';
 
+/** Midpoint, Euler and length of a Y-axis cylinder stretched from a to b. */
+function limbLink(a: [number, number, number], b: [number, number, number]) {
+  const va = new THREE.Vector3(...a);
+  const vb = new THREE.Vector3(...b);
+  const dir = vb.clone().sub(va);
+  const len = dir.length();
+  const mid = va.clone().add(vb).multiplyScalar(0.5);
+  const quat = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.clone().normalize());
+  const euler = new THREE.Euler().setFromQuaternion(quat);
+  return {
+    pos: [mid.x, mid.y, mid.z] as [number, number, number],
+    rot: [euler.x, euler.y, euler.z] as [number, number, number],
+    len,
+  };
+}
+
 function Knight({
   phase,
   weapon,
@@ -1855,6 +1874,7 @@ function Knight({
   const legL = useRef<THREE.Group>(null);
   const legR = useRef<THREE.Group>(null);
   const torso = useRef<THREE.Group>(null);
+  const armL = useRef<THREE.Group>(null);
 
   const axeGeo = useMemo(() => {
     const shape = new THREE.Shape();
@@ -1890,6 +1910,7 @@ function Knight({
     if (legL.current) legL.current.rotation.x = swing;
     if (legR.current) legR.current.rotation.x = -swing;
     if (torso.current) torso.current.rotation.z = Math.sin(stride) * 0.02;
+    if (armL.current) armL.current.rotation.x = Math.sin(stride + 0.6) * 0.14;
   });
 
   const STEEL = { color: '#aab5c3', roughness: 0.33, metalness: 0.8, clearcoat: 0.3, clearcoatRoughness: 0.24 } as const;
@@ -1904,6 +1925,29 @@ function Knight({
   const PLUME = { color: plume ?? accent, roughness: 0.72, metalness: 0.02 } as const;
 
   const isPolearm = weapon === 'poleaxe' || weapon === 'halberd';
+
+  // Right gauntlet closes on the actual shaft of whichever weapon is equipped.
+  const grip: [number, number, number] = isPolearm ? [0.571, 1.02, 0.36] : weapon === 'mace' ? [0.5, 1.0, 0.36] : [0.5, 1.02, 0.36];
+  const weaponRx = isPolearm ? 0 : weapon === 'mace' ? -0.1 : -0.12;
+  const weaponRz = isPolearm ? -0.07 : weapon === 'mace' ? -0.34 : -0.24;
+  const armRShoulder: [number, number, number] = [0.36, 1.18, 0.02];
+  const armRElbow: [number, number, number] = [0.47, 0.9, 0.1];
+  const toGrip = new THREE.Vector3(...armRElbow).sub(new THREE.Vector3(...grip)).normalize();
+  const armRWrist: [number, number, number] = [
+    grip[0] + toGrip.x * 0.09,
+    grip[1] + toGrip.y * 0.09,
+    grip[2] + toGrip.z * 0.09,
+  ];
+  const upperR = limbLink(armRShoulder, armRElbow);
+  const foreR = limbLink(armRElbow, armRWrist);
+  const cuffR = limbLink(armRWrist, grip);
+  // Left arm hangs free, relative to its shoulder pivot so it can swing in useFrame.
+  const elbowLRel: [number, number, number] = [-0.1, -0.22, 0.04];
+  const wristLRel: [number, number, number] = [-0.05, -0.44, 0.1];
+  const handLRel: [number, number, number] = [-0.04, -0.53, 0.13];
+  const upperL = limbLink([0, 0, 0], elbowLRel);
+  const foreL = limbLink(elbowLRel, wristLRel);
+  const cuffL = limbLink(wristLRel, handLRel);
 
   return (
     <group ref={group} scale={scale}>
@@ -2006,41 +2050,65 @@ function Knight({
           </group>
         ))}
 
-        {/* left arm (no shield — free hand) */}
-        <mesh position={[-0.42, 1.02, 0.03]} rotation-z={0.25}>
-          <cylinderGeometry args={[0.075, 0.068, 0.32, 12]} />
-          <meshPhysicalMaterial {...STEEL_DARK} />
-        </mesh>
-        <mesh position={[-0.47, 0.86, 0.1]}>
-          <sphereGeometry args={[0.09, 14, 12]} />
-          <meshPhysicalMaterial {...STEEL} />
-        </mesh>
-        <mesh position={[-0.46, 0.72, 0.15]} rotation-x={0.22}>
-          <cylinderGeometry args={[0.07, 0.06, 0.28, 12]} />
-          <meshPhysicalMaterial {...STEEL} />
-        </mesh>
-        <mesh position={[-0.45, 0.58, 0.19]}>
-          <sphereGeometry args={[0.08, 14, 12]} />
-          <meshPhysicalMaterial color="#7c8797" roughness={0.4} metalness={0.72} />
-        </mesh>
+        {/* left arm (free hand): sleeve → couter → vambrace → flared gauntlet */}
+        <group ref={armL} position={[-0.36, 1.18, 0.02]}>
+          <mesh position={upperL.pos} rotation={upperL.rot}>
+            <cylinderGeometry args={[0.072, 0.066, upperL.len + 0.04, 12]} />
+            <meshPhysicalMaterial {...STEEL_DARK} />
+          </mesh>
+          <mesh position={elbowLRel}>
+            <sphereGeometry args={[0.082, 14, 12]} />
+            <meshPhysicalMaterial {...STEEL} />
+          </mesh>
+          <mesh position={foreL.pos} rotation={foreL.rot}>
+            <cylinderGeometry args={[0.068, 0.062, foreL.len, 12]} />
+            <meshPhysicalMaterial {...STEEL} />
+          </mesh>
+          <mesh position={cuffL.pos} rotation={cuffL.rot}>
+            <cylinderGeometry args={[0.062, 0.088, cuffL.len, 12]} />
+            <meshPhysicalMaterial color="#7c8797" roughness={0.4} metalness={0.72} />
+          </mesh>
+          <mesh position={handLRel} rotation={cuffL.rot}>
+            <cylinderGeometry args={[0.086, 0.078, 0.12, 12]} />
+            <meshPhysicalMaterial color="#7c8797" roughness={0.4} metalness={0.72} />
+          </mesh>
+          <mesh position={[handLRel[0], handLRel[1] - 0.055, handLRel[2] + 0.005]} rotation={cuffL.rot}>
+            <boxGeometry args={[0.14, 0.055, 0.1]} />
+            <meshPhysicalMaterial color="#6c7787" roughness={0.42} metalness={0.7} />
+          </mesh>
+        </group>
 
-        {/* right arm */}
-        <mesh position={[0.42, 1.03, 0.04]} rotation-z={-0.35}>
-          <cylinderGeometry args={[0.075, 0.068, 0.32, 12]} />
+        {/* right arm: shoulder → couter → vambrace → gauntlet locked on the weapon shaft */}
+        <mesh position={upperR.pos} rotation={upperR.rot}>
+          <cylinderGeometry args={[0.072, 0.066, upperR.len + 0.04, 12]} />
           <meshPhysicalMaterial {...STEEL_DARK} />
         </mesh>
-        <mesh position={[0.48, 0.9, 0.17]}>
-          <sphereGeometry args={[0.09, 14, 12]} />
+        <mesh position={armRElbow}>
+          <sphereGeometry args={[0.09, 16, 12]} />
           <meshPhysicalMaterial {...STEEL} />
         </mesh>
-        <mesh position={[0.5, 0.98, 0.27]} rotation-x={-1.15}>
-          <cylinderGeometry args={[0.072, 0.062, 0.3, 12]} />
+        <mesh position={foreR.pos} rotation={foreR.rot}>
+          <cylinderGeometry args={[0.068, 0.06, foreR.len, 12]} />
           <meshPhysicalMaterial {...STEEL} />
         </mesh>
-        <mesh position={[0.5, 1.02, 0.35]}>
-          <sphereGeometry args={[0.085, 14, 12]} />
+        <mesh position={cuffR.pos} rotation={cuffR.rot}>
+          <cylinderGeometry args={[0.06, 0.086, cuffR.len, 12]} />
           <meshPhysicalMaterial color="#7c8797" roughness={0.4} metalness={0.72} />
         </mesh>
+        <group position={grip} rotation={[weaponRx, 0, weaponRz]}>
+          <mesh>
+            <cylinderGeometry args={[0.088, 0.092, 0.16, 14]} />
+            <meshPhysicalMaterial color="#7c8797" roughness={0.38} metalness={0.74} />
+          </mesh>
+          <mesh rotation={[Math.PI / 2, 0, 0]}>
+            <torusGeometry args={[0.075, 0.03, 10, 18]} />
+            <meshPhysicalMaterial color="#6c7787" roughness={0.42} metalness={0.7} />
+          </mesh>
+          <mesh position={[-0.07, 0.045, 0.04]} rotation={[0.5, 0, 0.5]}>
+            <capsuleGeometry args={[0.028, 0.07, 4, 8]} />
+            <meshPhysicalMaterial color="#7c8797" roughness={0.4} metalness={0.72} />
+          </mesh>
+        </group>
 
         {/* weapon */}
         {isPolearm && (

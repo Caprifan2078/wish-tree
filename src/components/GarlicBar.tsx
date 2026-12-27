@@ -106,6 +106,94 @@ function glowTexture(): THREE.CanvasTexture {
   });
 }
 
+function lampConeTexture(): THREE.CanvasTexture {
+  return canvasTexture('n-lamp-cone', 64, 256, (ctx, w, h) => {
+    const g = ctx.createLinearGradient(0, 0, 0, h);
+    g.addColorStop(0, 'rgba(255,255,255,0.85)');
+    g.addColorStop(0.3, 'rgba(255,255,255,0.34)');
+    g.addColorStop(0.7, 'rgba(255,255,255,0.1)');
+    g.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, w, h);
+  });
+}
+
+function contactShadowTexture(): THREE.CanvasTexture {
+  return canvasTexture('n-contact-shadow', 128, 128, (ctx, w, h) => {
+    const g = ctx.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2);
+    g.addColorStop(0, 'rgba(0,0,0,0.9)');
+    g.addColorStop(0.5, 'rgba(0,0,0,0.46)');
+    g.addColorStop(0.82, 'rgba(0,0,0,0.12)');
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, w, h);
+  });
+}
+
+function NContactShadow({
+  x,
+  z,
+  sx,
+  sz,
+  opacity = 0.5,
+  rot = 0,
+}: {
+  x: number;
+  z: number;
+  sx: number;
+  sz: number;
+  opacity?: number;
+  rot?: number;
+}) {
+  return (
+    <mesh position={[x, 0.004, z]} rotation={[-Math.PI / 2, 0, rot]} renderOrder={1}>
+      <planeGeometry args={[sx, sz]} />
+      <meshBasicMaterial map={contactShadowTexture()} transparent opacity={opacity} depthWrite={false} toneMapped={false} />
+    </mesh>
+  );
+}
+
+function NDust() {
+  const pts = useRef<THREE.Points>(null);
+  const geo = useMemo(() => {
+    const n = 280;
+    const arr = new Float32Array(n * 3);
+    let seed = 6151;
+    const rnd = () => {
+      seed = (seed * 16807) % 2147483647;
+      return (seed - 1) / 2147483646;
+    };
+    for (let i = 0; i < n; i++) {
+      arr[i * 3] = -7.4 + rnd() * 14.8;
+      arr[i * 3 + 1] = 0.45 + rnd() * 4.7;
+      arr[i * 3 + 2] = -6.9 + rnd() * 11.6;
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(arr, 3));
+    return g;
+  }, []);
+  useFrame(({ clock }) => {
+    if (!pts.current) return;
+    pts.current.position.y = Math.sin(clock.elapsedTime * 0.2) * 0.07;
+    pts.current.rotation.y = Math.sin(clock.elapsedTime * 0.06) * 0.025;
+  });
+  return (
+    <points ref={pts} geometry={geo} renderOrder={2}>
+      <pointsMaterial
+        map={glowTexture()}
+        color="#ffd9a0"
+        size={0.055}
+        sizeAttenuation
+        transparent
+        opacity={0.32}
+        depthWrite={false}
+        blending={THREE.AdditiveBlending}
+        toneMapped={false}
+      />
+    </points>
+  );
+}
+
 function drawFloor(ctx: CanvasRenderingContext2D, w: number, h: number) {
   const boards = 8;
   const bw = w / boards;
@@ -2069,18 +2157,18 @@ function nBrickCells(cols: number, rows: number, w: number, h: number, seed = 15
 }
 
 const NB_BRICK = [
-  '#9a6652',
-  '#a5715b',
-  '#8d5a48',
-  '#b17e66',
-  '#c19b82',
-  '#7a5347',
-  '#a16f5a',
-  '#cebda4',
-  '#d8cab4',
-  '#87614f',
-  '#93604d',
-  '#b08a70',
+  '#8a6a5b',
+  '#937261',
+  '#7e5d50',
+  '#9c7c67',
+  '#ab917d',
+  '#6e5247',
+  '#8c6a5a',
+  '#b5a893',
+  '#c0b5a0',
+  '#785a4d',
+  '#82604f',
+  '#9a816c',
 ];
 
 function nDrawBrickReal(ctx: CanvasRenderingContext2D, w: number, h: number) {
@@ -2180,7 +2268,7 @@ function nDrawVault(ctx: CanvasRenderingContext2D, w: number, h: number) {
   ctx.fillStyle = '#604a2c';
   ctx.fillRect(0, 0, w, h);
   const rnd = nRnd(517);
-  const palette = ['#7c5838', '#946a46', '#a67c52', '#6c4c30', '#b78c5c', '#8a6842', '#c49d62', '#775636', '#9c764a'];
+  const palette = ['#6f5438', '#816344', '#8f6f4c', '#5f472f', '#9c7c55', '#7a5d40', '#a58660', '#6a4f35', '#876848'];
   for (const b of nBrickCells(38, 24, w, h, 2107)) {
     const k = Math.floor((b.tone * 0.7 + b.seed * 0.3) * palette.length) % palette.length;
     const g = 1.2 + b.seed * 1.4;
@@ -2195,26 +2283,37 @@ function nDrawVault(ctx: CanvasRenderingContext2D, w: number, h: number) {
     ctx.fillStyle = 'rgba(255,226,150,0.10)';
     ctx.fillRect(b.x + g, b.y + g, b.w - g * 2, 1.6);
   }
-  // yellow-olive limewash: bright near the wall coves, sooty towards the crown
+  // aged ochre limewash: gently warmed near the coves, sooty towards the crown
   const wash = ctx.createLinearGradient(0, 0, w, 0);
-  wash.addColorStop(0, 'rgba(252,210,38,0.80)');
-  wash.addColorStop(0.06, 'rgba(238,198,44,0.58)');
-  wash.addColorStop(0.18, 'rgba(208,176,54,0.30)');
-  wash.addColorStop(0.4, 'rgba(60,48,22,0.30)');
-  wash.addColorStop(0.5, 'rgba(12,9,5,0.64)');
-  wash.addColorStop(0.6, 'rgba(60,48,22,0.30)');
-  wash.addColorStop(0.82, 'rgba(208,176,54,0.30)');
-  wash.addColorStop(0.94, 'rgba(238,198,44,0.58)');
-  wash.addColorStop(1, 'rgba(252,210,38,0.80)');
+  wash.addColorStop(0, 'rgba(196,162,92,0.50)');
+  wash.addColorStop(0.07, 'rgba(176,144,84,0.36)');
+  wash.addColorStop(0.2, 'rgba(140,114,64,0.22)');
+  wash.addColorStop(0.4, 'rgba(56,44,26,0.30)');
+  wash.addColorStop(0.5, 'rgba(16,12,7,0.66)');
+  wash.addColorStop(0.6, 'rgba(56,44,26,0.30)');
+  wash.addColorStop(0.8, 'rgba(140,114,64,0.22)');
+  wash.addColorStop(0.93, 'rgba(176,144,84,0.36)');
+  wash.addColorStop(1, 'rgba(196,162,92,0.50)');
   ctx.fillStyle = wash;
   ctx.fillRect(0, 0, w, h);
-  for (let i = 0; i < 54; i++) {
+  // dirt/stain mottling + soft soot streaks so the wash never reads as striped paint
+  for (let i = 0; i < 90; i++) {
     const x = rnd() * w;
     const y = rnd() * h;
-    ctx.fillStyle = rnd() > 0.4 ? 'rgba(22,18,10,0.26)' : 'rgba(240,206,70,0.20)';
+    const dark = rnd() > 0.35;
+    ctx.fillStyle = dark ? `rgba(20,15,9,${(0.1 + rnd() * 0.16).toFixed(2)})` : `rgba(206,176,112,${(0.06 + rnd() * 0.1).toFixed(2)})`;
     ctx.beginPath();
-    ctx.ellipse(x, y, 26 + rnd() * 120, 14 + rnd() * 46, rnd() * 3, 0, Math.PI * 2);
+    ctx.ellipse(x, y, 26 + rnd() * 130, 14 + rnd() * 50, rnd() * 3, 0, Math.PI * 2);
     ctx.fill();
+  }
+  for (let i = 0; i < 26; i++) {
+    const x = rnd() * w;
+    const len = 60 + rnd() * 160;
+    const sg = ctx.createLinearGradient(0, 0, 0, len);
+    sg.addColorStop(0, 'rgba(18,13,8,0.18)');
+    sg.addColorStop(1, 'rgba(18,13,8,0)');
+    ctx.fillStyle = sg;
+    ctx.fillRect(x, 0, 6 + rnd() * 14, len);
   }
 }
 
@@ -3350,6 +3449,20 @@ function NLamp({
         <sphereGeometry args={[0.072 * size, 12, 10]} />
         <meshBasicMaterial color={color} toneMapped={false} />
       </mesh>
+      {/* soft haze cone under the shade */}
+      <mesh position={[0, y - 0.08 - (y - 0.3) / 2, 0]} renderOrder={1}>
+        <coneGeometry args={[1.5 * size, y - 0.3, 20, 1, true]} />
+        <meshBasicMaterial
+          map={lampConeTexture()}
+          color={color}
+          transparent
+          opacity={0.12}
+          depthWrite={false}
+          side={THREE.DoubleSide}
+          blending={THREE.AdditiveBlending}
+          toneMapped={false}
+        />
+      </mesh>
       <NGlow x={0} y={y - 0.06} z={0} color={color} size={0.92 * size} opacity={0.5} />
     </group>
   );
@@ -3675,7 +3788,7 @@ function NPubShellV2() {
       {/* worn plank floor */}
       <mesh rotation-x={-Math.PI / 2} position={[0, -0.002, -1.1]}>
         <planeGeometry args={[17.6, 12.5]} />
-        <meshStandardMaterial map={floorMap} roughness={0.42} metalness={0.06} />
+        <meshStandardMaterial map={floorMap} roughness={0.52} metalness={0.04} />
       </mesh>
       {/* back brick wall */}
       <mesh position={[0, 3.35, -7.3]} material={bricks.back}>
@@ -4645,6 +4758,25 @@ function NTableDress({
 function NHall() {
   return (
     <group>
+      {/* soft contact shadows grounding furniture on the plank floor */}
+      <NContactShadow x={-6.3} z={-5.72} sx={2.1} sz={2.1} opacity={0.55} />
+      <NContactShadow x={-4.7} z={-5.72} sx={2.1} sz={2.1} opacity={0.55} />
+      <NContactShadow x={-5.6} z={-6.75} sx={4.3} sz={1.5} opacity={0.5} />
+      <NContactShadow x={-7.05} z={0.15} sx={1.55} sz={2.4} opacity={0.45} />
+      <NContactShadow x={-7.05} z={2.05} sx={1.55} sz={2.4} opacity={0.45} />
+      <NContactShadow x={-0.7} z={0.9} sx={4.1} sz={1.9} opacity={0.5} />
+      <NContactShadow x={4.4} z={2.0} sx={3.5} sz={1.85} opacity={0.5} />
+      <NContactShadow x={7.25} z={1.9} sx={1.55} sz={2.0} opacity={0.45} />
+      <NContactShadow x={7.25} z={-1.1} sx={1.55} sz={2.0} opacity={0.45} />
+      <NContactShadow x={8.2} z={1.9} sx={1.45} sz={3.0} opacity={0.5} />
+      <NContactShadow x={8.2} z={-1.1} sx={1.45} sz={3.0} opacity={0.5} />
+      <NContactShadow x={6.75} z={-2.65} sx={1.6} sz={2.7} opacity={0.5} rot={-0.42} />
+      <NContactShadow x={5.55} z={3.65} sx={1.6} sz={1.6} opacity={0.5} />
+      <NContactShadow x={-7.9} z={-6.15} sx={1.35} sz={1.35} opacity={0.45} />
+      {[3.35, 4.6, 5.85, 7.1].map((x) => (
+        <NContactShadow key={`bar-shadow-${x}`} x={x} z={-3.98} sx={0.8} sz={0.8} opacity={0.4} />
+      ))}
+
       {/* green tufted banquette under the roundel */}
       <Banquette
         x={-5.6}
@@ -4890,6 +5022,7 @@ export default function GarlicBar({ onKaban }: { onKaban?: () => void }) {
       <NRightWallDecor />
       <NHall />
       <NLightingV2 />
+      <NDust />
       <Kaban onKaban={onKaban} position={[-2.3, 0, -6.5]} />
     </group>
   );
