@@ -8,44 +8,44 @@ import * as THREE from 'three';
 /* ------------------------------------------------------------------ */
 
 const PLATE = {
-  color: '#a9b1be',
-  metalness: 0.9,
-  roughness: 0.31,
-  clearcoat: 0.2,
-  clearcoatRoughness: 0.25,
+  color: '#7c8390',
+  metalness: 0.82,
+  roughness: 0.44,
+  clearcoat: 0.05,
+  clearcoatRoughness: 0.4,
 } as const;
 const PLATE_BRIGHT = {
-  color: '#ccd3de',
-  metalness: 0.93,
-  roughness: 0.22,
-  clearcoat: 0.28,
-  clearcoatRoughness: 0.2,
+  color: '#959daa',
+  metalness: 0.86,
+  roughness: 0.36,
+  clearcoat: 0.07,
+  clearcoatRoughness: 0.34,
 } as const;
-const PLATE_DARK = { color: '#69717e', metalness: 0.86, roughness: 0.42 } as const;
+const PLATE_DARK = { color: '#444b56', metalness: 0.78, roughness: 0.52 } as const;
 const RED_PLATE = {
-  color: '#b62328',
-  metalness: 0.42,
-  roughness: 0.5,
-  clearcoat: 0.12,
-  clearcoatRoughness: 0.45,
+  color: '#8c181d',
+  metalness: 0.36,
+  roughness: 0.52,
+  clearcoat: 0.06,
+  clearcoatRoughness: 0.5,
 } as const;
 const MAIL = { color: '#59616e', metalness: 0.55, roughness: 0.68 } as const;
 const GOLD = {
-  color: '#e9b74b',
-  metalness: 0.93,
-  roughness: 0.24,
-  emissive: '#5a3a08',
-  emissiveIntensity: 0.18,
-  clearcoat: 0.35,
-  clearcoatRoughness: 0.2,
+  color: '#c49633',
+  metalness: 0.9,
+  roughness: 0.33,
+  emissive: '#35240a',
+  emissiveIntensity: 0.12,
+  clearcoat: 0.15,
+  clearcoatRoughness: 0.3,
 } as const;
-const GOLD_DEEP = { color: '#b17f28', metalness: 0.9, roughness: 0.32 } as const;
-const BRASS = { color: '#b08a45', metalness: 0.86, roughness: 0.36 } as const;
-const BRONZE = { color: '#6d4c1f', metalness: 0.72, roughness: 0.4 } as const;
-const LEATHER = { color: '#3d2313', roughness: 0.84, metalness: 0.02 } as const;
-const LEATHER_RED = { color: '#7c1a1e', roughness: 0.7, metalness: 0.02 } as const;
-const ARMING_RED = { color: '#7a1a1e', roughness: 0.9, metalness: 0.02 } as const;
-const CLOTH_RED = { color: '#86191f', roughness: 0.92, metalness: 0.02 } as const;
+const GOLD_DEEP = { color: '#8e661f', metalness: 0.88, roughness: 0.42 } as const;
+const BRASS = { color: '#987a3c', metalness: 0.84, roughness: 0.42 } as const;
+const BRONZE = { color: '#5e421d', metalness: 0.72, roughness: 0.46 } as const;
+const LEATHER = { color: '#33200f', roughness: 0.86, metalness: 0.02 } as const;
+const LEATHER_RED = { color: '#6a171b', roughness: 0.74, metalness: 0.02 } as const;
+const ARMING_RED = { color: '#641418', roughness: 0.9, metalness: 0.02 } as const;
+const CLOTH_RED = { color: '#6e151a', roughness: 0.92, metalness: 0.02 } as const;
 const PLUME_RED = { color: '#a51e26', roughness: 0.68, metalness: 0.02 } as const;
 const RUBY = { color: '#a5121d', roughness: 0.16, metalness: 0.2, clearcoat: 0.7, emissive: '#4a0508', emissiveIntensity: 0.5 } as const;
 
@@ -78,6 +78,7 @@ function makeTex(
 /** Worn crimson tabard cloth with a broad gold saltire — royal heavy knight heraldry. */
 let cachedTabard: THREE.CanvasTexture | null = null;
 let cachedTasset: THREE.CanvasTexture | null = null;
+let cachedBackTabard: THREE.CanvasTexture | null = null;
 
 function weave(ctx: CanvasRenderingContext2D, w: number, h: number, seed: number) {
   let s = seed;
@@ -118,31 +119,31 @@ function saltireCloth(
   }
   ctx.clip();
   const gold = ctx.createLinearGradient(0, 0, w, h);
-  gold.addColorStop(0, '#bd8f33');
-  gold.addColorStop(0.35, '#a97d28');
-  gold.addColorStop(0.7, '#c2963a');
-  gold.addColorStop(1, '#94701f');
+  gold.addColorStop(0, '#a17c2c');
+  gold.addColorStop(0.3, '#8d6a22');
+  gold.addColorStop(0.62, '#ab8532');
+  gold.addColorStop(1, '#7a5a1b');
   ctx.fillStyle = gold;
   ctx.fillRect(0, 0, w, h);
-  for (let i = 0; i < 900; i++) {
+  for (let i = 0; i < 1200; i++) {
     const x = rnd() * w;
     const y = rnd() * h;
-    ctx.fillStyle = rnd() < 0.5 ? 'rgba(255,225,150,0.07)' : 'rgba(80,48,8,0.07)';
-    ctx.fillRect(x, y, 5 + rnd() * 8, 1 + rnd() * 2);
+    ctx.fillStyle = rnd() < 0.5 ? 'rgba(255,224,150,0.06)' : 'rgba(56,34,6,0.08)';
+    ctx.fillRect(x, y, 4 + rnd() * 7, 1 + rnd() * 2);
   }
-  // worn patches where the crimson ground shows through the gilt
-  for (let i = 0; i < 70; i++) {
+  // light wear where the crimson ground starts to show through the gilt
+  for (let i = 0; i < 32; i++) {
     const x = rnd() * w;
     const y = rnd() * h;
-    const rx = 3 + rnd() * 16;
-    const ry = 2 + rnd() * 9;
-    ctx.fillStyle = `rgba(120,24,28,${0.18 + rnd() * 0.42})`;
+    const rx = 2 + rnd() * 9;
+    const ry = 2 + rnd() * 6;
+    ctx.fillStyle = `rgba(112,24,28,${0.1 + rnd() * 0.24})`;
     ctx.beginPath();
     ctx.ellipse(x, y, rx, ry, rnd() * Math.PI, 0, Math.PI * 2);
     ctx.fill();
   }
-  ctx.strokeStyle = 'rgba(58,36,10,0.55)';
-  ctx.lineWidth = 7;
+  ctx.strokeStyle = 'rgba(48,30,8,0.62)';
+  ctx.lineWidth = 5;
   for (const a of [ang, -ang]) {
     ctx.save();
     ctx.translate(cx, cy);
@@ -181,50 +182,67 @@ function saltireCloth(
 function getTabardTexture(): THREE.CanvasTexture {
   return (cachedTabard ??= makeTex(512, 704, (ctx, w, h) => {
     const ground = ctx.createLinearGradient(0, 0, 0, h);
-    ground.addColorStop(0, '#6e1218');
-    ground.addColorStop(0.2, '#80171d');
-    ground.addColorStop(0.72, '#7c161c');
-    ground.addColorStop(1, '#520e13');
+    ground.addColorStop(0, '#520d12');
+    ground.addColorStop(0.22, '#6d141a');
+    ground.addColorStop(0.72, '#691319');
+    ground.addColorStop(1, '#3f0a0e');
     ctx.fillStyle = ground;
     ctx.fillRect(0, 0, w, h);
-    saltireCloth(ctx, w, h, 358, 0.65, 196, 7331);
+    // side fold shading
+    const sideG = ctx.createLinearGradient(0, 0, w, 0);
+    sideG.addColorStop(0, 'rgba(10,2,3,0.45)');
+    sideG.addColorStop(0.16, 'rgba(10,2,3,0)');
+    sideG.addColorStop(0.84, 'rgba(10,2,3,0)');
+    sideG.addColorStop(1, 'rgba(10,2,3,0.45)');
+    ctx.fillStyle = sideG;
+    ctx.fillRect(0, 0, w, h);
+    saltireCloth(ctx, w, h, 350, 0.62, 122, 7331);
+    // gilt edge trim down both sides of the tabard
+    for (const [x0, dir] of [[6, 1], [w - 6, -1]] as Array<[number, number]>) {
+      ctx.fillStyle = 'rgba(30,18,6,0.85)';
+      ctx.fillRect(Math.min(x0, x0 + dir * 26), 0, 26, h);
+      ctx.fillStyle = '#8f6b24';
+      ctx.fillRect(Math.min(x0 + dir * 4, x0 + dir * 20), 0, 16, h);
+      ctx.fillStyle = 'rgba(214,170,86,0.35)';
+      ctx.fillRect(Math.min(x0 + dir * 8, x0 + dir * 11), 0, 3, h);
+    }
     // V-neck braid and gilt clasp
     ctx.lineCap = 'round';
-    for (const [x0, x1] of [[150, 256], [362, 256]] as Array<[number, number]>) {
-      ctx.strokeStyle = '#3a2508';
-      ctx.lineWidth = 16;
+    for (const [x0, x1] of [[118, 256], [394, 256]] as Array<[number, number]>) {
+      ctx.strokeStyle = '#2c1b06';
+      ctx.lineWidth = 18;
       ctx.beginPath();
       ctx.moveTo(x0, -4);
-      ctx.lineTo(x1, 102);
+      ctx.lineTo(x1, 96);
       ctx.stroke();
-      ctx.strokeStyle = '#c99a3a';
-      ctx.lineWidth = 10;
+      ctx.strokeStyle = '#a17c2c';
+      ctx.lineWidth = 11;
       ctx.beginPath();
       ctx.moveTo(x0, -4);
-      ctx.lineTo(x1, 102);
+      ctx.lineTo(x1, 96);
       ctx.stroke();
-      ctx.strokeStyle = 'rgba(255,226,150,0.45)';
+      ctx.strokeStyle = 'rgba(255,226,150,0.35)';
       ctx.lineWidth = 3;
       ctx.beginPath();
       ctx.moveTo(x0 - 2, -2);
-      ctx.lineTo(x1 - 2, 100);
+      ctx.lineTo(x1 - 2, 94);
       ctx.stroke();
     }
-    ctx.fillStyle = '#2f1e07';
+    ctx.fillStyle = '#2a1a06';
     ctx.beginPath();
-    ctx.arc(256, 104, 17, 0, Math.PI * 2);
+    ctx.arc(256, 98, 16, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = '#c99a3a';
+    ctx.fillStyle = '#a17c2c';
     ctx.beginPath();
-    ctx.arc(256, 104, 12.5, 0, Math.PI * 2);
+    ctx.arc(256, 98, 11.5, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = '#7a5a1c';
+    ctx.fillStyle = '#6d5018';
     ctx.beginPath();
-    ctx.arc(256, 104, 5.5, 0, Math.PI * 2);
+    ctx.arc(256, 98, 5, 0, Math.PI * 2);
     ctx.fill();
     const hem = ctx.createLinearGradient(0, h - 90, 0, h);
-    hem.addColorStop(0, 'rgba(18,7,8,0)');
-    hem.addColorStop(1, 'rgba(18,7,8,0.55)');
+    hem.addColorStop(0, 'rgba(12,4,5,0)');
+    hem.addColorStop(1, 'rgba(12,4,5,0.6)');
     ctx.fillStyle = hem;
     ctx.fillRect(0, h - 90, w, 90);
   }));
@@ -233,24 +251,49 @@ function getTabardTexture(): THREE.CanvasTexture {
 function getTassetTexture(): THREE.CanvasTexture {
   return (cachedTasset ??= makeTex(384, 512, (ctx, w, h) => {
     const ground = ctx.createLinearGradient(0, 0, 0, h);
-    ground.addColorStop(0, '#701319');
-    ground.addColorStop(0.25, '#82181e');
-    ground.addColorStop(0.78, '#7a151b');
-    ground.addColorStop(1, '#4e0d12');
+    ground.addColorStop(0, '#560e13');
+    ground.addColorStop(0.25, '#70151b');
+    ground.addColorStop(0.78, '#691319');
+    ground.addColorStop(1, '#3d0a0e');
     ctx.fillStyle = ground;
     ctx.fillRect(0, 0, w, h);
-    saltireCloth(ctx, w, h, 252, 0.72, 142, 1887);
-    ctx.strokeStyle = 'rgba(30,11,8,0.85)';
-    ctx.lineWidth = 18;
-    ctx.strokeRect(9, 9, w - 18, h - 18);
-    ctx.strokeStyle = 'rgba(196,150,58,0.8)';
+    saltireCloth(ctx, w, h, 250, 0.7, 78, 1887);
+    ctx.strokeStyle = 'rgba(24,8,6,0.85)';
+    ctx.lineWidth = 16;
+    ctx.strokeRect(8, 8, w - 16, h - 16);
+    ctx.strokeStyle = 'rgba(150,116,42,0.85)';
     ctx.lineWidth = 5;
-    ctx.strokeRect(22, 22, w - 44, h - 44);
+    ctx.strokeRect(20, 20, w - 40, h - 40);
     const hem = ctx.createLinearGradient(0, h - 110, 0, h);
-    hem.addColorStop(0, 'rgba(14,6,6,0)');
-    hem.addColorStop(1, 'rgba(14,6,6,0.6)');
+    hem.addColorStop(0, 'rgba(10,4,4,0)');
+    hem.addColorStop(1, 'rgba(10,4,4,0.62)');
     ctx.fillStyle = hem;
     ctx.fillRect(0, h - 110, w, 110);
+  }));
+}
+
+function getBackTabardTexture(): THREE.CanvasTexture {
+  return (cachedBackTabard ??= makeTex(512, 512, (ctx, w, h) => {
+    const ground = ctx.createLinearGradient(0, 0, 0, h);
+    ground.addColorStop(0, '#4d0c11');
+    ground.addColorStop(0.22, '#661319');
+    ground.addColorStop(0.75, '#611218');
+    ground.addColorStop(1, '#3a090d');
+    ctx.fillStyle = ground;
+    ctx.fillRect(0, 0, w, h);
+    const sideG = ctx.createLinearGradient(0, 0, w, 0);
+    sideG.addColorStop(0, 'rgba(10,2,3,0.5)');
+    sideG.addColorStop(0.18, 'rgba(10,2,3,0)');
+    sideG.addColorStop(0.82, 'rgba(10,2,3,0)');
+    sideG.addColorStop(1, 'rgba(10,2,3,0.5)');
+    ctx.fillStyle = sideG;
+    ctx.fillRect(0, 0, w, h);
+    saltireCloth(ctx, w, h, 262, 0.62, 96, 4417);
+    const hem = ctx.createLinearGradient(0, h - 70, 0, h);
+    hem.addColorStop(0, 'rgba(10,4,4,0)');
+    hem.addColorStop(1, 'rgba(10,4,4,0.65)');
+    ctx.fillStyle = hem;
+    ctx.fillRect(0, h - 70, w, 70);
   }));
 }
 
@@ -262,9 +305,9 @@ function getSteelWear(): THREE.CanvasTexture {
     256,
     (ctx, w, h) => {
       const base = ctx.createLinearGradient(0, 0, w, h);
-      base.addColorStop(0, '#d9dee6');
-      base.addColorStop(0.45, '#b6bdc8');
-      base.addColorStop(1, '#d0d6de');
+      base.addColorStop(0, '#e2e5ea');
+      base.addColorStop(0.45, '#d4d8df');
+      base.addColorStop(1, '#dde1e7');
       ctx.fillStyle = base;
       ctx.fillRect(0, 0, w, h);
       let seed = 7331;
@@ -272,33 +315,36 @@ function getSteelWear(): THREE.CanvasTexture {
         seed = (seed * 16807) % 2147483647;
         return (seed - 1) / 2147483646;
       };
-      for (let i = 0; i < 70; i++) {
+      // faint cool patches, like well-kept blued steel
+      for (let i = 0; i < 26; i++) {
         const x = rnd() * w;
         const y = rnd() * h;
-        const r = 8 + rnd() * 44;
+        const r = 14 + rnd() * 40;
         const g = ctx.createRadialGradient(x, y, 0, x, y, r);
-        g.addColorStop(0, rnd() < 0.68 ? `rgba(34,30,28,${0.1 + rnd() * 0.18})` : `rgba(116,78,44,${0.08 + rnd() * 0.12})`);
+        g.addColorStop(0, rnd() < 0.7 ? `rgba(48,54,68,${0.04 + rnd() * 0.07})` : `rgba(120,86,52,${0.03 + rnd() * 0.05})`);
         g.addColorStop(1, 'rgba(0,0,0,0)');
         ctx.fillStyle = g;
         ctx.beginPath();
         ctx.arc(x, y, r, 0, Math.PI * 2);
         ctx.fill();
       }
-      for (let i = 0; i < 130; i++) {
+      // fine polishing lines
+      for (let i = 0; i < 110; i++) {
         const x = rnd() * w;
         const y = rnd() * h;
         const a = rnd() * Math.PI;
-        const l = 6 + rnd() * 34;
-        ctx.strokeStyle = rnd() < 0.5 ? `rgba(255,255,255,${0.05 + rnd() * 0.12})` : `rgba(20,20,24,${0.05 + rnd() * 0.16})`;
-        ctx.lineWidth = 0.6 + rnd() * 1.1;
+        const l = 8 + rnd() * 40;
+        ctx.strokeStyle = rnd() < 0.5 ? `rgba(255,255,255,${0.04 + rnd() * 0.08})` : `rgba(30,34,42,${0.03 + rnd() * 0.07})`;
+        ctx.lineWidth = 0.5 + rnd() * 0.9;
         ctx.beginPath();
         ctx.moveTo(x, y);
         ctx.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l);
         ctx.stroke();
       }
-      for (let i = 0; i < 220; i++) {
-        ctx.fillStyle = `rgba(24,22,24,${0.08 + rnd() * 0.18})`;
-        ctx.fillRect(rnd() * w, rnd() * h, 1 + rnd() * 2, 1 + rnd() * 2);
+      // sparse small dings and specks
+      for (let i = 0; i < 50; i++) {
+        ctx.fillStyle = `rgba(30,32,38,${0.05 + rnd() * 0.09})`;
+        ctx.fillRect(rnd() * w, rnd() * h, 1 + rnd() * 1.6, 1 + rnd() * 1.6);
       }
     },
     { repeat: [2.4, 2.4] },
@@ -319,23 +365,23 @@ function getSteelBump(): THREE.CanvasTexture {
         seed = (seed * 16807) % 2147483647;
         return seed / 2147483647;
       };
-      for (let i = 0; i < 260; i++) {
+      for (let i = 0; i < 110; i++) {
         const x = rnd() * w;
         const y = rnd() * h;
-        const r = 0.6 + rnd() * 2.2;
-        const g = 96 + Math.floor(rnd() * 70);
-        ctx.fillStyle = `rgba(${g},${g},${g},0.35)`;
+        const r = 0.5 + rnd() * 1.6;
+        const g = 118 + Math.floor(rnd() * 24);
+        ctx.fillStyle = `rgba(${g},${g},${g},0.22)`;
         ctx.beginPath();
         ctx.arc(x, y, r, 0, Math.PI * 2);
         ctx.fill();
       }
-      for (let i = 0; i < 46; i++) {
+      for (let i = 0; i < 60; i++) {
         const x = rnd() * w;
         const y = rnd() * h;
         const a = rnd() * Math.PI;
-        const l = 10 + rnd() * 46;
-        ctx.strokeStyle = rnd() > 0.5 ? 'rgba(210,210,210,0.28)' : 'rgba(50,50,50,0.28)';
-        ctx.lineWidth = 0.8;
+        const l = 8 + rnd() * 40;
+        ctx.strokeStyle = rnd() > 0.5 ? 'rgba(170,170,170,0.16)' : 'rgba(86,86,86,0.16)';
+        ctx.lineWidth = 0.7;
         ctx.beginPath();
         ctx.moveTo(x, y);
         ctx.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l);
@@ -456,10 +502,10 @@ function getFeatherTexture(): THREE.CanvasTexture {
     ctx.lineTo(w * 0.508, h * 0.2);
     ctx.lineTo(w * 0.54, h);
     ctx.closePath();
-    ctx.fillStyle = '#c5835f';
+    ctx.fillStyle = '#a8765c';
     ctx.fill();
-    ctx.strokeStyle = 'rgba(60,14,12,0.55)';
-    ctx.lineWidth = 1.6;
+    ctx.strokeStyle = 'rgba(56,16,12,0.5)';
+    ctx.lineWidth = 1.4;
     ctx.stroke();
   }));
 }
@@ -502,21 +548,22 @@ function makeFeatherGeometry(): THREE.ExtrudeGeometry {
 
 function makeFlangeGeometry(): THREE.ExtrudeGeometry {
   const s = new THREE.Shape();
-  s.moveTo(-0.02, 0);
-  s.quadraticCurveTo(0.085, 0.055, 0.082, 0.155);
-  s.quadraticCurveTo(0.07, 0.235, 0.0, 0.305);
-  s.quadraticCurveTo(-0.022, 0.225, -0.018, 0.135);
-  s.quadraticCurveTo(-0.018, 0.05, -0.02, 0);
+  s.moveTo(0.0, 0.0);
+  s.quadraticCurveTo(0.034, 0.024, 0.058, 0.066);
+  s.quadraticCurveTo(0.078, 0.118, 0.062, 0.178);
+  s.quadraticCurveTo(0.04, 0.246, 0.0, 0.3);
+  s.quadraticCurveTo(-0.014, 0.24, -0.016, 0.16);
+  s.quadraticCurveTo(-0.02, 0.07, 0.0, 0.0);
   s.closePath();
   const g = new THREE.ExtrudeGeometry(s, {
-    depth: 0.019,
+    depth: 0.016,
     bevelEnabled: true,
-    bevelThickness: 0.005,
-    bevelSize: 0.005,
+    bevelThickness: 0.004,
+    bevelSize: 0.004,
     bevelSegments: 2,
     curveSegments: 12,
   });
-  g.translate(0, 0, -0.0095);
+  g.translate(0, 0, -0.008);
   return g;
 }
 
@@ -524,35 +571,35 @@ function RoyalStaff({ position, bump }: { position: V3; bump: THREE.Texture }) {
   const geos = useMemo(() => ({ flange: makeFlangeGeometry() }), []);
   useEffect(() => () => geos.flange.dispose(), [geos]);
 
-  const cordWraps = useMemo(() => [-0.15, -0.11, -0.07, -0.03, 0.01, 0.05, 0.09, 0.13, 0.17], []);
-  const collars = useMemo(() => [0.17, 0.5, 0.82, 1.42, 1.56, 1.72], []);
+  const cordWraps = useMemo(() => [-0.15, -0.112, -0.075, -0.038, 0.0, 0.038, 0.075, 0.112, 0.15], []);
+  const collars = useMemo(() => [0.17, 0.5, 0.82, 0.915, 1.325, 1.56, 1.72], []);
 
   return (
     <group position={position} rotation-z={0.012}>
       {/* butt ferrule */}
       <mesh position={[0, 0.06, 0]}>
-        <coneGeometry args={[0.04, 0.12, 16]} />
+        <coneGeometry args={[0.036, 0.12, 16]} />
         <meshPhysicalMaterial {...GOLD_DEEP} />
       </mesh>
       {/* gilt shaft */}
       <mesh position={[0, 0.975, 0]} castShadow>
-        <cylinderGeometry args={[0.026, 0.031, 1.75, 18]} />
-        <meshPhysicalMaterial {...GOLD} bumpMap={bump} bumpScale={0.12} roughness={0.3} />
+        <cylinderGeometry args={[0.023, 0.028, 1.75, 20]} />
+        <meshPhysicalMaterial {...GOLD} bumpMap={bump} bumpScale={0.08} roughness={0.32} />
       </mesh>
       {collars.map((y) => (
         <mesh key={y} position={[0, y, 0]} rotation-x={Math.PI / 2}>
-          <torusGeometry args={[0.031, 0.007, 8, 20]} />
+          <torusGeometry args={[0.028, 0.006, 8, 20]} />
           <meshPhysicalMaterial {...GOLD_DEEP} />
         </mesh>
       ))}
       {/* cord-wrapped leather grip where the gauntlet closes on the shaft */}
       <mesh position={[0, 1.12, 0]}>
-        <cylinderGeometry args={[0.034, 0.034, 0.38, 18]} />
+        <cylinderGeometry args={[0.031, 0.031, 0.36, 18]} />
         <meshStandardMaterial {...LEATHER} />
       </mesh>
       {cordWraps.map((dy) => (
         <mesh key={dy} position={[0, 1.12 + dy, 0]} rotation-x={Math.PI / 2}>
-          <torusGeometry args={[0.036, 0.0045, 8, 20]} />
+          <torusGeometry args={[0.033, 0.0034, 8, 20]} />
           <meshStandardMaterial color="#24140c" roughness={0.85} />
         </mesh>
       ))}
@@ -561,54 +608,58 @@ function RoyalStaff({ position, bump }: { position: V3; bump: THREE.Texture }) {
         <torusGeometry args={[0.044, 0.013, 10, 24]} />
         <meshPhysicalMaterial {...GOLD_DEEP} />
       </mesh>
-      <mesh position={[0, 1.905, 0.008]} scale={[0.05, 0.085, 0.055]} castShadow>
+      <mesh position={[0, 1.9, 0.008]} scale={[0.044, 0.088, 0.05]} castShadow>
         <sphereGeometry args={[1, 18, 14]} />
         <meshPhysicalMaterial {...GOLD} bumpMap={bump} bumpScale={0.1} />
       </mesh>
-      <mesh position={[0, 1.99, 0.04]} scale={[0.042, 0.05, 0.062]} castShadow>
+      <mesh position={[0, 1.985, 0.034]} scale={[0.036, 0.05, 0.058]} castShadow>
         <sphereGeometry args={[1, 18, 14]} />
         <meshPhysicalMaterial {...GOLD} />
       </mesh>
       {/* hooked beak */}
-      <mesh position={[0, 1.978, 0.1]} rotation-x={1.95}>
-        <coneGeometry args={[0.026, 0.075, 12]} />
+      <mesh position={[0, 1.972, 0.092]} rotation-x={2.25}>
+        <coneGeometry args={[0.022, 0.072, 12]} />
         <meshPhysicalMaterial {...GOLD_DEEP} />
       </mesh>
-      {/* swept-back wings folded along the upper shaft */}
+      {/* swept-back wings fanning up along the upper shaft */}
       {[1, -1].map((s) => (
-        <group key={s} position={[s * 0.06, 1.905, -0.008]} rotation-z={s * -0.3}>
-          <mesh scale={[0.016, 0.115, 0.055]} castShadow>
+        <group key={s} position={[s * 0.052, 1.895, -0.008]} rotation-z={s * -0.5}>
+          <mesh scale={[0.017, 0.12, 0.048]} castShadow>
             <sphereGeometry args={[1, 14, 12]} />
             <meshPhysicalMaterial {...GOLD} bumpMap={bump} bumpScale={0.15} />
           </mesh>
-          {[0.045, 0.0, -0.045].map((dy, i) => (
-            <mesh key={i} position={[s * 0.008, dy, 0.012]} scale={[0.012, 0.022, 0.05]}>
+          {[0.05, 0.0, -0.05].map((dy, i) => (
+            <mesh key={i} position={[s * 0.012, dy, 0.01]} scale={[0.012, 0.024, 0.044]}>
               <sphereGeometry args={[1, 10, 8]} />
               <meshPhysicalMaterial {...GOLD_DEEP} />
             </mesh>
           ))}
         </group>
       ))}
-      {/* six-flange head at the tip — small dark flanged knob like the armory skin */}
+      {/* six-petal flanged head at the tip — dark closed bud like the armory skin */}
+      <mesh position={[0, 2.125, 0]} scale={[0.036, 0.07, 0.036]}>
+        <sphereGeometry args={[1, 16, 12]} />
+        <meshPhysicalMaterial {...PLATE_DARK} map={getSteelWear()} />
+      </mesh>
       {Array.from({ length: 6 }, (_, i) => {
         const a = (i / 6) * Math.PI * 2;
         return (
-          <mesh key={i} position={[0, 2.045, 0]} rotation-y={a} scale={[0.6, 0.46, 0.6]} castShadow>
+          <mesh key={i} position={[0, 2.05, 0]} rotation-y={a} scale={[0.84, 0.62, 0.84]} castShadow>
             <primitive object={geos.flange} attach="geometry" />
-            <meshPhysicalMaterial {...PLATE_DARK} map={getSteelWear()} />
+            <meshPhysicalMaterial {...PLATE_DARK} map={getSteelWear()} bumpMap={bump} bumpScale={0.1} />
           </mesh>
         );
       })}
-      <mesh position={[0, 2.195, 0]} rotation-x={Math.PI / 2}>
-        <torusGeometry args={[0.038, 0.01, 8, 20]} />
+      <mesh position={[0, 2.252, 0]} rotation-x={Math.PI / 2}>
+        <torusGeometry args={[0.03, 0.008, 8, 20]} />
         <meshPhysicalMaterial {...GOLD} />
       </mesh>
-      <mesh position={[0, 2.26, 0]}>
-        <coneGeometry args={[0.03, 0.1, 10]} />
+      <mesh position={[0, 2.315, 0]}>
+        <coneGeometry args={[0.026, 0.09, 10]} />
         <meshPhysicalMaterial {...GOLD_DEEP} />
       </mesh>
-      <mesh position={[0, 2.32, 0]}>
-        <sphereGeometry args={[0.019, 12, 10]} />
+      <mesh position={[0, 2.375, 0]}>
+        <sphereGeometry args={[0.017, 12, 10]} />
         <meshPhysicalMaterial {...GOLD} />
       </mesh>
     </group>
@@ -732,16 +783,16 @@ function Arm({
         <meshPhysicalMaterial {...PLATE} map={getSteelWear()} bumpMap={bump} bumpScale={0.22} />
       </mesh>
       {/* couter (elbow cop) with fan wing */}
-      <mesh position={elbow}>
-        <sphereGeometry args={[0.09, 20, 16]} />
-        <meshPhysicalMaterial {...PLATE} map={getSteelWear()} bumpMap={bump} bumpScale={0.2} />
+      <mesh position={elbow} scale={[0.95, 0.95, 0.95]}>
+        <sphereGeometry args={[0.084, 20, 16]} />
+        <meshPhysicalMaterial {...PLATE} map={getSteelWear()} bumpMap={bump} bumpScale={0.16} />
       </mesh>
-      <mesh position={[elbow[0] + wingOffset[0], elbow[1] + wingOffset[1], elbow[2] + wingOffset[2]]} scale={[0.42, 1.0, 0.82]}>
-        <sphereGeometry args={[0.084, 18, 14]} />
-        <meshPhysicalMaterial {...PLATE_DARK} map={getSteelWear()} />
+      <mesh position={[elbow[0] + wingOffset[0], elbow[1] + wingOffset[1], elbow[2] + wingOffset[2]]} scale={[0.36, 1.0, 0.8]}>
+        <sphereGeometry args={[0.068, 18, 14]} />
+        <meshPhysicalMaterial {...PLATE} map={getSteelWear()} />
       </mesh>
-      <mesh position={[elbow[0] + wingOffset[0] * 1.26, elbow[1] + wingOffset[1], elbow[2] + wingOffset[2] * 1.2]}>
-        <sphereGeometry args={[0.017, 10, 8]} />
+      <mesh position={[elbow[0] + wingOffset[0] * 1.3, elbow[1] + wingOffset[1], elbow[2] + wingOffset[2] * 1.24]}>
+        <sphereGeometry args={[0.011, 10, 8]} />
         <meshPhysicalMaterial {...PLATE_BRIGHT} map={getSteelWear()} />
       </mesh>
       {/* vambrace */}
@@ -797,36 +848,40 @@ function Arm({
 
 function Pauldron({ side }: { side: 1 | -1 }) {
   return (
-    <group position={[side * 0.335, 1.45, 0]}>
-      <mesh castShadow>
-        <sphereGeometry args={[0.162, 26, 20]} />
-        <meshPhysicalMaterial {...PLATE} map={getSteelWear()} bumpMap={getSteelBump()} bumpScale={0.24} />
+    <group position={[side * 0.328, 1.452, 0]} rotation-z={side * -0.09}>
+      {/* main dome */}
+      <mesh scale={[1, 0.88, 1.02]} castShadow>
+        <sphereGeometry args={[0.146, 28, 20]} />
+        <meshPhysicalMaterial {...PLATE} map={getSteelWear()} bumpMap={getSteelBump()} bumpScale={0.14} />
       </mesh>
-      <mesh position={[-side * 0.03, 0.072, 0]} scale={[1.1, 0.55, 1.06]}>
-        <sphereGeometry args={[0.1, 22, 16]} />
-        <meshPhysicalMaterial {...PLATE_BRIGHT} map={getSteelWear()} bumpMap={getSteelBump()} bumpScale={0.2} />
+      {/* raised shoulder crest */}
+      <mesh position={[-side * 0.026, 0.072, 0]} scale={[1.05, 0.5, 1.0]}>
+        <sphereGeometry args={[0.102, 22, 16]} />
+        <meshPhysicalMaterial {...PLATE_BRIGHT} map={getSteelWear()} bumpMap={getSteelBump()} bumpScale={0.12} />
       </mesh>
-      <mesh position={[side * 0.048, -0.072, 0]} scale={[0.96, 0.5, 1.06]}>
-        <sphereGeometry args={[0.142, 22, 16]} />
-        <meshPhysicalMaterial {...PLATE} map={getSteelWear()} bumpMap={getSteelBump()} bumpScale={0.22} />
+      {/* upper lame */}
+      <mesh position={[side * 0.03, -0.068, 0]} scale={[0.98, 0.44, 1.04]}>
+        <sphereGeometry args={[0.132, 24, 16]} />
+        <meshPhysicalMaterial {...PLATE} map={getSteelWear()} bumpMap={getSteelBump()} bumpScale={0.14} />
       </mesh>
-      <mesh position={[side * 0.074, -0.128, 0]} scale={[0.92, 0.42, 1.0]}>
-        <sphereGeometry args={[0.13, 22, 16]} />
-        <meshPhysicalMaterial {...PLATE_DARK} map={getSteelWear()} bumpMap={getSteelBump()} bumpScale={0.22} />
+      {/* lower lame */}
+      <mesh position={[side * 0.05, -0.12, 0]} scale={[0.92, 0.38, 0.98]}>
+        <sphereGeometry args={[0.122, 24, 16]} />
+        <meshPhysicalMaterial {...PLATE_DARK} map={getSteelWear()} bumpMap={getSteelBump()} bumpScale={0.14} />
       </mesh>
       {/* rolled steel rim instead of gilt trim */}
-      <mesh position={[side * 0.05, -0.103, 0]} rotation-x={Math.PI / 2} scale={[1, 1.05, 1]}>
-        <torusGeometry args={[0.135, 0.008, 10, 34]} />
+      <mesh position={[side * 0.036, -0.1, 0]} rotation-x={Math.PI / 2} scale={[1, 1.05, 1]}>
+        <torusGeometry args={[0.126, 0.0075, 10, 36]} />
         <meshPhysicalMaterial {...PLATE_BRIGHT} map={getSteelWear()} />
       </mesh>
       {/* haute-piece guarding the neck */}
-      <mesh position={[-side * 0.112, 0.07, 0]} rotation-z={side * 0.28}>
-        <boxGeometry args={[0.026, 0.105, 0.16]} />
-        <meshPhysicalMaterial {...PLATE_DARK} map={getSteelWear()} bumpMap={getSteelBump()} bumpScale={0.2} />
+      <mesh position={[-side * 0.1, 0.064, 0]} rotation-z={side * 0.3}>
+        <boxGeometry args={[0.022, 0.1, 0.15]} />
+        <meshPhysicalMaterial {...PLATE_DARK} map={getSteelWear()} bumpMap={getSteelBump()} bumpScale={0.12} />
       </mesh>
       {/* brass rivet at the shoulder crest */}
-      <mesh position={[-side * 0.018, 0.142, 0]}>
-        <sphereGeometry args={[0.013, 12, 10]} />
+      <mesh position={[-side * 0.02, 0.132, 0]}>
+        <sphereGeometry args={[0.011, 12, 10]} />
         <meshPhysicalMaterial {...BRASS} />
       </mesh>
     </group>
@@ -838,108 +893,124 @@ function Leg({ side, bump }: { side: 1 | -1; bump: THREE.Texture }) {
   const hip: V3 = [side * 0.135, 0.97, 0];
   const knee: V3 = [side * 0.155, 0.545, fz * 0.45];
   const ankle: V3 = [side * 0.16, 0.115, fz];
-  const cuisse = seg([hip[0], hip[1], hip[2]], [knee[0], knee[1] + 0.07, knee[2]]);
-  const greave = seg([knee[0], knee[1] - 0.075, knee[2]], [ankle[0], ankle[1] + 0.01, ankle[2]]);
+  const cuisse = seg([hip[0], hip[1], hip[2]], [knee[0], knee[1] + 0.065, knee[2]]);
+  const greave = seg([knee[0], knee[1] - 0.055, knee[2]], [ankle[0], ankle[1] + 0.02, ankle[2]]);
+  const zAt = (y: number) => ankle[2] + ((knee[2] - ankle[2]) * (y - ankle[1])) / (knee[1] - ankle[1]);
+  const redZ = zAt(0.385) + 0.003;
+  const shinY = 0.215;
+  const shinZ = zAt(shinY) + 0.061;
   return (
     <group>
       {/* cuisse */}
       <mesh position={cuisse.pos} rotation={cuisse.rot} castShadow>
-        <cylinderGeometry args={[0.086, 0.108, cuisse.len + 0.06, 20]} />
-        <meshPhysicalMaterial {...PLATE} map={getSteelWear()} bumpMap={bump} bumpScale={0.22} />
+        <cylinderGeometry args={[0.074, 0.104, cuisse.len + 0.05, 22]} />
+        <meshPhysicalMaterial {...PLATE} map={getSteelWear()} bumpMap={bump} bumpScale={0.12} />
       </mesh>
       {/* knee cop (poleyn) with side wing and lames */}
       <group position={knee}>
-        <mesh>
-          <sphereGeometry args={[0.1, 22, 18]} />
-          <meshPhysicalMaterial {...PLATE} map={getSteelWear()} bumpMap={bump} bumpScale={0.2} />
+        <mesh scale={[1, 0.98, 1.02]}>
+          <sphereGeometry args={[0.086, 22, 18]} />
+          <meshPhysicalMaterial {...PLATE} map={getSteelWear()} bumpMap={bump} bumpScale={0.12} />
         </mesh>
-        <mesh position={[0, 0.082, 0]} scale={[0.95, 0.52, 0.96]}>
-          <sphereGeometry args={[0.1, 20, 14]} />
+        <mesh position={[0, 0.062, 0]} scale={[0.96, 0.5, 0.96]}>
+          <sphereGeometry args={[0.084, 20, 14]} />
           <meshPhysicalMaterial {...PLATE_DARK} map={getSteelWear()} />
         </mesh>
-        <mesh position={[0, -0.088, 0]} scale={[0.92, 0.5, 0.94]}>
-          <sphereGeometry args={[0.096, 20, 14]} />
+        <mesh position={[0, -0.066, 0]} scale={[0.92, 0.46, 0.94]}>
+          <sphereGeometry args={[0.08, 20, 14]} />
           <meshPhysicalMaterial {...PLATE_DARK} map={getSteelWear()} />
         </mesh>
-        <mesh position={[side * 0.086, 0.0, -0.012]} scale={[0.32, 1.02, 0.95]}>
-          <sphereGeometry args={[0.086, 18, 14]} />
+        <mesh position={[side * 0.066, 0.0, -0.012]} scale={[0.3, 1.0, 0.92]}>
+          <sphereGeometry args={[0.074, 18, 14]} />
           <meshPhysicalMaterial {...PLATE} map={getSteelWear()} />
         </mesh>
-        <mesh position={[side * 0.112, 0.0, -0.012]}>
-          <sphereGeometry args={[0.012, 12, 10]} />
+        <mesh position={[side * 0.09, 0.0, -0.012]}>
+          <sphereGeometry args={[0.01, 12, 10]} />
           <meshPhysicalMaterial {...BRASS} />
         </mesh>
-        <mesh position={[0, 0.016, 0.098]}>
-          <sphereGeometry args={[0.008, 10, 8]} />
+        <mesh position={[0, 0.012, 0.082]}>
+          <sphereGeometry args={[0.0075, 10, 8]} />
           <meshPhysicalMaterial {...BRASS} />
         </mesh>
       </group>
       {/* greave */}
       <mesh position={greave.pos} rotation={greave.rot} castShadow>
-        <cylinderGeometry args={[0.062, 0.094, greave.len + 0.02, 20]} />
-        <meshPhysicalMaterial {...PLATE} map={getSteelWear()} bumpMap={bump} bumpScale={0.22} />
+        <cylinderGeometry args={[0.084, 0.056, greave.len + 0.02, 22]} />
+        <meshPhysicalMaterial {...PLATE} map={getSteelWear()} bumpMap={bump} bumpScale={0.12} />
       </mesh>
-      {/* red painted upper greave with raised bands */}
-      <mesh position={[knee[0], 0.375, knee[2] + 0.004]} castShadow>
-        <cylinderGeometry args={[0.098, 0.081, 0.2, 20]} />
-        <meshPhysicalMaterial {...RED_PLATE} map={getSteelWear()} bumpMap={bump} bumpScale={0.25} />
+      {/* red painted upper greave with raised dark bands */}
+      <mesh position={[knee[0], 0.385, redZ]} castShadow>
+        <cylinderGeometry args={[0.092, 0.082, 0.185, 22]} />
+        <meshPhysicalMaterial {...RED_PLATE} map={getSteelWear()} bumpMap={bump} bumpScale={0.12} />
       </mesh>
-      {[0.43, 0.375, 0.318].map((y, i) => (
-        <mesh key={y} position={[knee[0], y, knee[2] + 0.004]} rotation-x={Math.PI / 2}>
-          <torusGeometry args={[0.095 - i * 0.006, 0.0075, 8, 24]} />
+      {[
+        [0.445, 0.092],
+        [0.385, 0.089],
+        [0.325, 0.086],
+      ].map(([y, r]) => (
+        <mesh key={y} position={[knee[0], y, zAt(y) + 0.003]} rotation-x={Math.PI / 2}>
+          <torusGeometry args={[r, 0.0055, 8, 26]} />
           <meshPhysicalMaterial {...PLATE_DARK} map={getSteelWear()} />
         </mesh>
       ))}
-      {/* calf swell */}
-      <mesh position={[knee[0], 0.36, knee[2] - 0.035]} scale={[1, 1.25, 1]}>
-        <sphereGeometry args={[0.075, 16, 12]} />
-        <meshPhysicalMaterial {...PLATE_DARK} map={getSteelWear()} />
-      </mesh>
-      {/* shin ridge */}
-      <mesh position={[knee[0], 0.32, knee[2] * 0.5 + fz * 0.5 + 0.075]} rotation-x={-0.06}>
-        <boxGeometry args={[0.024, 0.32, 0.022]} />
+      {/* subtle shin ridge on the lower steel greave */}
+      <mesh position={[knee[0], shinY, shinZ]} rotation-x={-0.06}>
+        <boxGeometry args={[0.013, 0.12, 0.012]} />
         <meshPhysicalMaterial {...PLATE_DARK} map={getSteelWear()} />
       </mesh>
       {/* ankle cuff */}
-      <mesh position={[ankle[0], 0.125, ankle[2]]} rotation-x={Math.PI / 2}>
-        <torusGeometry args={[0.072, 0.016, 10, 22]} />
+      <mesh position={[ankle[0], 0.135, ankle[2]]} rotation-x={Math.PI / 2}>
+        <torusGeometry args={[0.06, 0.01, 10, 24]} />
         <meshPhysicalMaterial {...PLATE_DARK} map={getSteelWear()} />
       </mesh>
       {/* sabaton */}
       <group position={[ankle[0], 0, ankle[2]]} rotation-y={side * 0.12}>
-        <mesh position={[0, 0.014, 0.035]}>
-          <boxGeometry args={[0.104, 0.022, 0.31]} />
-          <meshStandardMaterial color="#26282e" roughness={0.6} metalness={0.55} />
+        {/* ankle ball under the greave */}
+        <mesh position={[0, 0.095, 0]}>
+          <sphereGeometry args={[0.052, 16, 12]} />
+          <meshPhysicalMaterial {...PLATE_DARK} map={getSteelWear()} />
+        </mesh>
+        {/* thin dark sole under the whole foot */}
+        <mesh position={[0, 0.01, 0.048]}>
+          <boxGeometry args={[0.086, 0.016, 0.262]} />
+          <meshStandardMaterial color="#1c1611" roughness={0.72} metalness={0.15} />
         </mesh>
         {/* heel */}
-        <mesh position={[0, 0.075, -0.06]} scale={[0.95, 0.88, 1.1]}>
-          <sphereGeometry args={[0.062, 16, 12]} />
+        <mesh position={[0, 0.07, -0.058]} scale={[1, 0.82, 1.0]}>
+          <sphereGeometry args={[0.058, 18, 12]} />
           <meshPhysicalMaterial {...PLATE} map={getSteelWear()} />
         </mesh>
         {/* instep */}
-        <mesh position={[0, 0.09, 0.045]} scale={[1.0, 0.62, 1.28]}>
-          <sphereGeometry args={[0.065, 18, 12]} />
+        <mesh position={[0, 0.085, 0.02]} scale={[0.98, 0.62, 1.35]}>
+          <sphereGeometry args={[0.06, 20, 12]} />
           <meshPhysicalMaterial {...PLATE} map={getSteelWear()} />
         </mesh>
         {/* pointed toe cap */}
-        <mesh position={[0, 0.058, 0.16]} scale={[0.95, 0.52, 1.62]}>
-          <sphereGeometry args={[0.06, 18, 12]} />
+        <mesh position={[0, 0.055, 0.115]} scale={[0.9, 0.5, 1.6]}>
+          <sphereGeometry args={[0.056, 20, 12]} />
+          <meshPhysicalMaterial {...PLATE_BRIGHT} map={getSteelWear()} />
+        </mesh>
+        <mesh position={[0, 0.046, 0.195]} scale={[0.5, 0.4, 0.85]}>
+          <sphereGeometry args={[0.03, 14, 10]} />
           <meshPhysicalMaterial {...PLATE_BRIGHT} map={getSteelWear()} />
         </mesh>
         {/* articulated lames across the instep */}
-        {[0.085, 0.125].map((z) => (
-          <mesh key={z} position={[0, 0.108 - (z - 0.085) * 0.32, z]}>
-            <boxGeometry args={[0.112, 0.014, 0.02]} />
+        {[
+          [0.055, 0.105],
+          [0.09, 0.094],
+        ].map(([z, y]) => (
+          <mesh key={z} position={[0, y, z]} rotation-x={-0.28}>
+            <boxGeometry args={[0.1, 0.012, 0.018]} />
             <meshPhysicalMaterial {...PLATE_BRIGHT} map={getSteelWear()} />
           </mesh>
         ))}
         {/* red leather strap with a small brass buckle across the instep */}
-        <mesh position={[0, 0.117, 0.092]} rotation-x={-0.32}>
-          <boxGeometry args={[0.118, 0.02, 0.032]} />
+        <mesh position={[0, 0.116, 0.066]} rotation-x={-0.3}>
+          <boxGeometry args={[0.104, 0.018, 0.028]} />
           <meshStandardMaterial {...LEATHER_RED} />
         </mesh>
-        <mesh position={[0.052, 0.127, 0.092]} rotation-x={-0.32}>
-          <boxGeometry args={[0.022, 0.026, 0.02]} />
+        <mesh position={[0.052, 0.122, 0.066]} rotation-x={-0.3}>
+          <boxGeometry args={[0.016, 0.02, 0.014]} />
           <meshPhysicalMaterial {...BRASS} />
         </mesh>
       </group>
@@ -953,14 +1024,15 @@ function Head({ bump, featherGeo }: { bump: THREE.Texture; featherGeo: THREE.Ext
       latheGeo(
         [
           [0.075, 1.6],
-          [0.116, 1.63],
-          [0.13, 1.68],
-          [0.137, 1.74],
-          [0.136, 1.8],
-          [0.125, 1.86],
-          [0.1, 1.905],
-          [0.06, 1.934],
-          [0.0, 1.945],
+          [0.114, 1.635],
+          [0.131, 1.69],
+          [0.139, 1.75],
+          [0.137, 1.805],
+          [0.126, 1.86],
+          [0.104, 1.905],
+          [0.072, 1.932],
+          [0.032, 1.946],
+          [0.0, 1.95],
         ],
         36,
       ),
@@ -984,6 +1056,10 @@ function Head({ bump, featherGeo }: { bump: THREE.Texture; featherGeo: THREE.Ext
   }, []);
 
   const featherTex = getFeatherTexture();
+  const plumeRef = useRef<THREE.Group>(null);
+  useFrame(({ clock }) => {
+    if (plumeRef.current) plumeRef.current.rotation.z = Math.sin(clock.elapsedTime * 1.5 + 0.6) * 0.035;
+  });
 
   return (
     <group>
@@ -1006,10 +1082,15 @@ function Head({ bump, featherGeo }: { bump: THREE.Texture; featherGeo: THREE.Ext
         <sphereGeometry args={[0.143, 40, 20, Math.PI / 2 - 0.95, 1.9, Math.PI / 2 - 0.3, 1.05]} />
         <meshPhysicalMaterial {...PLATE} map={getSteelWear()} bumpMap={bump} bumpScale={0.2} />
       </mesh>
+      {/* pointed prow of the visor */}
+      <mesh position={[0, 1.752, 0.108]} scale={[0.56, 0.92, 0.6]} castShadow>
+        <sphereGeometry args={[0.096, 26, 18]} />
+        <meshPhysicalMaterial {...PLATE} map={getSteelWear()} bumpMap={bump} bumpScale={0.12} />
+      </mesh>
       {/* eye slit */}
-      <mesh position={[0, 1.766, 0]} scale={[1, 1, 1.075]}>
-        <sphereGeometry args={[0.147, 36, 6, Math.PI / 2 - 0.86, 1.72, Math.PI / 2 - 0.055, 0.11]} />
-        <meshStandardMaterial color="#07080b" roughness={0.9} />
+      <mesh position={[0, 1.77, 0]} scale={[1, 1, 1.07]}>
+        <sphereGeometry args={[0.148, 36, 6, Math.PI / 2 - 0.9, 1.8, Math.PI / 2 - 0.07, 0.14]} />
+        <meshStandardMaterial color="#06070a" roughness={0.92} />
       </mesh>
       {/* breathing holes on both cheeks */}
       {breaths.map((p, i) => (
@@ -1026,22 +1107,22 @@ function Head({ bump, featherGeo }: { bump: THREE.Texture; featherGeo: THREE.Ext
         </mesh>
       ))}
       {/* steel comb ridge over the crown */}
-      <mesh position={[0, 1.916, -0.03]} scale={[0.28, 0.5, 0.95]} rotation-x={-0.2}>
-        <sphereGeometry args={[0.1, 20, 14]} />
-        <meshPhysicalMaterial {...PLATE} map={getSteelWear()} />
+      <mesh position={[0, 1.928, -0.032]} scale={[0.16, 0.44, 1.08]} rotation-x={-0.16}>
+        <sphereGeometry args={[0.1, 22, 14]} />
+        <meshPhysicalMaterial {...PLATE_BRIGHT} map={getSteelWear()} />
       </mesh>
       {/* keel of the pointed visor */}
-      <mesh position={[0, 1.715, 0.145]} rotation-x={-0.18}>
-        <boxGeometry args={[0.016, 0.16, 0.026]} />
+      <mesh position={[0, 1.732, 0.152]} rotation-x={-0.1}>
+        <boxGeometry args={[0.013, 0.12, 0.02]} />
         <meshPhysicalMaterial {...PLATE_BRIGHT} map={getSteelWear()} />
       </mesh>
       {/* plume socket */}
-      <mesh position={[0, 1.942, -0.035]}>
-        <cylinderGeometry args={[0.032, 0.044, 0.046, 16]} />
+      <mesh position={[0, 1.946, -0.035]}>
+        <cylinderGeometry args={[0.03, 0.042, 0.044, 16]} />
         <meshPhysicalMaterial {...PLATE_DARK} map={getSteelWear()} />
       </mesh>
       {/* red feather fan */}
-      <group position={[0, 1.958, -0.035]}>
+      <group position={[0, 1.962, -0.035]} ref={plumeRef}>
         {[
           { x: 0, z: -0.005, rz: 0.02, rx: -0.24, len: 0.57, wsc: 0.94 },
           { x: -0.01, z: -0.012, rz: 0.25, rx: -0.26, len: 0.54, wsc: 0.9 },
@@ -1074,10 +1155,11 @@ function Head({ bump, featherGeo }: { bump: THREE.Texture; featherGeo: THREE.Ext
 }
 
 function Leash({ start }: { start: V3 }) {
+  const [sx, sy, sz] = start;
   const geo = useMemo(() => {
     const pts = [
-      new THREE.Vector3(...start),
-      new THREE.Vector3(start[0] - 0.02, 0.79, start[2] + 0.1),
+      new THREE.Vector3(sx, sy, sz),
+      new THREE.Vector3(sx - 0.02, 0.79, sz + 0.1),
       new THREE.Vector3(-0.45, 0.55, 0.58),
       new THREE.Vector3(-0.56, 0.365, 0.72),
       new THREE.Vector3(-0.72, 0.32, 0.84),
@@ -1085,7 +1167,7 @@ function Leash({ start }: { start: V3 }) {
     ];
     const curve = new THREE.CatmullRomCurve3(pts);
     return new THREE.TubeGeometry(curve, 64, 0.0135, 8, false);
-  }, [start]);
+  }, [sx, sy, sz]);
   useEffect(() => () => geo.dispose(), [geo]);
   return (
     <mesh geometry={geo} castShadow>
@@ -1106,18 +1188,17 @@ export default function PetKnight({
   const bump = useMemo(getSteelBump, []);
   const tabard = useMemo(getTabardTexture, []);
   const tasset = useMemo(getTassetTexture, []);
+  const backTabard = useMemo(getBackTabardTexture, []);
   const mail = useMemo(getKnightMail, []);
   const featherGeo = useMemo(makeFeatherGeometry, []);
-  const plumeRef = useRef<THREE.Group>(null);
 
   useEffect(() => () => featherGeo.dispose(), [featherGeo]);
 
-  // gentle idle: breathing chest and swaying plume
+  // gentle idle: breathing chest
   const chest = useRef<THREE.Group>(null);
   useFrame(({ clock }) => {
     const t = clock.elapsedTime;
     if (chest.current) chest.current.position.y = Math.sin(t * 1.25) * 0.006;
-    if (plumeRef.current) plumeRef.current.rotation.z = Math.sin(t * 1.5 + 0.6) * 0.035;
   });
 
   /* arm landmarks */
@@ -1159,43 +1240,43 @@ export default function PetKnight({
     );
     const tabardFront = latheGeo(
       [
-        [0.218, 0.985],
-        [0.236, 1.03],
-        [0.252, 1.09],
-        [0.264, 1.16],
-        [0.276, 1.24],
-        [0.284, 1.32],
-        [0.286, 1.38],
-        [0.276, 1.43],
-        [0.252, 1.47],
-        [0.216, 1.5],
+        [0.222, 0.99],
+        [0.238, 1.03],
+        [0.253, 1.09],
+        [0.265, 1.16],
+        [0.277, 1.24],
+        [0.285, 1.32],
+        [0.287, 1.38],
+        [0.277, 1.43],
+        [0.253, 1.47],
+        [0.217, 1.5],
       ],
-      26,
-      -0.62,
-      1.24,
+      36,
+      -0.96,
+      1.92,
     );
     const tassetPts: Array<[number, number]> = [
-      [0.345, 0.64],
-      [0.33, 0.71],
-      [0.312, 0.8],
-      [0.293, 0.9],
+      [0.33, 0.62],
+      [0.318, 0.7],
+      [0.304, 0.8],
+      [0.29, 0.9],
       [0.272, 0.975],
       [0.262, 1.0],
     ];
-    const tassetL = latheGeo(tassetPts, 9, 0.34, 0.68);
-    const tassetR = latheGeo(tassetPts, 9, -1.02, 0.68);
+    const tassetL = latheGeo(tassetPts, 10, 0.34, 0.68);
+    const tassetR = latheGeo(tassetPts, 10, -1.02, 0.68);
     const backCloth = latheGeo(
       [
-        [0.35, 0.38],
-        [0.325, 0.54],
-        [0.302, 0.7],
-        [0.28, 0.86],
-        [0.262, 0.98],
-        [0.25, 1.02],
+        [0.328, 0.6],
+        [0.314, 0.7],
+        [0.296, 0.82],
+        [0.276, 0.94],
+        [0.26, 1.0],
+        [0.25, 1.03],
       ],
-      16,
-      Math.PI - 1.0,
-      2.0,
+      18,
+      Math.PI - 0.78,
+      1.56,
     );
     const gorget = latheGeo(
       [
@@ -1239,7 +1320,7 @@ export default function PetKnight({
         <meshStandardMaterial map={mail} color="#b3a696" roughness={0.62} metalness={0.55} side={THREE.DoubleSide} />
       </mesh>
       <mesh geometry={geos.backCloth} scale={[1, 1, 0.86]} castShadow>
-        <meshStandardMaterial {...CLOTH_RED} side={THREE.DoubleSide} />
+        <meshStandardMaterial map={backTabard} side={THREE.DoubleSide} roughness={0.9} metalness={0.02} />
       </mesh>
       {fauldLames.map((l, i) => (
         <group key={i}>
@@ -1267,16 +1348,20 @@ export default function PetKnight({
         <cylinderGeometry args={[0.244, 0.247, 0.066, 34]} />
         <meshStandardMaterial {...LEATHER_RED} />
       </mesh>
-      <mesh position={[0, 1.046, 0.207]}>
-        <boxGeometry args={[0.092, 0.078, 0.016]} />
-        <meshPhysicalMaterial {...BRASS} />
-      </mesh>
-      <mesh position={[0, 1.046, 0.216]}>
-        <boxGeometry args={[0.062, 0.048, 0.012]} />
-        <meshStandardMaterial {...LEATHER_RED} />
-      </mesh>
-      <mesh position={[0.012, 1.046, 0.223]}>
-        <boxGeometry args={[0.05, 0.01, 0.01]} />
+      {[0.0305, -0.0305].map((dy) => (
+        <mesh key={`b${dy}`} position={[0, 1.046 + dy, 0.212]}>
+          <boxGeometry args={[0.082, 0.011, 0.014]} />
+          <meshPhysicalMaterial {...BRASS} />
+        </mesh>
+      ))}
+      {[0.0355, -0.0355].map((dx) => (
+        <mesh key={`s${dx}`} position={[dx, 1.046, 0.212]}>
+          <boxGeometry args={[0.011, 0.05, 0.014]} />
+          <meshPhysicalMaterial {...BRASS} />
+        </mesh>
+      ))}
+      <mesh position={[0.006, 1.046, 0.219]}>
+        <boxGeometry args={[0.044, 0.008, 0.009]} />
         <meshPhysicalMaterial {...BRASS} />
       </mesh>
       <mesh position={[0.085, 1.0, 0.195]} rotation-z={0.16}>
@@ -1294,7 +1379,7 @@ export default function PetKnight({
           <meshPhysicalMaterial {...PLATE_BRIGHT} map={getSteelWear()} bumpMap={bump} bumpScale={0.2} />
         </mesh>
         {/* heraldic tabard front over the breastplate */}
-        <mesh geometry={geos.tabardFront} scale={[1, 1, 0.77]} castShadow>
+        <mesh geometry={geos.tabardFront} scale={[1, 1, 0.755]} castShadow>
           <meshStandardMaterial map={tabard} side={THREE.DoubleSide} roughness={0.88} metalness={0.02} />
         </mesh>
         {/* gorget */}
@@ -1311,9 +1396,7 @@ export default function PetKnight({
         <Arm side={-1} shoulder={shoulderR} elbow={elbowR} wrist={wristR} hand={handR} holdsStaff={false} bump={bump} />
       </group>
 
-      <group ref={plumeRef}>
-        <Head bump={bump} featherGeo={featherGeo} />
-      </group>
+      <Head bump={bump} featherGeo={featherGeo} />
 
       {/* the royal heavy quarterstaff, butt on the cobbles */}
       <RoyalStaff position={[0.45, 0.02, 0.35]} bump={bump} />
