@@ -916,46 +916,6 @@ function drawPinball(ctx: CanvasRenderingContext2D, w: number, h: number) {
   }
 }
 
-function drawKabanLabel(ctx: CanvasRenderingContext2D, w: number, h: number) {
-  ctx.clearRect(0, 0, w, h);
-  // carved wooden plaque
-  ctx.fillStyle = '#3a2414';
-  ctx.beginPath();
-  ctx.roundRect(4, 4, w - 8, h - 8, 18);
-  ctx.fill();
-  const wood = ctx.createLinearGradient(0, 0, 0, h);
-  wood.addColorStop(0, '#6a4527');
-  wood.addColorStop(0.5, '#4d311b');
-  wood.addColorStop(1, '#352010');
-  ctx.fillStyle = wood;
-  ctx.beginPath();
-  ctx.roundRect(12, 12, w - 24, h - 24, 12);
-  ctx.fill();
-  ctx.strokeStyle = '#d8a54a';
-  ctx.lineWidth = 5;
-  ctx.beginPath();
-  ctx.roundRect(18, 18, w - 36, h - 36, 9);
-  ctx.stroke();
-  for (const [x, y] of [
-    [34, 34],
-    [w - 34, 34],
-    [34, h - 34],
-    [w - 34, h - 34],
-  ] as const) {
-    ctx.fillStyle = '#c9973f';
-    ctx.beginPath();
-    ctx.arc(x, y, 5, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  ctx.fillStyle = '#241408';
-  ctx.font = '800 78px Georgia, "Times New Roman", serif';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText('КАБАН', w / 2 + 2, h / 2 + 6);
-  ctx.fillStyle = '#ffdf9a';
-  ctx.fillText('КАБАН', w / 2, h / 2 + 2);
-}
-
 /* ------------------------------------------------------------------ */
 /* Tiny WebAudio harmonica for the boar                                */
 /* ------------------------------------------------------------------ */
