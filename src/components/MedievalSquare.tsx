@@ -1149,39 +1149,41 @@ function CrownEmblem({
 }
 
 // sagittal profile (radius, height) of the tsar's bascinet skull (Chivalry 2 reference):
-// low rounded skull under a raised visor, rim at 1.795, apex at 2.168
+// a rounded ogival skull with a slightly pointed apex, rim at 1.795, apex at 2.185
 const BASCINET_PROFILE: Array<[number, number]> = [
-  [0.200, 1.795],
-  [0.206, 1.825],
-  [0.208, 1.86],
-  [0.205, 1.9],
-  [0.196, 1.945],
-  [0.18, 1.99],
-  [0.158, 2.035],
-  [0.13, 2.075],
-  [0.098, 2.11],
-  [0.062, 2.14],
-  [0.028, 2.16],
-  [0.0, 2.168],
+  [0.2, 1.795],
+  [0.196, 1.83],
+  [0.186, 1.865],
+  [0.178, 1.9],
+  [0.17, 1.935],
+  [0.158, 1.97],
+  [0.143, 2.005],
+  [0.125, 2.04],
+  [0.103, 2.07],
+  [0.08, 2.095],
+  [0.055, 2.115],
+  [0.028, 2.132],
+  [0.0, 2.14],
 ];
 
-// raised klappvisier (pointed face mask) flipped up over the brow; hinges at the temples let it
-// drop down and close the face. Profile runs from the brow edge up to the tip.
+// raised hounskull visor: a pointed shell riding just outside the skull. It hangs on the two
+// temple hinges (x ±0.228, y 1.79, z 0.02), so the whole visor can swing down around the X axis
+// through them and close the face; raised, its beak points up and its brow edge sits over the eyes.
 const VISOR_PROFILE: Array<[number, number]> = [
-  [0.216, 1.842],
-  [0.219, 1.88],
-  [0.216, 1.925],
-  [0.208, 1.97],
-  [0.194, 2.015],
-  [0.174, 2.06],
-  [0.148, 2.105],
-  [0.117, 2.15],
-  [0.082, 2.195],
-  [0.048, 2.235],
-  [0.02, 2.26],
-  [0.0, 2.272],
+  [0.229, 1.775],
+  [0.227, 1.815],
+  [0.218, 1.86],
+  [0.206, 1.905],
+  [0.192, 1.95],
+  [0.176, 1.99],
+  [0.155, 2.03],
+  [0.13, 2.06],
+  [0.105, 2.085],
+  [0.08, 2.105],
+  [0.055, 2.122],
+  [0.03, 2.136],
+  [0.0, 2.15],
 ];
-
 function visorRadiusAt(y: number): number {
   const p = VISOR_PROFILE;
   if (y <= p[0][1]) return p[0][0];
@@ -1192,6 +1194,75 @@ function visorRadiusAt(y: number): number {
     }
   }
   return p[p.length - 1][0];
+}
+// the brow edge dips to a point between the eyebrows
+function visorDropAt(phi: number): number {
+  return 0.018 * Math.max(0, 1 - Math.abs(phi) / 0.9) ** 2;
+}
+function buildVisor() {
+  const rimY = VISOR_PROFILE[0][1];
+  const rimR = VISOR_PROFILE[0][0];
+  const HALF = 1.38;
+  const geo = new THREE.LatheGeometry(
+    VISOR_PROFILE.map(([r, y]) => new THREE.Vector2(r, y)),
+    48,
+    -HALF,
+    HALF * 2,
+  );
+  const pos = geo.attributes.position as THREE.BufferAttribute;
+  for (let i = 0; i < pos.count; i++) {
+    const y = pos.getY(i);
+    if (y <= rimY + 0.001) {
+      const phi = Math.atan2(pos.getX(i), pos.getZ(i));
+      pos.setY(i, y - visorDropAt(phi));
+    }
+  }
+  pos.needsUpdate = true;
+  geo.computeVertexNormals();
+
+  const edge = (pts: THREE.Vector3[], r: number) =>
+    new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 24, r, 6, false);
+  // rolled ridges: centre beak ridge, brow edge with its point, and both side edges
+  const central = VISOR_PROFILE.map(
+    ([r, y]) => new THREE.Vector3(0, y - (y === rimY ? visorDropAt(0) : 0), r + 0.004),
+  );
+  const brow: THREE.Vector3[] = [];
+  for (let k = 0; k <= 24; k++) {
+    const phi = -HALF + (k / 24) * HALF * 2;
+    brow.push(
+      new THREE.Vector3(
+        Math.sin(phi) * (rimR + 0.003),
+        rimY - visorDropAt(phi),
+        Math.cos(phi) * (rimR + 0.003),
+      ),
+    );
+  }
+  const sideEdges = [1, -1].map((s) =>
+    edge(
+      VISOR_PROFILE.map(
+        ([r, y]) =>
+          new THREE.Vector3(
+            Math.sin(s * HALF) * (r + 0.003),
+            y,
+            Math.cos(s * HALF) * (r + 0.003),
+          ),
+      ),
+      0.006,
+    ),
+  );
+  const edges = [edge(central, 0.0065), edge(brow, 0.0065), ...sideEdges];
+
+  // breathing holes: 4 rows x 3 columns on each side of the beak ridge
+  const holes: Array<[number, number, number]> = [];
+  for (const y of [1.95, 1.995, 2.04, 2.085]) {
+    const r = visorRadiusAt(y) + 0.003;
+    for (const phi of [0.34, 0.56, 0.78]) {
+      for (const s of [1, -1]) {
+        holes.push([Math.sin(s * phi) * r, y, Math.cos(s * phi) * r]);
+      }
+    }
+  }
+  return { geo, edges, holes };
 }
 
 function TsarDais() {
@@ -1234,29 +1305,53 @@ function TsarDais() {
   }, []);
   useEffect(() => () => bascinetGeo.dispose(), [bascinetGeo]);
 
-  // raised visor mask: an open-front lathe hugging the brow and tapering to a point
-  const visorGeo = useMemo(() => {
+  // raised faceted hounskull visor on its temple hinges
+  const visor = useMemo(() => buildVisor(), []);
+  useEffect(
+    () => () => {
+      visor.geo.dispose();
+      visor.edges.forEach((g) => g.dispose());
+    },
+    [visor],
+  );
+
+  // flared lower skirt of the skull covering the back and sides of the head down to the jaw,
+  // cut away at the face so the cheeks and chin stay exposed inside its rim
+  const skirtGeo = useMemo(() => {
+    const profile: Array<[number, number]> = [
+      [0.197, 1.585],
+      [0.202, 1.64],
+      [0.206, 1.7],
+      [0.208, 1.755],
+      [0.209, 1.8],
+    ];
     return new THREE.LatheGeometry(
-      VISOR_PROFILE.map(([x, y]) => new THREE.Vector2(x, y)),
-      36,
-      -1.34,
-      2.68,
+      profile.map(([x, y]) => new THREE.Vector2(x, y)),
+      40,
+      0.85,
+      Math.PI * 2 - 1.7,
     );
   }, []);
-  useEffect(() => () => visorGeo.dispose(), [visorGeo]);
+  useEffect(() => () => skirtGeo.dispose(), [skirtGeo]);
 
-  // rolled edge of the visor running from each temple hinge up to the tip
-  const visorEdgeGeos = useMemo(() => {
-    return [-1, 1].map((side) => {
-      const curve = new THREE.CatmullRomCurve3(
-        VISOR_PROFILE.filter(([, y]) => y <= 2.26).map(
-          ([r, y]) => new THREE.Vector3(Math.sin(side * 1.34) * r, y - 1.79, Math.cos(1.34) * r),
-        ),
+  // rolled steel edge framing the open face along both sides of the skirt cut-out
+  const faceEdgeGeos = useMemo(() => {
+    const profile: Array<[number, number]> = [
+      [0.2, 1.585],
+      [0.205, 1.64],
+      [0.209, 1.7],
+      [0.211, 1.755],
+      [0.212, 1.8],
+    ];
+    return [1, -1].map((side) => {
+      const phi = side * 0.85;
+      const pts = profile.map(
+        ([r, y]) => new THREE.Vector3(Math.sin(phi) * r, y, Math.cos(phi) * r),
       );
-      return new THREE.TubeGeometry(curve, 28, 0.0075, 6, false);
+      return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 16, 0.007, 6, false);
     });
   }, []);
-  useEffect(() => () => visorEdgeGeos.forEach((g) => g.dispose()), [visorEdgeGeos]);
+  useEffect(() => () => faceEdgeGeos.forEach((g) => g.dispose()), [faceEdgeGeos]);
 
   // mail aventail flaring from the helmet rim over the shoulders, open at the face
   const aventailGeo = useMemo(() => {
@@ -1272,8 +1367,8 @@ function TsarDais() {
     return new THREE.LatheGeometry(
       profile.map(([x, y]) => new THREE.Vector2(x, y)),
       40,
-      0.64,
-      Math.PI * 2 - 1.28,
+      0.85,
+      Math.PI * 2 - 1.7,
     );
   }, []);
   useEffect(() => () => aventailGeo.dispose(), [aventailGeo]);
@@ -1810,65 +1905,55 @@ function TsarDais() {
             <meshStandardMaterial color="#544130" roughness={0.9} />
           </mesh>
         ))}
-        {/* royal bascinet (Chivalry 2 reference): rounded steel skull under a raised klappvisier;
-            the pointed visor hangs on temple hinges, so it can drop down and close the face */}
+        {/* royal hounskull-bascinet (Chivalry 2 reference): smooth ogival skull with a pointed
+            crown, open face framed by the steel skirt, raised faceted visor on temple hinges */}
         <mesh geometry={bascinetGeo} position={[0, 0, -0.008]}>
           <meshPhysicalMaterial {...STEEL} side={THREE.DoubleSide} />
         </mesh>
-        {/* raised visor flipped up over the brow and tipped slightly forward */}
-        <group position={[0, 1.79, -0.004]} rotation-x={0.16}>
-          <mesh geometry={visorGeo} position={[0, -1.79, 0]}>
-            <meshPhysicalMaterial {...STEEL_BRIGHT} side={THREE.DoubleSide} />
-          </mesh>
-          {/* rolled brow edge of the visor sitting just above the eyebrows */}
-          <mesh position={[0, 0.052, 0]}>
-            <cylinderGeometry args={[0.219, 0.222, 0.034, 28, 1, true, -1.34, 2.68]} />
-            <meshPhysicalMaterial {...STEEL_BRIGHT} side={THREE.DoubleSide} />
-          </mesh>
-          {/* breathing holes punched in rows on the visor (reference) */}
-          {[-1, 1].map((side) => (
-            <group key={`visor-holes-${side}`}>
-              {Array.from({ length: 4 }, (_, row) =>
-                Array.from({ length: 3 }, (_, col) => {
-                  const yAbs = 1.9 + row * 0.055;
-                  const phi = side * (0.34 + col * 0.2);
-                  const r = visorRadiusAt(yAbs) + 0.002;
-                  return (
-                    <mesh key={`${row}-${col}`} position={[Math.sin(phi) * r, yAbs - 1.79, Math.cos(phi) * r]}>
-                      <sphereGeometry args={[0.0085, 8, 6]} />
-                      <meshStandardMaterial color="#1c2128" roughness={0.62} metalness={0.4} />
-                    </mesh>
-                  );
-                }),
-              )}
-            </group>
-          ))}
-          {visorEdgeGeos.map((g, i) => (
-            <mesh key={`visor-edge-${i}`} geometry={g}>
-              <meshPhysicalMaterial {...STEEL_BRIGHT} />
-            </mesh>
-          ))}
-          {/* brass rivets along the side edges of the visor */}
-          {[-1, 1].map((side) => (
-            <group key={`visor-rivets-${side}`}>
-              {[1.88, 1.97, 2.06].map((yAbs) => {
-                const phi = side * 1.2;
-                const r = visorRadiusAt(yAbs) - 0.001;
-                return (
-                  <mesh key={yAbs} position={[Math.sin(phi) * r, yAbs - 1.79, Math.cos(phi) * r]}>
-                    <sphereGeometry args={[0.011, 8, 6]} />
-                    <meshPhysicalMaterial {...GOLD} />
-                  </mesh>
-                );
-              })}
-            </group>
-          ))}
-        </group>
-        {/* lower side and back wall of the skull descending to the neck */}
-        <mesh position={[0, 1.745, -0.008]}>
-          <cylinderGeometry args={[0.198, 0.207, 0.11, 40, 1, true, 0.62, Math.PI * 2 - 1.24]} />
+        <mesh geometry={skirtGeo} position={[0, 0, -0.008]}>
           <meshPhysicalMaterial {...STEEL} side={THREE.DoubleSide} />
         </mesh>
+        {faceEdgeGeos.map((g, i) => (
+          <mesh key={`face-edge-${i}`} geometry={g} position={[0, 0, -0.008]}>
+            <meshPhysicalMaterial {...STEEL_BRIGHT} />
+          </mesh>
+        ))}
+        {/* raised hounskull visor: beak pointing up and forward, brow point over the nose */}
+        <group position={[0, 1.79, 0.012]} rotation-x={0.09}>
+          <group position={[0, -1.79, -0.02]}>
+            <mesh geometry={visor.geo}>
+              <meshPhysicalMaterial {...STEEL_BRIGHT} side={THREE.DoubleSide} />
+            </mesh>
+            {visor.edges.map((g, i) => (
+              <mesh key={`visor-edge-${i}`} geometry={g}>
+                <meshPhysicalMaterial {...STEEL_BRIGHT} />
+              </mesh>
+            ))}
+            {visor.holes.map(([x, y, z], i) => (
+              <mesh key={`visor-hole-${i}`} position={[x, y, z]}>
+                <sphereGeometry args={[0.0072, 8, 6]} />
+                <meshStandardMaterial color="#1b2027" roughness={0.65} metalness={0.35} />
+              </mesh>
+            ))}
+          </group>
+        </group>
+        {/* visor hinges on the temples: brass rosette with a steel pin */}
+        {[1, -1].map((side) => (
+          <group key={`visor-hinge-${side}`}>
+            <mesh position={[side * 0.23, 1.79, 0.012]} rotation-z={Math.PI / 2}>
+              <cylinderGeometry args={[0.026, 0.026, 0.016, 18]} />
+              <meshPhysicalMaterial {...GOLD} />
+            </mesh>
+            <mesh position={[side * 0.242, 1.79, 0.012]}>
+              <sphereGeometry args={[0.013, 12, 10]} />
+              <meshPhysicalMaterial {...GOLD} />
+            </mesh>
+            <mesh position={[side * 0.254, 1.79, 0.012]} rotation-z={Math.PI / 2}>
+              <cylinderGeometry args={[0.006, 0.006, 0.008, 8]} />
+              <meshPhysicalMaterial {...STEEL_DARK} />
+            </mesh>
+          </group>
+        ))}
         {/* mail aventail draped from the rim over the shoulders, open at the face */}
         <mesh geometry={aventailGeo} position={[0, 0, -0.008]}>
           <meshStandardMaterial
@@ -1892,76 +1977,44 @@ function TsarDais() {
             side={THREE.DoubleSide}
           />
         </mesh>
-        {/* hinged curved cheek plates framing the face over the mail */}
-        {[-1, 1].map((side) => (
-          <group key={side}>
-            <mesh position={[0, 1.655, -0.008]}>
-              <cylinderGeometry
-                args={[0.217, 0.25, 0.195, 16, 1, true, side > 0 ? 0.52 : Math.PI * 2 - 1.46, 0.94]}
-              />
-              <meshPhysicalMaterial {...STEEL} side={THREE.DoubleSide} />
-            </mesh>
-            {/* temple hinge carrying the visor: brass rosette with a steel pin */}
-            <mesh position={[side * 0.223, 1.775, 0.02]} rotation-z={Math.PI / 2}>
-              <cylinderGeometry args={[0.027, 0.027, 0.012, 18]} />
-              <meshPhysicalMaterial {...GOLD} />
-            </mesh>
-            <mesh position={[side * 0.232, 1.775, 0.02]} rotation-z={Math.PI / 2}>
-              <cylinderGeometry args={[0.011, 0.011, 0.022, 12]} />
-              <meshPhysicalMaterial {...STEEL_BRIGHT} />
-            </mesh>
-            <mesh position={[side * 0.209, 1.712, 0.024]}>
-              <cylinderGeometry args={[0.019, 0.019, 0.075, 10]} />
-              <meshPhysicalMaterial {...STEEL_DARK} />
-            </mesh>
-            <mesh position={[side * 0.209, 1.754, 0.024]}>
-              <sphereGeometry args={[0.014, 10, 8]} />
-              <meshPhysicalMaterial {...GOLD} />
-            </mesh>
-            {[
-              [1.69, 0.225],
-              [1.62, 0.236],
-            ].map(([y, r], i) => {
-              const a = side > 0 ? 1.0 : Math.PI * 2 - 1.0;
-              return (
-                <mesh key={i} position={[Math.sin(a) * r, y, Math.cos(a) * r - 0.008]}>
-                  <sphereGeometry args={[0.01, 8, 8]} />
-                  <meshStandardMaterial color="#3a3f47" metalness={0.72} roughness={0.34} />
-                </mesh>
-              );
-            })}
-          </group>
-        ))}
-        {/* steel rim along the lower edge of the skull */}
-        <mesh position={[0, 1.797, -0.008]} rotation-x={Math.PI / 2}>
-          <torusGeometry args={[0.204, 0.011, 8, 42]} />
-          <meshPhysicalMaterial {...STEEL_BRIGHT} />
-        </mesh>
-        {/* steel chin plate (bevor) that helps the gorget close the whole neck under the beard */}
-        <mesh position={[0, 1.505, -0.006]}>
-          <cylinderGeometry args={[0.204, 0.224, 0.09, 26, 1, true, -1.25, 2.5]} />
+        {/* steel chin plate (bevor) closing the jaw under the beard, with brass rivets */}
+        <mesh position={[0, 1.51, -0.006]}>
+          <cylinderGeometry args={[0.204, 0.226, 0.095, 28, 1, true, -1.25, 2.5]} />
           <meshPhysicalMaterial {...STEEL} side={THREE.DoubleSide} />
         </mesh>
-        {Array.from({ length: 5 }, (_, i) => {
-          const a = -0.86 + i * 0.43;
+        {Array.from({ length: 6 }, (_, i) => {
+          const a = -0.95 + i * 0.38;
           return (
-            <mesh key={`bevor-rivet-${i}`} position={[Math.sin(a) * 0.209, 1.538, Math.cos(a) * 0.209 - 0.006]}>
-              <sphereGeometry args={[0.01, 8, 6]} />
+            <mesh key={`bevor-rivet-${i}`} position={[Math.sin(a) * 0.215, 1.532, Math.cos(a) * 0.215 - 0.006]}>
+              <sphereGeometry args={[0.0105, 8, 6]} />
               <meshPhysicalMaterial {...GOLD} />
             </mesh>
           );
         })}
-        {/* riveted steel gorget over the mail collar */}
-        <mesh position={[0, 1.452, -0.008]}>
-          <cylinderGeometry args={[0.222, 0.252, 0.072, 26, 1, true, Math.PI * 0.36, Math.PI * 1.28]} />
+        {/* riveted steel gorget over the mail: two overlapping plates with brass rivets */}
+        <mesh position={[0, 1.46, -0.008]}>
+          <cylinderGeometry args={[0.226, 0.244, 0.06, 32, 1, true]} />
           <meshPhysicalMaterial {...STEEL} side={THREE.DoubleSide} />
         </mesh>
-        {Array.from({ length: 9 }, (_, i) => {
-          const a = Math.PI * 0.42 + (i / 8) * Math.PI * 1.16;
+        {Array.from({ length: 7 }, (_, i) => {
+          const a = -1.1 + i * (2.2 / 6);
           return (
-            <mesh key={`gorget-rivet-${i}`} position={[Math.sin(a) * 0.24, 1.452, Math.cos(a) * 0.24 - 0.008]}>
-              <sphereGeometry args={[0.011, 8, 6]} />
-              <meshStandardMaterial color="#3a3f47" metalness={0.72} roughness={0.34} />
+            <mesh key={`gorget-rivet-a-${i}`} position={[Math.sin(a) * 0.236, 1.462, Math.cos(a) * 0.236 - 0.008]}>
+              <sphereGeometry args={[0.0105, 8, 6]} />
+              <meshPhysicalMaterial {...GOLD} />
+            </mesh>
+          );
+        })}
+        <mesh position={[0, 1.4, -0.008]}>
+          <cylinderGeometry args={[0.245, 0.265, 0.06, 32, 1, true]} />
+          <meshPhysicalMaterial {...STEEL} side={THREE.DoubleSide} />
+        </mesh>
+        {Array.from({ length: 5 }, (_, i) => {
+          const a = -0.85 + i * 0.425;
+          return (
+            <mesh key={`gorget-rivet-b-${i}`} position={[Math.sin(a) * 0.256, 1.402, Math.cos(a) * 0.256 - 0.008]}>
+              <sphereGeometry args={[0.01, 8, 6]} />
+              <meshPhysicalMaterial {...GOLD} />
             </mesh>
           );
         })}
