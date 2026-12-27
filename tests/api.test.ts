@@ -250,3 +250,41 @@ test("a failed SQL script rolls back its schema changes", async () => {
   const result = await db.execute("SELECT name FROM sqlite_schema WHERE name = 'incomplete_migration'");
   expect(result.rows).toHaveLength(0);
 });
+
+test("bootstrap stats.people counts unique wish authors across the tree and the room", async () => {
+  const config = {
+    ...authConfig({ DEV_AUTH: "1", APP_ORIGIN: appOrigin }, true),
+    getDatabase: () => db,
+  };
+  const stats = async () => {
+    const res = await handleRequest(new Request(`${appOrigin}/api/bootstrap`), config);
+    expect(res.status).toBe(200);
+    return (await res.json()).stats as { wishes: number; people: number };
+  };
+
+  const before = await stats();
+  const grant = (discordId: string) =>
+    db.execute({
+      sql: "INSERT INTO users (discord_id, username, display_name) VALUES (?, ?, 'Тест Статистики')",
+      args: [discordId, discordId],
+    });
+  const treeUser = await grant("stats-tree-user");
+  await db.execute({
+    sql: "INSERT INTO wishes (user_id, text, color, shape, slot) VALUES (?, 'Дерево', '#f6c453', 'ball', 99001)",
+    args: [Number(treeUser.lastInsertRowid)],
+  });
+  const roomUser = await grant("stats-room-user");
+  await db.execute({
+    sql: "INSERT INTO room_wishes (user_id, nickname, text) VALUES (?, 'Комната', 'Комнатное желание')",
+    args: [Number(roomUser.lastInsertRowid)],
+  });
+  const hiddenUser = await grant("stats-hidden-user");
+  await db.execute({
+    sql: "INSERT INTO wishes (user_id, text, color, shape, slot, hidden) VALUES (?, 'Скрытое', '#f6c453', 'ball', 99002, 1)",
+    args: [Number(hiddenUser.lastInsertRowid)],
+  });
+
+  const after = await stats();
+  expect(after.wishes).toBe(before.wishes + 1);
+  expect(after.people).toBe(before.people + 2);
+});

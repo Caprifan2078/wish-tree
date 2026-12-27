@@ -368,7 +368,7 @@ async function handleBootstrap(request: Request, env: Env, auth: { user: UserRow
     myWish,
     myRoomWish,
     settings,
-    stats: { wishes: wishes.length, people: new Set(wishes.map((w) => w.slot)).size },
+    stats: { wishes: wishes.length, people: new Set([...rows, ...roomRows].map((w) => w.user_id)).size },
   };
   return json(body);
 }
