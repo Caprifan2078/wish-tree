@@ -171,7 +171,7 @@ function homeCameraPosition(): [number, number, number] {
   return [0, height, distance];
 }
 
-/** Camera framing for the hidden pub behind the GARLIC KINGS door. */
+/** Camera framing for the hidden pub behind the «ГОБЛИНСКИЙ ПУНШ» sign. */
 const BAR_TARGET: [number, number, number] = [0, 2.75, -1.2];
 function barCameraPosition(): [number, number, number] {
   const aspect =

@@ -4,7 +4,7 @@ import { memo, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 
 /* ------------------------------------------------------------------ */
-/* Cached hand-drawn canvas textures for the Garlic Kings pub          */
+/* Cached hand-drawn canvas textures for the Goblin Punch tavern        */
 /* ------------------------------------------------------------------ */
 
 const textureCache = new Map<string, THREE.CanvasTexture>();
@@ -2075,14 +2075,20 @@ function drawPubSign(ctx: CanvasRenderingContext2D, w: number, h: number) {
   ctx.beginPath();
   ctx.roundRect(20, 20, w - 40, h - 40, 18);
   ctx.stroke();
-  ctx.fillStyle = '#ffe3a1';
-  ctx.font = '800 128px Georgia, "Times New Roman", serif';
+  const label = 'ГОБЛИНСКИЙ ПУНШ';
+  let size = 128;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText('GARLIC KINGS', w / 2, h / 2 - 14);
+  ctx.font = `800 ${size}px Georgia, "Times New Roman", serif`;
+  while (ctx.measureText(label).width > w - 140 && size > 40) {
+    size -= 2;
+    ctx.font = `800 ${size}px Georgia, "Times New Roman", serif`;
+  }
+  ctx.fillStyle = '#ffe3a1';
+  ctx.fillText(label, w / 2, h / 2 - 22);
   ctx.font = '600 40px Georgia, "Times New Roman", serif';
   ctx.fillStyle = '#d9b25c';
-  ctx.fillText('ТАВЕРНА · ЭЛЬ · МЁД', w / 2, h - 62);
+  ctx.fillText('ТАВЕРНА · ЭЛЬ · МЁД', w / 2, h - 52);
 }
 
 function PubShellNormal() {
