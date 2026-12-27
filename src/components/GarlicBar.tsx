@@ -397,11 +397,11 @@ function drawMeadSign(ctx: CanvasRenderingContext2D, w: number, h: number) {
   ctx.fillStyle = '#e0ad4b';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.font = `800 ${Math.round(w * 0.46)}px Georgia, "Times New Roman", serif`;
+  ctx.font = `800 ${Math.round(w * 0.32)}px Georgia, "Times New Roman", serif`;
   ctx.fillText('MEAD', w / 2, h * 0.2);
-  ctx.font = `800 ${Math.round(w * 0.6)}px Georgia, "Times New Roman", serif`;
+  ctx.font = `800 ${Math.round(w * 0.5)}px Georgia, "Times New Roman", serif`;
   ctx.fillText('&', w / 2, h * 0.5);
-  ctx.font = `800 ${Math.round(w * 0.43)}px Georgia, "Times New Roman", serif`;
+  ctx.font = `800 ${Math.round(w * 0.3)}px Georgia, "Times New Roman", serif`;
   ctx.fillText('MEAT', w / 2, h * 0.8);
   ctx.strokeStyle = 'rgba(224,173,75,0.55)';
   ctx.lineWidth = 4;
@@ -798,7 +798,7 @@ function drawPoster(ctx: CanvasRenderingContext2D, w: number, h: number) {
   ctx.fillStyle = '#d8c08a';
   ctx.font = `700 ${Math.round(w * 0.075)}px Georgia, "Times New Roman", serif`;
   ctx.textAlign = 'center';
-  ctx.fillText('GARLIC KINGS', w / 2, h - 38);
+  ctx.fillText('ГОБЛИНСКИЙ ПУНШ', w / 2, h - 38);
   ctx.fillStyle = 'rgba(255,220,160,0.5)';
   ctx.fillRect(w * 0.25, h - 28, w * 0.5, 3);
 }
@@ -815,8 +815,8 @@ function drawPinball(ctx: CanvasRenderingContext2D, w: number, h: number) {
   ctx.font = '700 44px Georgia, "Times New Roman", serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText('GARLIC', w / 2, h * 0.36);
-  ctx.fillText('KINGS', w / 2, h * 0.5);
+  ctx.fillText('GOBLIN', w / 2, h * 0.36);
+  ctx.fillText('PUNCH', w / 2, h * 0.5);
   const lights = ['#ff5a3a', '#ffd24a', '#5ad0ff', '#7dff8a', '#ff7ad9'];
   for (let i = 0; i < 10; i++) {
     ctx.fillStyle = lights[i % lights.length];
@@ -2057,53 +2057,394 @@ function Lighting() {
 }
 
 /* ------------------------------------------------------------------ */
-/* Normal, own-style pub (no photo murals, no reference replica)       */
+/* Normal pub — procedural scene tuned to read like the original      */
+/* Garlic Kings tavern: black emblem wall, framed occult poster, red   */
+/* dimensional lettering, teal bar counter, blue window benches,       */
+/* warm underlit brick vault, dark fabric ceiling and rope valance.    */
 /* ------------------------------------------------------------------ */
 
-function drawPubSign(ctx: CanvasRenderingContext2D, w: number, h: number) {
+const DARK_BRICK_TONES = [
+  '#241c15',
+  '#1c1611',
+  '#2b2219',
+  '#171310',
+  '#34291f',
+  '#1f1813',
+  '#2f251b',
+  '#191410',
+];
+
+function drawDarkBrick(ctx: CanvasRenderingContext2D, w: number, h: number) {
+  ctx.fillStyle = '#0d0a08';
+  ctx.fillRect(0, 0, w, h);
+  const rows = 10;
+  const bh = h / rows;
+  const bw = 64;
+  for (let r = 0; r < rows; r++) {
+    const off = r % 2 ? -bw / 2 : 0;
+    for (let x = off, c = 0; x < w; x += bw, c++) {
+      const idx = (r * 5 + c * 7 + ((r * c) % 3) * 2) % DARK_BRICK_TONES.length;
+      const inset = 1.2 + ((r * 3 + c * 5) % 3) * 0.5;
+      ctx.fillStyle = DARK_BRICK_TONES[idx];
+      ctx.fillRect(x + inset, r * bh + 1.6, bw - inset * 2, bh - 3.2);
+      ctx.fillStyle = 'rgba(210,190,160,0.06)';
+      ctx.fillRect(x + inset + 1, r * bh + 2, bw - inset * 2 - 2, 2);
+      ctx.fillStyle = 'rgba(0,0,0,0.35)';
+      ctx.fillRect(x + inset, r * bh + bh - 4, bw - inset * 2, 2.4);
+      // worn whitewash / dust left on a few bricks
+      if ((r * 13 + c * 7) % 11 === 0) {
+        ctx.fillStyle = 'rgba(190,178,155,0.13)';
+        ctx.fillRect(x + inset + bw * 0.12, r * bh + bh * 0.2, bw * 0.72, bh * 0.55);
+      }
+    }
+  }
+  for (let i = 0; i < 24; i++) {
+    const x = (i * 193.7 + 31) % w;
+    const y = (i * 127.3 + 11) % h;
+    const rad = 12 + (i % 5) * 10;
+    const grd = ctx.createRadialGradient(x, y, 0, x, y, rad);
+    grd.addColorStop(0, i % 2 ? 'rgba(10,8,6,0.35)' : 'rgba(180,164,138,0.07)');
+    grd.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = grd;
+    ctx.fillRect(x - rad, y - rad, rad * 2, rad * 2);
+  }
+}
+
+function drawStretchCeiling(ctx: CanvasRenderingContext2D, w: number, h: number) {
+  // dark patterned stretch fabric of the bar zone
+  ctx.fillStyle = '#141c2c';
+  ctx.fillRect(0, 0, w, h);
+  for (let i = 0; i < 8; i++) {
+    const x = (i / 8) * w + 14;
+    const g = ctx.createLinearGradient(x - 30, 0, x + 30, 0);
+    g.addColorStop(0, 'rgba(255,255,255,0)');
+    g.addColorStop(0.5, 'rgba(150,170,210,0.09)');
+    g.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(x - 30, 0, 60, h);
+  }
+  ctx.strokeStyle = 'rgba(196,166,96,0.22)';
+  ctx.lineWidth = 2;
+  const step = 64;
+  for (let gy = 0; gy <= h; gy += step) {
+    for (let gx = 0; gx <= w; gx += step) {
+      const cx = gx + step / 2;
+      const cy = gy + step / 2;
+      ctx.beginPath();
+      ctx.moveTo(cx, gy + 8);
+      ctx.quadraticCurveTo(gx + step - 8, gy + step / 2, cx, gy + step - 8);
+      ctx.quadraticCurveTo(gx + 8, gy + step / 2, cx, gy + 8);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(cx, cy, 5, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+  }
+}
+
+function drawValance(ctx: CanvasRenderingContext2D, w: number, h: number) {
   ctx.clearRect(0, 0, w, h);
-  const board = ctx.createLinearGradient(0, 0, 0, h);
-  board.addColorStop(0, '#4a2d18');
-  board.addColorStop(0.5, '#3a2212');
-  board.addColorStop(1, '#2a170c');
-  ctx.fillStyle = board;
+  const bandH = h * 0.3;
+  // ornate woven band along the top
+  const band = ctx.createLinearGradient(0, 0, 0, bandH);
+  band.addColorStop(0, '#b99c72');
+  band.addColorStop(0.5, '#a2855c');
+  band.addColorStop(1, '#6e593a');
+  ctx.fillStyle = band;
+  ctx.fillRect(0, 0, w, bandH);
+  const unit = w / 16;
+  for (let i = 0; i < 16; i++) {
+    const cx = i * unit + unit / 2;
+    const cy = bandH / 2;
+    ctx.strokeStyle = 'rgba(84,52,26,0.85)';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - bandH * 0.34);
+    ctx.quadraticCurveTo(cx + unit * 0.42, cy, cx, cy + bandH * 0.34);
+    ctx.quadraticCurveTo(cx - unit * 0.42, cy, cx, cy - bandH * 0.34);
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(120,42,28,0.8)';
+    ctx.beginPath();
+    ctx.arc(cx, cy, unit * 0.11, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(232,208,164,0.75)';
+    ctx.beginPath();
+    ctx.arc(cx, cy, unit * 0.05, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  // dark navy drapery with a scalloped lower edge
+  const swags = 6;
+  const sUnit = w / swags;
+  const top = bandH;
+  const edgeAt = (x: number) => {
+    const t = (((x % sUnit) + sUnit) % sUnit / sUnit) * 2 - 1;
+    return h * 0.62 + (1 - t * t) * h * 0.2;
+  };
   ctx.beginPath();
-  ctx.roundRect(6, 6, w - 12, h - 12, 26);
+  ctx.moveTo(0, top);
+  ctx.lineTo(w, top);
+  for (let x = w; x >= 0; x -= 8) ctx.lineTo(x, edgeAt(x));
+  ctx.closePath();
+  const drape = ctx.createLinearGradient(0, top, 0, h * 0.85);
+  drape.addColorStop(0, '#1d2637');
+  drape.addColorStop(0.5, '#141c2b');
+  drape.addColorStop(1, '#0b111c');
+  ctx.fillStyle = drape;
   ctx.fill();
-  ctx.strokeStyle = '#c9973f';
-  ctx.lineWidth = 10;
-  ctx.beginPath();
-  ctx.roundRect(20, 20, w - 40, h - 40, 18);
-  ctx.stroke();
-  const label = 'ГОБЛИНСКИЙ ПУНШ';
-  let size = 128;
+  // vertical fold highlights on the drapery
+  for (let i = 0; i < 60; i++) {
+    const x = (i * 97.3) % w;
+    ctx.strokeStyle = i % 2 ? 'rgba(110,132,178,0.16)' : 'rgba(0,0,0,0.3)';
+    ctx.lineWidth = 6 + (i % 4) * 3;
+    ctx.beginPath();
+    ctx.moveTo(x, top + 6);
+    ctx.lineTo(x + ((i % 3) - 1) * 14, edgeAt(x) - 8);
+    ctx.stroke();
+  }
+  // rope swags across the drapery
+  ctx.lineCap = 'round';
+  for (let i = 0; i < swags; i++) {
+    const x0 = i * sUnit;
+    const x1 = (i + 1) * sUnit;
+    const mid = (x0 + x1) / 2;
+    ctx.strokeStyle = '#c9ab77';
+    ctx.lineWidth = 13;
+    ctx.beginPath();
+    ctx.moveTo(x0, top + 4);
+    ctx.quadraticCurveTo(mid, h * 1.02, x1, top + 4);
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(72,52,28,0.75)';
+    ctx.lineWidth = 13;
+    ctx.setLineDash([5, 9]);
+    ctx.beginPath();
+    ctx.moveTo(x0, top + 4);
+    ctx.quadraticCurveTo(mid, h * 1.02, x1, top + 4);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+}
+
+function drawPunchSign(ctx: CanvasRenderingContext2D, w: number, h: number) {
+  ctx.clearRect(0, 0, w, h);
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.font = `800 ${size}px Georgia, "Times New Roman", serif`;
-  while (ctx.measureText(label).width > w - 140 && size > 40) {
-    size -= 2;
-    ctx.font = `800 ${size}px Georgia, "Times New Roman", serif`;
-  }
-  ctx.fillStyle = '#ffe3a1';
-  ctx.fillText(label, w / 2, h / 2 - 22);
-  ctx.font = '600 40px Georgia, "Times New Roman", serif';
-  ctx.fillStyle = '#d9b25c';
-  ctx.fillText('ТАВЕРНА · ЭЛЬ · МЁД', w / 2, h - 52);
+  const drawRow = (text: string, y: number, maxSize: number, maxWidth: number) => {
+    let size = maxSize;
+    ctx.font = `900 ${size}px Georgia, "Times New Roman", serif`;
+    while (ctx.measureText(text).width > maxWidth && size > 40) {
+      size -= 4;
+      ctx.font = `900 ${size}px Georgia, "Times New Roman", serif`;
+    }
+    // dimensional pub lettering: deep cast shadow, dark side, warm red face
+    ctx.fillStyle = 'rgba(0,0,0,0.55)';
+    ctx.fillText(text, w / 2 + 8, y + 11);
+    ctx.fillStyle = '#6f0f0c';
+    ctx.fillText(text, w / 2 + 5, y + 6);
+    ctx.fillStyle = '#9f1c13';
+    ctx.fillText(text, w / 2 + 3, y + 3);
+    const face = ctx.createLinearGradient(0, y - size * 0.5, 0, y + size * 0.5);
+    face.addColorStop(0, '#e04a2e');
+    face.addColorStop(0.45, '#cf2b1d');
+    face.addColorStop(1, '#a51a12');
+    ctx.fillStyle = face;
+    ctx.fillText(text, w / 2, y);
+    ctx.strokeStyle = 'rgba(255,156,108,0.5)';
+    ctx.lineWidth = 3;
+    ctx.strokeText(text, w / 2, y);
+  };
+  drawRow('ГОБЛИНСКИЙ', 108, 150, 940);
+  drawRow('ПУНШ', 296, 190, 640);
+}
+
+function Teapot({
+  x,
+  y,
+  z,
+  color = '#2f8a7c',
+  scale = 1,
+}: {
+  x: number;
+  y: number;
+  z: number;
+  color?: string;
+  scale?: number;
+}) {
+  return (
+    <group position={[x, y, z]} scale={scale}>
+      <mesh position={[0, 0.13, 0]} scale={[1, 0.84, 1]}>
+        <sphereGeometry args={[0.125, 14, 10]} />
+        <meshStandardMaterial color={color} roughness={0.3} metalness={0.45} />
+      </mesh>
+      <mesh position={[-0.135, 0.17, 0]} rotation-z={0.85}>
+        <cylinderGeometry args={[0.016, 0.032, 0.15, 8]} />
+        <meshStandardMaterial color={color} roughness={0.3} metalness={0.45} />
+      </mesh>
+      <mesh position={[0.12, 0.14, 0]} rotation-z={-0.25}>
+        <torusGeometry args={[0.065, 0.015, 6, 12, Math.PI * 1.35]} />
+        <meshStandardMaterial color={color} roughness={0.3} metalness={0.45} />
+      </mesh>
+      <mesh position={[0, 0.245, 0]}>
+        <cylinderGeometry args={[0.045, 0.075, 0.035, 12]} />
+        <meshStandardMaterial color={color} roughness={0.3} metalness={0.45} />
+      </mesh>
+      <mesh position={[0, 0.285, 0]}>
+        <sphereGeometry args={[0.024, 8, 6]} />
+        <meshStandardMaterial color={color} roughness={0.3} metalness={0.45} />
+      </mesh>
+    </group>
+  );
+}
+
+function UprightPiano({ x, z }: { x: number; z: number }) {
+  return (
+    <group position={[x, 0, z]}>
+      <mesh position={[0, 0.78, 0]}>
+        <boxGeometry args={[0.56, 1.56, 1.6]} />
+        <meshStandardMaterial color="#16110d" roughness={0.38} metalness={0.18} />
+      </mesh>
+      <mesh position={[0, 1.42, 0]}>
+        <boxGeometry args={[0.6, 0.24, 1.64]} />
+        <meshStandardMaterial color="#120e0b" roughness={0.42} />
+      </mesh>
+      <mesh position={[0.29, 0.92, 0]}>
+        <boxGeometry args={[0.12, 0.09, 1.46]} />
+        <meshStandardMaterial color="#e9dfc7" roughness={0.45} />
+      </mesh>
+      <mesh position={[0.355, 0.9, 0]}>
+        <boxGeometry args={[0.02, 0.05, 1.4]} />
+        <meshStandardMaterial color="#111111" roughness={0.5} />
+      </mesh>
+      <mesh position={[0.3, 0.6, 0]}>
+        <boxGeometry args={[0.1, 0.07, 1.5]} />
+        <meshStandardMaterial color="#2a1a10" roughness={0.5} />
+      </mesh>
+    </group>
+  );
+}
+
+function BackWallNormal() {
+  const emblemTex = useMemo(() => canvasTexture('goblin-emblem', 768, 768, drawGoblinEmblem), []);
+  const posterTex = useMemo(() => canvasTexture('poster', 384, 512, drawPoster), []);
+  const punchTex = useMemo(() => canvasTexture('punch-sign', 1024, 384, drawPunchSign), []);
+  const meadTex = useMemo(() => canvasTexture('mead-sign', 256, 640, drawMeadSign), []);
+  const darkTex = useMemo(
+    () => canvasTexture('back-dark-n', 512, 512, drawDarkBrick, [2.68, 3.2]),
+    [],
+  );
+  const shirts: Array<{ x: number; base: string; print: string; style: number; rot: number }> = [
+    { x: -3.25, base: '#d8cbb1', print: '#241f1a', style: 0, rot: -0.025 },
+    { x: -2.6, base: '#171615', print: '#e3d8bd', style: 2, rot: 0.03 },
+    { x: -1.95, base: '#e7a8b8', print: '#8c2d3a', style: 1, rot: -0.02 },
+    { x: -1.3, base: '#181716', print: '#408c67', style: 2, rot: 0.018 },
+    { x: -0.65, base: '#d6ab6b', print: '#4b2b12', style: 3, rot: -0.03 },
+    { x: 0, base: '#eee5d1', print: '#8d1f1a', style: 0, rot: 0.024 },
+    { x: 0.65, base: '#161514', print: '#d8cfb9', style: 1, rot: -0.018 },
+    { x: 1.3, base: '#e4d8bb', print: '#2b5a43', style: 3, rot: 0.028 },
+  ];
+  return (
+    <group>
+      {/* black-painted brick section behind the painted emblem and the poster */}
+      <mesh position={[-5.35, 3.3, -7.115]}>
+        <planeGeometry args={[6.8, 6.6]} />
+        <meshStandardMaterial map={darkTex} roughness={0.95} />
+      </mesh>
+      {/* painted «ГОБЛИНСКИЕ РИФМЫ» goblin emblem */}
+      <mesh position={[-5.75, 3.42, -7.075]}>
+        <planeGeometry args={[4.2, 4.2]} />
+        <meshBasicMaterial map={emblemTex} transparent alphaTest={0.01} toneMapped={false} />
+      </mesh>
+      {/* framed occult painting between emblem and lettering */}
+      <mesh position={[-2.72, 4.3, -7.07]}>
+        <boxGeometry args={[1.3, 1.7, 0.09]} />
+        <meshStandardMaterial color="#2b190e" roughness={0.62} />
+      </mesh>
+      <mesh position={[-2.72, 4.3, -7.015]}>
+        <planeGeometry args={[1.08, 1.48]} />
+        <meshBasicMaterial map={posterTex} toneMapped={false} />
+      </mesh>
+      {/* red dimensional «ГОБЛИНСКИЙ ПУНШ» lettering on the brick */}
+      <mesh position={[0.15, 4.2, -7.06]}>
+        <planeGeometry args={[4.0, 1.5]} />
+        <meshBasicMaterial map={punchTex} transparent toneMapped={false} depthWrite={false} />
+      </mesh>
+      {/* MEAD & MEAT board on the left corner pillar */}
+      <mesh position={[-8.32, 4.25, -7.09]}>
+        <boxGeometry args={[0.62, 1.9, 0.08]} />
+        <meshStandardMaterial color="#2c1a0f" roughness={0.7} />
+      </mesh>
+      <mesh position={[-8.32, 4.25, -7.045]}>
+        <planeGeometry args={[0.5, 1.5]} />
+        <meshBasicMaterial map={meadTex} toneMapped={false} />
+      </mesh>
+      {/* shelf of printed t-shirts above the wall art */}
+      <mesh position={[-1.0, 6.02, -6.98]}>
+        <boxGeometry args={[5.2, 0.12, 0.32]} />
+        <meshStandardMaterial color="#3b2415" roughness={0.68} />
+      </mesh>
+      <mesh position={[-1.0, 5.93, -6.83]}>
+        <boxGeometry args={[4.9, 0.025, 0.03]} />
+        <meshBasicMaterial color="#ffc46a" toneMapped={false} transparent opacity={0.75} />
+      </mesh>
+      {shirts.map((s, i) => (
+        <HangingShirt
+          key={i}
+          x={s.x}
+          y={5.52}
+          z={-6.93}
+          base={s.base}
+          print={s.print}
+          style={s.style}
+          rotZ={s.rot}
+        />
+      ))}
+    </group>
+  );
 }
 
 function PubShellNormal() {
   const backTex = useMemo(() => brickTexture('back-n', 7, 3.2), []);
+  const sideTex = useMemo(() => brickTexture('side-n', 5, 3.2), []);
+  const ceilTex = useMemo(() => brickTexture('ceil-n', 5, 4), []);
+  const stretchTex = useMemo(() => canvasTexture('stretch-ceil', 512, 512, drawStretchCeiling, [3, 2]), []);
+  const valanceTex = useMemo(() => canvasTexture('valance-n', 1536, 480, drawValance), []);
   const floorTex = useMemo(() => canvasTexture('floor', 512, 512, drawFloor, [7, 5]), []);
-  const signTex = useMemo(() => canvasTexture('pub-sign', 1024, 256, drawPubSign), []);
+  const fridgeTex = useMemo(() => canvasTexture('fridge-glass', 256, 384, drawFridge), []);
+  const goblinnesTex = useMemo(
+    () =>
+      canvasTexture('banner-goblinnes', 160, 320, (c, w, h) =>
+        drawBanner(c, w, h, 'GOBLINNES', '#0d1b2a', '#d8b25c'),
+      ),
+    [],
+  );
+  const flagTex = useMemo(
+    () =>
+      canvasTexture('banner-1518', 160, 320, (c, w, h) =>
+        drawBanner(c, w, h, '1518', '#2a120c', '#e8c66a'),
+      ),
+    [],
+  );
   const bottles: Array<{ x: number; y: number; color: string }> = [];
-  const colors = ['#3f6b3a', '#7a3b22', '#b08a3e', '#3b4f7a', '#6a2a3a', '#2f5a4a', '#8a5a2a'];
+  const colors = ['#3f6b3a', '#7a3b22', '#b08a3e', '#3b4f7a', '#6a2a3a', '#2f5a4a', '#8a5a2a', '#d9c08a'];
+  const shelfYs = [1.42, 2.04, 2.66];
   for (let row = 0; row < 3; row++) {
-    const shelfY = 1.45 + row * 0.6;
-    for (let i = 0; i < 14; i++) {
+    for (let i = 0; i < 12; i++) {
       if ((i + row * 3) % 5 === 4) continue;
-      bottles.push({ x: 2.55 + i * 0.415, y: shelfY + 0.03, color: colors[(i + row) % colors.length] });
+      bottles.push({
+        x: 2.55 + i * 0.39,
+        y: shelfYs[row] + 0.04,
+        color: colors[(i + row * 2) % colors.length],
+      });
     }
   }
+  const teapots: Array<{ x: number; color: string }> = [
+    { x: 2.72, color: '#2f8a7c' },
+    { x: 3.42, color: '#3c6f8e' },
+    { x: 4.1, color: '#2f8a7c' },
+    { x: 4.75, color: '#7fa58f' },
+    { x: 5.5, color: '#2f8a7c' },
+    { x: 6.3, color: '#b8703a' },
+    { x: 6.95, color: '#2f8a7c' },
+  ];
   return (
     <group>
       {/* worn plank floor */}
@@ -2111,16 +2452,16 @@ function PubShellNormal() {
         <planeGeometry args={[17.5, 12.3]} />
         <meshStandardMaterial map={floorTex} roughness={0.5} metalness={0.08} />
       </mesh>
-      {/* warm brick back wall */}
+      {/* brick back wall + brick side walls with wooden wainscot */}
       <mesh position={[0, 3.3, -7.28]}>
         <boxGeometry args={[17.8, 6.6, 0.3]} />
         <meshStandardMaterial map={backTex} color="#d6c2a4" roughness={0.93} />
       </mesh>
-      {/* plaster side walls with wooden wainscot */}
+      <BackWallNormal />
       {[-8.75, 8.75].map((x) => (
         <mesh key={x} position={[x, 3.3, -1.05]}>
           <boxGeometry args={[0.3, 6.6, 12.6]} />
-          <meshStandardMaterial color="#cdb48d" roughness={0.92} />
+          <meshStandardMaterial map={sideTex} color="#cdb79c" roughness={0.93} />
         </mesh>
       ))}
       {[-8.58, 8.58].map((x) => (
@@ -2148,65 +2489,132 @@ function PubShellNormal() {
         <ArchedWindow x={-1.9} z={0} width={1.7} height={3.3} bottom={1.6} />
         <ArchedWindow x={1.1} z={0} width={1.7} height={3.3} bottom={1.6} flip />
       </group>
-      {/* dark roof slab + wooden ceiling */}
+      {/* dark roof slab + warm underlit brick vault ceiling */}
       <mesh position={[0, 6.72, -1.05]}>
         <boxGeometry args={[17.8, 0.22, 12.6]} />
         <meshStandardMaterial color="#1a1009" roughness={0.92} />
       </mesh>
-      <mesh position={[0, 6.58, -1.05]} rotation-x={Math.PI / 2}>
+      <mesh position={[0, 6.585, -1.05]} rotation-x={Math.PI / 2}>
         <planeGeometry args={[17.2, 12.2]} />
-        <meshStandardMaterial color="#3a2716" roughness={0.85} />
+        <meshBasicMaterial map={ceilTex} color="#d9a85f" toneMapped={false} />
       </mesh>
+      <VaultRibs />
+      {/* warm strip of light along the top of the walls */}
+      <mesh position={[-3.7, 6.32, -7.05]}>
+        <planeGeometry args={[10.0, 0.34]} />
+        <meshBasicMaterial color="#e8a83e" toneMapped={false} transparent opacity={0.6} />
+      </mesh>
+      <mesh position={[-8.54, 6.32, -1.05]} rotation-y={Math.PI / 2}>
+        <planeGeometry args={[12.0, 0.3]} />
+        <meshBasicMaterial color="#c98a2e" toneMapped={false} transparent opacity={0.5} />
+      </mesh>
+      <mesh position={[8.54, 6.32, -1.05]} rotation-y={-Math.PI / 2}>
+        <planeGeometry args={[12.0, 0.3]} />
+        <meshBasicMaterial color="#c98a2e" toneMapped={false} transparent opacity={0.5} />
+      </mesh>
+      {/* timber beam across the top of the back wall */}
+      <mesh position={[0, 6.42, -6.9]}>
+        <boxGeometry args={[17.4, 0.26, 0.26]} />
+        <meshStandardMaterial color="#2f1d11" roughness={0.84} />
+      </mesh>
+      {/* cross beams on the ceiling */}
       {[-6.2, -2.6, 1.0, 4.6].map((x) => (
         <mesh key={x} position={[x, 6.44, -1.05]}>
           <boxGeometry args={[0.28, 0.3, 12.6]} />
           <meshStandardMaterial color="#2a180d" roughness={0.84} />
         </mesh>
       ))}
-      {/* back-bar wooden panel, shelves and bottles */}
-      <mesh position={[5.32, 2.45, -7.0]}>
-        <boxGeometry args={[6.25, 3.3, 0.08]} />
-        <meshStandardMaterial color="#3c2617" roughness={0.75} />
+      <CeilingDuct />
+      <PennantGarland />
+      <StringLights />
+      {/* dark patterned stretch ceiling over the bar */}
+      <mesh position={[5.0, 6.5, -5.85]} rotation-x={Math.PI / 2}>
+        <planeGeometry args={[7.4, 2.7]} />
+        <meshBasicMaterial map={stretchTex} toneMapped={false} />
       </mesh>
-      {[0, 1, 2].map((row) => (
-        <mesh key={row} position={[5.32, 1.45 + row * 0.6, -6.78]}>
-          <boxGeometry args={[5.95, 0.07, 0.36]} />
-          <meshStandardMaterial color="#5b3a20" roughness={0.55} />
-        </mesh>
+      {/* fabric valance with rope swags above the bar */}
+      <mesh position={[5.0, 5.5, -4.46]}>
+        <planeGeometry args={[7.4, 1.95]} />
+        <meshBasicMaterial
+          map={valanceTex}
+          transparent
+          alphaTest={0.02}
+          toneMapped={false}
+          side={THREE.DoubleSide}
+        />
+      </mesh>
+      <mesh position={[5.0, 6.5, -4.5]}>
+        <boxGeometry args={[7.4, 0.16, 0.14]} />
+        <meshStandardMaterial color="#1d140d" roughness={0.8} />
+      </mesh>
+      {/* back-bar: dark shelves, bottles, teaware and the cold drinks cooler */}
+      {[1.42, 2.04, 2.66, 3.34].map((y) => (
+        <group key={y}>
+          <mesh position={[4.8, y, -6.84]}>
+            <boxGeometry args={[4.95, 0.07, 0.34]} />
+            <meshStandardMaterial color="#5b3a20" roughness={0.55} />
+          </mesh>
+          <mesh position={[4.8, y - 0.045, -6.66]}>
+            <boxGeometry args={[4.75, 0.02, 0.03]} />
+            <meshBasicMaterial color="#ffc46a" toneMapped={false} transparent opacity={0.6} />
+          </mesh>
+        </group>
       ))}
-      {[-2.88, 0, 2.88].map((dx) => (
-        <mesh key={dx} position={[5.32 + dx, 2.1, -6.82]}>
-          <boxGeometry args={[0.08, 2.4, 0.1]} />
-          <meshStandardMaterial color="#2c1a0d" roughness={0.7} />
+      {[2.5, 4.8, 7.1].map((x) => (
+        <mesh key={x} position={[x, 2.4, -6.93]}>
+          <boxGeometry args={[0.05, 2.0, 0.08]} />
+          <meshStandardMaterial color="#24160d" roughness={0.6} />
         </mesh>
       ))}
       {bottles.map((b, i) => (
-        <Bottle key={i} x={b.x} y={b.y} z={-6.74} color={b.color} />
+        <Bottle key={i} x={b.x} y={b.y} z={-6.72} color={b.color} />
       ))}
-      {/* simple sign above the shelves */}
-      <mesh position={[5.32, 3.95, -6.93]}>
-        <planeGeometry args={[4.4, 1.1]} />
-        <meshBasicMaterial map={signTex} transparent toneMapped={false} />
-      </mesh>
-      {/* dartboard on the left part of the back wall */}
-      <group position={[-6.2, 3.1, -7.12]}>
-        <mesh>
-          <circleGeometry args={[0.46, 28]} />
-          <meshStandardMaterial color="#e7d8b6" roughness={0.85} />
+      {teapots.map((t, i) => (
+        <Teapot key={i} x={t.x} y={3.365} z={-6.78} color={t.color} scale={i % 3 === 1 ? 1.15 : 1} />
+      ))}
+      <group position={[7.86, 0, -6.72]}>
+        <mesh position={[0, 1.05, 0]}>
+          <boxGeometry args={[1.02, 2.1, 0.62]} />
+          <meshStandardMaterial color="#201611" roughness={0.45} metalness={0.35} />
         </mesh>
-        <mesh position={[0, 0, 0.005]}>
-          <ringGeometry args={[0.3, 0.4, 24]} />
-          <meshStandardMaterial color="#9a2c22" roughness={0.8} />
+        <mesh position={[0, 1.06, 0.315]}>
+          <planeGeometry args={[0.86, 1.66]} />
+          <meshBasicMaterial map={fridgeTex} toneMapped={false} />
         </mesh>
-        <mesh position={[0, 0, 0.008]}>
-          <ringGeometry args={[0.13, 0.24, 24]} />
-          <meshStandardMaterial color="#2f5a3c" roughness={0.8} />
+        {[-0.46, 0.46].map((x) => (
+          <mesh key={x} position={[x, 1.06, 0.335]}>
+            <boxGeometry args={[0.09, 1.92, 0.05]} />
+            <meshStandardMaterial color="#4a4037" roughness={0.45} metalness={0.4} />
+          </mesh>
+        ))}
+        <mesh position={[0, 1.99, 0.335]}>
+          <boxGeometry args={[1.0, 0.1, 0.05]} />
+          <meshStandardMaterial color="#4a4037" roughness={0.45} metalness={0.4} />
         </mesh>
-        <mesh position={[0, 0, 0.011]}>
-          <circleGeometry args={[0.07, 20]} />
-          <meshStandardMaterial color="#9a2c22" roughness={0.8} />
+        <mesh position={[0, 0.08, 0.335]}>
+          <boxGeometry args={[1.0, 0.14, 0.05]} />
+          <meshStandardMaterial color="#4a4037" roughness={0.45} metalness={0.4} />
         </mesh>
+        <mesh position={[0.38, 1.06, 0.38]}>
+          <cylinderGeometry args={[0.018, 0.018, 0.52, 8]} />
+          <meshStandardMaterial color="#cfd6dd" metalness={0.85} roughness={0.25} />
+        </mesh>
+        <pointLight position={[0, 1.25, 0.72]} color="#78bfff" intensity={5} distance={4.5} decay={2} />
       </group>
+      {/* upright piano and pub banners along the left wall */}
+      <UprightPiano x={-8.28} z={-4.15} />
+      <mesh position={[-8.57, 4.35, -4.15]} rotation-y={Math.PI / 2}>
+        <planeGeometry args={[0.86, 1.72]} />
+        <meshBasicMaterial map={goblinnesTex} toneMapped={false} />
+      </mesh>
+      <mesh position={[-8.57, 4.1, -3.05]} rotation-y={Math.PI / 2}>
+        <planeGeometry args={[0.74, 1.48]} />
+        <meshBasicMaterial map={flagTex} toneMapped={false} />
+      </mesh>
+      <mesh position={[8.57, 4.3, -3.3]} rotation-y={-Math.PI / 2}>
+        <planeGeometry args={[0.86, 1.72]} />
+        <meshBasicMaterial map={goblinnesTex} toneMapped={false} />
+      </mesh>
     </group>
   );
 }
@@ -2214,35 +2622,35 @@ function PubShellNormal() {
 function BarCounterNormal() {
   return (
     <group position={[6.75, 0, 0]}>
-      {/* wooden panelled counter front */}
+      {/* teal panelled counter front */}
       <mesh position={[-1.35, 0.56, -5.12]}>
         <boxGeometry args={[6.0, 1.12, 0.66]} />
-        <meshStandardMaterial color="#5a3a22" roughness={0.55} />
+        <meshStandardMaterial color="#12382b" roughness={0.46} metalness={0.08} />
       </mesh>
       <mesh position={[-1.35, 0.08, -5.12]}>
         <boxGeometry args={[6.12, 0.16, 0.78]} />
-        <meshStandardMaterial color="#2a180d" roughness={0.75} />
+        <meshStandardMaterial color="#07130f" roughness={0.7} />
       </mesh>
       {[-3.7, -2.47, -1.24, -0.01, 1.22].map((x) => (
         <group key={x}>
           <mesh position={[x, 0.57, -4.775]}>
             <boxGeometry args={[1.04, 0.7, 0.03]} />
-            <meshStandardMaterial color="#3e2716" roughness={0.62} />
+            <meshStandardMaterial color="#0b261c" roughness={0.55} />
           </mesh>
           <mesh position={[x, 0.57, -4.755]}>
             <boxGeometry args={[0.9, 0.56, 0.03]} />
-            <meshStandardMaterial color="#6d492a" roughness={0.52} />
+            <meshStandardMaterial color="#1b4e39" roughness={0.46} />
           </mesh>
         </group>
       ))}
       {/* polished wooden top + edge + brass foot rail */}
       <mesh position={[-1.35, 1.14, -5.12]}>
         <boxGeometry args={[6.36, 0.11, 1.0]} />
-        <meshStandardMaterial color="#3c2414" roughness={0.3} metalness={0.12} />
+        <meshStandardMaterial color="#4f3119" roughness={0.28} metalness={0.16} />
       </mesh>
       <mesh position={[-1.35, 1.07, -4.64]}>
         <boxGeometry args={[6.22, 0.08, 0.09]} />
-        <meshStandardMaterial color="#6d492a" roughness={0.38} />
+        <meshStandardMaterial color="#3b2314" roughness={0.36} />
       </mesh>
       <mesh position={[-1.35, 0.26, -4.55]} rotation-z={Math.PI / 2}>
         <cylinderGeometry args={[0.034, 0.034, 5.95, 10]} />
@@ -2267,8 +2675,8 @@ function BarCounterNormal() {
           </mesh>
         </group>
       ))}
-      {/* a couple of mugs and a vase on the counter */}
-      {[0.1, 0.42, 0.74].map((x) => (
+      {/* mugs, sunflowers and a coffee machine on the counter */}
+      {[-0.35, -0.05, 0.25].map((x) => (
         <group key={x} position={[x, 1.24, -5.2]}>
           <mesh position={[0, 0.09, 0]}>
             <cylinderGeometry args={[0.075, 0.065, 0.18, 12]} />
@@ -2281,6 +2689,14 @@ function BarCounterNormal() {
         </group>
       ))}
       <SunflowerVase x={-1.5} y={1.2} z={-5.18} />
+      <mesh position={[0.86, 1.45, -5.45]}>
+        <boxGeometry args={[0.6, 0.5, 0.42]} />
+        <meshStandardMaterial color="#35261c" roughness={0.4} metalness={0.35} />
+      </mesh>
+      <mesh position={[0.86, 1.44, -5.235]}>
+        <planeGeometry args={[0.34, 0.18]} />
+        <meshBasicMaterial color="#f0c060" toneMapped={false} />
+      </mesh>
     </group>
   );
 }
@@ -2289,13 +2705,13 @@ function HallNormal() {
   return (
     <group>
       <Banquette
-        x={-6.2}
+        x={-6.0}
         z={-6.86}
-        len={3.4}
-        base="#7a2c22"
-        dark="#4a1812"
-        light="#9a4232"
-        tuftKey="red-emb"
+        len={3.2}
+        base="#1b4a63"
+        dark="#103143"
+        light="#2d7394"
+        tuftKey="blue-emb"
       />
       <LongTable x={-6.1} z={-5.92} len={1.9} width={0.52} height={1.04} />
       <BentChair x={-6.6} z={-5.34} rotY={Math.PI} tall />
@@ -2337,28 +2753,31 @@ function HallNormal() {
       ))}
       <TableCaddy x={4.4} y={0.85} z={2.0} />
 
+      {/* blue tufted window bench along the right wall */}
       <Banquette
         x={6.95}
-        z={-1.7}
-        len={2.4}
+        z={-1.1}
+        len={2.3}
         rotY={-Math.PI / 2}
-        base="#6b2a20"
-        dark="#401610"
-        light="#8a3a2a"
-        tuftKey="red-side"
+        base="#1b4a63"
+        dark="#103143"
+        light="#2d7394"
+        tuftKey="blue-win"
       />
-      <LongTable x={5.86} z={-1.7} len={1.8} width={0.76} rotY={Math.PI / 2} />
-      <BentChair x={5.1} z={-2.2} rotY={Math.PI / 2} />
-      <BentChair x={5.1} z={-1.2} rotY={Math.PI / 2} />
-      <TableCaddy x={5.86} y={0.85} z={-1.7} rotY={Math.PI / 2} />
+      <LongTable x={5.86} z={-1.1} len={1.8} width={0.76} rotY={Math.PI / 2} />
+      <BentChair x={5.1} z={-1.6} rotY={Math.PI / 2} />
+      <BentChair x={5.1} z={-0.6} rotY={Math.PI / 2} />
+      <TableCaddy x={5.86} y={0.85} z={-1.1} rotY={Math.PI / 2} />
+
+      {/* pinball machine by the right wall */}
+      <Pinball x={7.0} z={0.75} rotY={-0.3} />
 
       {/* tall stools along the bar */}
       {[2.85, 4.05, 5.25, 6.45, 7.65].map((x) => (
         <BentChair key={`bar-${x}`} x={x} z={-4.02} rotY={Math.PI} tall color="#3a2414" />
       ))}
 
-      <Barrel x={-8.05} z={-6.0} scale={0.88} />
-      <Barrel x={-7.95} z={-5.25} scale={0.72} />
+      <Barrel x={-8.02} z={-5.75} scale={0.8} />
     </group>
   );
 }
@@ -2366,18 +2785,18 @@ function HallNormal() {
 function LightingNormal() {
   return (
     <group>
-      <ambientLight intensity={0.32} color="#ffd9b6" />
-      <hemisphereLight args={['#ffd6a4', '#2a1810', 0.38]} />
+      <ambientLight intensity={0.28} color="#ffd6ae" />
+      <hemisphereLight args={['#ffd6a4', '#1a0e08', 0.32]} />
       <pointLight position={[0, 5.6, 3.5]} intensity={26} distance={24} decay={2} color="#ffd2a2" />
-      <pointLight position={[-4.6, 4.4, -2.4]} intensity={22} distance={13} decay={2} color="#ffb45c" />
-      <pointLight position={[0.4, 4.8, 0.2]} intensity={24} distance={13} decay={2} color="#ffb45c" />
-      <pointLight position={[5.2, 4.2, -4.0]} intensity={26} distance={13} decay={2} color="#ffbe6e" />
-      <pointLight position={[5.4, 3.6, -6.2]} intensity={14} distance={8} decay={2} color="#d6e6ff" />
-      <Lamp x={-4.6} y={4.95} z={-2.5} shade="#5a2a1e" />
-      <Lamp x={-1.0} y={4.95} z={-1.2} shade="#4a2a18" />
-      <Lamp x={2.6} y={5.0} z={-2.6} shade="#5a2a1e" />
-      <Lamp x={5.9} y={4.9} z={-3.5} shade="#3c2a1e" />
+      <pointLight position={[-5.2, 4.4, -3.0]} intensity={22} distance={12} decay={2} color="#ffb45c" />
+      <pointLight position={[0.2, 4.8, 0.0]} intensity={24} distance={14} decay={2} color="#ffb45c" />
+      <pointLight position={[5.0, 4.3, -4.2]} intensity={26} distance={13} decay={2} color="#ffbe6e" />
+      <pointLight position={[2.2, 2.3, -5.5]} intensity={8} distance={6} decay={2} color="#ffd18a" />
+      <Lamp x={-4.8} y={4.95} z={-2.6} shade="#24453a" />
+      <Lamp x={-1.0} y={4.95} z={-1.2} shade="#1f3a2e" />
+      <Lamp x={2.6} y={5.0} z={-2.6} shade="#1f3a2e" />
       <Lamp x={6.0} y={4.85} z={0.4} shade="#3a2a20" />
+      <Lamp x={5.9} y={4.9} z={-3.5} shade="#1f3a2e" />
     </group>
   );
 }

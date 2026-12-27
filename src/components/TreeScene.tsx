@@ -2178,7 +2178,10 @@ function SceneContent({
           -((e.clientY - rect.top) / rect.height) * 2 + 1,
         );
         raycaster.setFromCamera(orbitNdc, camera);
-        mode = raycaster.intersectObject(treeHitMesh, false).length > 0 ? 'tree' : 'camera';
+        mode =
+          sceneRef.current !== 'bar' && raycaster.intersectObject(treeHitMesh, false).length > 0
+            ? 'tree'
+            : 'camera';
       }
       dragRef.current = {
         mode,
