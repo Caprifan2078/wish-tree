@@ -1148,44 +1148,28 @@ function CrownEmblem({
   );
 }
 
-// sagittal profile (radius, height) of the tsar's bascinet skull (Chivalry 2 reference):
-// a rounded ogival skull with a slightly pointed apex, rim at 1.795, apex at 2.185
-const BASCINET_PROFILE: Array<[number, number]> = [
-  [0.2, 1.795],
-  [0.196, 1.83],
-  [0.186, 1.865],
-  [0.178, 1.9],
-  [0.17, 1.935],
-  [0.158, 1.97],
-  [0.143, 2.005],
-  [0.125, 2.04],
-  [0.103, 2.07],
-  [0.08, 2.095],
-  [0.055, 2.115],
-  [0.028, 2.132],
-  [0.0, 2.14],
+// The king's helm from the Chivalry 2 reference: a pointed hounskull bascinet with the visor
+// raised. Outer silhouette (radius, height) digitised from the screenshots: narrow jaw, widest
+// at the temples/brow, then a long convex ogive up to a sharp point at 2.13.
+const HELM_ZC = -0.01;
+const HELM_PROFILE: Array<[number, number]> = [
+  [0.186, 1.5],
+  [0.19, 1.55],
+  [0.197, 1.6],
+  [0.203, 1.66],
+  [0.207, 1.71],
+  [0.209, 1.766],
+  [0.204, 1.8],
+  [0.194, 1.82],
+  [0.173, 1.875],
+  [0.146, 1.929],
+  [0.112, 1.984],
+  [0.071, 2.038],
+  [0.033, 2.093],
+  [0.0, 2.13],
 ];
-
-// raised hounskull visor: a pointed shell riding just outside the skull. It hangs on the two
-// temple hinges (x ±0.228, y 1.79, z 0.02), so the whole visor can swing down around the X axis
-// through them and close the face; raised, its beak points up and its brow edge sits over the eyes.
-const VISOR_PROFILE: Array<[number, number]> = [
-  [0.229, 1.775],
-  [0.227, 1.815],
-  [0.218, 1.86],
-  [0.206, 1.905],
-  [0.192, 1.95],
-  [0.176, 1.99],
-  [0.155, 2.03],
-  [0.13, 2.06],
-  [0.105, 2.085],
-  [0.08, 2.105],
-  [0.055, 2.122],
-  [0.03, 2.136],
-  [0.0, 2.15],
-];
-function visorRadiusAt(y: number): number {
-  const p = VISOR_PROFILE;
+function helmRadiusAt(y: number): number {
+  const p = HELM_PROFILE;
   if (y <= p[0][1]) return p[0][0];
   for (let i = 1; i < p.length; i++) {
     if (y <= p[i][1]) {
@@ -1193,76 +1177,169 @@ function visorRadiusAt(y: number): number {
       return p[i - 1][0] + (p[i][0] - p[i - 1][0]) * t;
     }
   }
-  return p[p.length - 1][0];
+  return 0;
 }
-// the brow edge dips to a point between the eyebrows
-function visorDropAt(phi: number): number {
-  return 0.018 * Math.max(0, 1 - Math.abs(phi) / 0.9) ** 2;
+// half-angle of the face opening cut out of the skull: widest at the brow, pinching in at the jaw
+function faceOpenAt(y: number): number {
+  const t = Math.min(1, Math.max(0, (y - 1.5) / 0.3));
+  return 0.63 + 0.27 * t ** 0.8;
 }
-function buildVisor() {
-  const rimY = VISOR_PROFILE[0][1];
-  const rimR = VISOR_PROFILE[0][0];
-  const HALF = 1.38;
-  const geo = new THREE.LatheGeometry(
-    VISOR_PROFILE.map(([r, y]) => new THREE.Vector2(r, y)),
-    48,
-    -HALF,
-    HALF * 2,
-  );
-  const pos = geo.attributes.position as THREE.BufferAttribute;
-  for (let i = 0; i < pos.count; i++) {
-    const y = pos.getY(i);
-    if (y <= rimY + 0.001) {
-      const phi = Math.atan2(pos.getX(i), pos.getZ(i));
-      pos.setY(i, y - visorDropAt(phi));
+
+// Skull: one lathe-like shell around the head with a face cut-out below the brow and a pointed
+// crown that runs just inside the raised visor.
+function buildSkull(): THREE.BufferGeometry {
+  const N = 64;
+  const rows: Array<{ y: number; r: number; open: number }> = [];
+  for (let i = 0; i <= 12; i++) {
+    const y = 1.5 + ((1.8 - 1.5) * i) / 12;
+    rows.push({ y, r: helmRadiusAt(y), open: faceOpenAt(y) });
+  }
+  for (let i = 1; i <= 18; i++) {
+    const y = 1.8 + ((2.125 - 1.8) * i) / 18;
+    rows.push({ y, r: Math.max(0, helmRadiusAt(y) - 0.007), open: 0 });
+  }
+  const positions: number[] = [];
+  const indices: number[] = [];
+  for (let i = 0; i < rows.length; i++) {
+    const { y, r, open } = rows[i];
+    const a0 = open;
+    const a1 = Math.PI * 2 - open;
+    for (let j = 0; j <= N; j++) {
+      const phi = a0 + ((a1 - a0) * j) / N;
+      positions.push(Math.sin(phi) * r, y, Math.cos(phi) * r + HELM_ZC);
     }
   }
-  pos.needsUpdate = true;
+  for (let i = 0; i < rows.length - 1; i++) {
+    for (let j = 0; j < N; j++) {
+      const a = i * (N + 1) + j;
+      const b = a + 1;
+      const c = a + N + 1;
+      const d = c + 1;
+      indices.push(a, b, c, b, d, c);
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  return geo;
+}
+
+// Raised visor: a faceted pointed hood over the front of the skull. Its lower edge is a chevron
+// whose point hangs over the nose bridge (the brow point of the reference), the arms climb to the
+// temple hinges; the shell then sweeps up to a sharp apex riding just outside the skull.
+// The surface is ruled from the rim to the apex and carries a sharp keel plus two raised ribs per
+// side — the panels between them hold the breathing holes.
+const VISOR_HALF = 1.25;
+const VISOR_APEX_Y = 2.152;
+function visorRimY(u: number): number {
+  return 1.8 - 0.034 * Math.max(0, 1 - Math.abs(u)) ** 1.3;
+}
+function visorPoint(u: number, t: number): THREE.Vector3 {
+  const au = Math.abs(u);
+  const yRim = visorRimY(u);
+  const y = yRim + (VISOR_APEX_Y - yRim) * t;
+  const phi = u * VISOR_HALF * (1 - t) ** 0.8;
+  const base = helmRadiusAt(y) + 0.007;
+  const tent = (c: number, w: number) => Math.max(0, 1 - Math.abs(au - c) / w);
+  const fade = Math.min(1, Math.max(0, (t - 0.02) / 0.14)) * (1 - t * 0.55);
+  const bump = 0.06 * tent(0, 0.05) + 0.04 * tent(0.46, 0.055) + 0.03 * tent(0.82, 0.05);
+  // the brow point juts forward-down over the nose
+  const beak = 0.026 * Math.max(0, 1 - Math.abs(phi) / 0.55) ** 1.6 * (1 - t) ** 2;
+  const r = t >= 0.999 ? 0 : base * (1 + bump * fade) + beak;
+  return new THREE.Vector3(Math.sin(phi) * r, y, Math.cos(phi) * r + HELM_ZC);
+}
+function buildVisor() {
+  const NU = 48;
+  const NT = 22;
+  const positions: number[] = [];
+  const indices: number[] = [];
+  for (let i = 0; i <= NT; i++) {
+    const t = i / NT;
+    for (let j = 0; j <= NU; j++) {
+      const u = -1 + (2 * j) / NU;
+      const p = visorPoint(u, t);
+      positions.push(p.x, p.y, p.z);
+    }
+  }
+  for (let i = 0; i < NT; i++) {
+    for (let j = 0; j < NU; j++) {
+      const a = i * (NU + 1) + j;
+      const b = a + 1;
+      const c = a + NU + 1;
+      const d = c + 1;
+      indices.push(a, b, c, b, d, c);
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setIndex(indices);
   geo.computeVertexNormals();
 
   const edge = (pts: THREE.Vector3[], r: number) =>
-    new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 24, r, 6, false);
-  // rolled ridges: centre beak ridge, brow edge with its point, and both side edges
-  const central = VISOR_PROFILE.map(
-    ([r, y]) => new THREE.Vector3(0, y - (y === rimY ? visorDropAt(0) : 0), r + 0.004),
-  );
-  const brow: THREE.Vector3[] = [];
-  for (let k = 0; k <= 24; k++) {
-    const phi = -HALF + (k / 24) * HALF * 2;
-    brow.push(
-      new THREE.Vector3(
-        Math.sin(phi) * (rimR + 0.003),
-        rimY - visorDropAt(phi),
-        Math.cos(phi) * (rimR + 0.003),
-      ),
-    );
+    new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 28, r, 6, false);
+  // raised ribs running rim → apex along the ruled lines
+  const ribs: THREE.BufferGeometry[] = [];
+  for (const u0 of [-0.82, -0.46, 0, 0.46, 0.82]) {
+    const pts: THREE.Vector3[] = [];
+    for (let k = 0; k <= 14; k++) {
+      const t = 0.05 + (0.95 * k) / 14;
+      const p = visorPoint(u0, t);
+      const radial = 1 + 0.006 / Math.max(0.02, Math.hypot(p.x, p.z - HELM_ZC));
+      pts.push(new THREE.Vector3(p.x * radial, p.y, (p.z - HELM_ZC) * radial + HELM_ZC));
+    }
+    ribs.push(edge(pts, u0 === 0 ? 0.0062 : 0.0052));
   }
-  const sideEdges = [1, -1].map((s) =>
-    edge(
-      VISOR_PROFILE.map(
-        ([r, y]) =>
-          new THREE.Vector3(
-            Math.sin(s * HALF) * (r + 0.003),
-            y,
-            Math.cos(s * HALF) * (r + 0.003),
-          ),
-      ),
-      0.006,
-    ),
-  );
-  const edges = [edge(central, 0.0065), edge(brow, 0.0065), ...sideEdges];
+  // rolled chevron rim from hinge to hinge and the two side edges up to the apex
+  const rimPts: THREE.Vector3[] = [];
+  for (let k = 0; k <= 26; k++) {
+    const u = -1 + (2 * k) / 26;
+    const p = visorPoint(u, 0);
+    const radial = 1 + 0.005 / Math.max(0.02, Math.hypot(p.x, p.z - HELM_ZC));
+    rimPts.push(new THREE.Vector3(p.x * radial, p.y, (p.z - HELM_ZC) * radial + HELM_ZC));
+  }
+  ribs.push(edge(rimPts, 0.0086));
+  for (const s of [1, -1]) {
+    const pts: THREE.Vector3[] = [];
+    for (let k = 0; k <= 14; k++) {
+      const p = visorPoint(s, (0.97 * k) / 14);
+      pts.push(p);
+    }
+    ribs.push(edge(pts, 0.0062));
+  }
 
-  // breathing holes: 4 rows x 3 columns on each side of the beak ridge
+  // breathing holes: 4 rows x 4 columns on each upper front panel between the keel and the rib
   const holes: Array<[number, number, number]> = [];
-  for (const y of [1.95, 1.995, 2.04, 2.085]) {
-    const r = visorRadiusAt(y) + 0.003;
-    for (const phi of [0.34, 0.56, 0.78]) {
+  for (const u of [0.15, 0.24, 0.33, 0.42]) {
+    for (const t of [0.32, 0.44, 0.56, 0.68]) {
       for (const s of [1, -1]) {
-        holes.push([Math.sin(s * phi) * r, y, Math.cos(s * phi) * r]);
+        const p = visorPoint(s * u, t);
+        const radial = 1 + 0.002 / Math.max(0.02, Math.hypot(p.x, p.z - HELM_ZC));
+        holes.push([p.x * radial, p.y, (p.z - HELM_ZC) * radial + HELM_ZC]);
       }
     }
   }
-  return { geo, edges, holes };
+  return { geo, ribs, holes };
+}
+
+// Rolled steel rim framing the open face: down the left cheek, under the chin and back up the
+// right cheek to the temples.
+function buildFaceFrame(): THREE.TubeGeometry {
+  const side = (s: number) =>
+    [1.84, 1.8, 1.74, 1.67, 1.6, 1.555].map((y) => {
+      const phi = s * Math.min(0.92, faceOpenAt(y));
+      const r = helmRadiusAt(y) + 0.004;
+      return new THREE.Vector3(Math.sin(phi) * r, y, Math.cos(phi) * r + HELM_ZC);
+    });
+  const pts: THREE.Vector3[] = [];
+  pts.push(...side(-1));
+  pts.push(new THREE.Vector3(-0.082, 1.527, 0.168 + HELM_ZC));
+  pts.push(new THREE.Vector3(-0.04, 1.517, 0.18 + HELM_ZC));
+  pts.push(new THREE.Vector3(0, 1.514, 0.184 + HELM_ZC));
+  pts.push(new THREE.Vector3(0.04, 1.517, 0.18 + HELM_ZC));
+  pts.push(new THREE.Vector3(0.082, 1.527, 0.168 + HELM_ZC));
+  pts.push(...side(1).reverse());
+  return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 72, 0.0078, 8, false);
 }
 
 function TsarDais() {
@@ -1296,82 +1373,21 @@ function TsarDais() {
   }, []);
   useEffect(() => () => axeGeo.dispose(), [axeGeo]);
 
-  // royal bascinet: one smooth ogival skull lathed from rim to a tall point
-  const bascinetGeo = useMemo(() => {
-    return new THREE.LatheGeometry(
-      BASCINET_PROFILE.map(([x, y]) => new THREE.Vector2(x, y)),
-      44,
-    );
-  }, []);
-  useEffect(() => () => bascinetGeo.dispose(), [bascinetGeo]);
+  // pointed bascinet skull with the face cut-out, the raised visor and the rolled face rim
+  const skullGeo = useMemo(() => buildSkull(), []);
+  useEffect(() => () => skullGeo.dispose(), [skullGeo]);
 
-  // raised faceted hounskull visor on its temple hinges
   const visor = useMemo(() => buildVisor(), []);
   useEffect(
     () => () => {
       visor.geo.dispose();
-      visor.edges.forEach((g) => g.dispose());
+      visor.ribs.forEach((g) => g.dispose());
     },
     [visor],
   );
 
-  // flared lower skirt of the skull covering the back and sides of the head down to the jaw,
-  // cut away at the face so the cheeks and chin stay exposed inside its rim
-  const skirtGeo = useMemo(() => {
-    const profile: Array<[number, number]> = [
-      [0.197, 1.585],
-      [0.202, 1.64],
-      [0.206, 1.7],
-      [0.208, 1.755],
-      [0.209, 1.8],
-    ];
-    return new THREE.LatheGeometry(
-      profile.map(([x, y]) => new THREE.Vector2(x, y)),
-      40,
-      0.85,
-      Math.PI * 2 - 1.7,
-    );
-  }, []);
-  useEffect(() => () => skirtGeo.dispose(), [skirtGeo]);
-
-  // rolled steel edge framing the open face along both sides of the skirt cut-out
-  const faceEdgeGeos = useMemo(() => {
-    const profile: Array<[number, number]> = [
-      [0.2, 1.585],
-      [0.205, 1.64],
-      [0.209, 1.7],
-      [0.211, 1.755],
-      [0.212, 1.8],
-    ];
-    return [1, -1].map((side) => {
-      const phi = side * 0.85;
-      const pts = profile.map(
-        ([r, y]) => new THREE.Vector3(Math.sin(phi) * r, y, Math.cos(phi) * r),
-      );
-      return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 16, 0.007, 6, false);
-    });
-  }, []);
-  useEffect(() => () => faceEdgeGeos.forEach((g) => g.dispose()), [faceEdgeGeos]);
-
-  // mail aventail flaring from the helmet rim over the shoulders, open at the face
-  const aventailGeo = useMemo(() => {
-    const profile: Array<[number, number]> = [
-      [0.286, 1.44],
-      [0.272, 1.49],
-      [0.252, 1.54],
-      [0.234, 1.59],
-      [0.221, 1.64],
-      [0.212, 1.685],
-      [0.204, 1.715],
-    ];
-    return new THREE.LatheGeometry(
-      profile.map(([x, y]) => new THREE.Vector2(x, y)),
-      40,
-      0.85,
-      Math.PI * 2 - 1.7,
-    );
-  }, []);
-  useEffect(() => () => aventailGeo.dispose(), [aventailGeo]);
+  const faceFrameGeo = useMemo(() => buildFaceFrame(), []);
+  useEffect(() => () => faceFrameGeo.dispose(), [faceFrameGeo]);
 
   const mailTex = useMemo(() => getMailTexture(), []);
 
@@ -1905,66 +1921,67 @@ function TsarDais() {
             <meshStandardMaterial color="#544130" roughness={0.9} />
           </mesh>
         ))}
-        {/* royal hounskull-bascinet (Chivalry 2 reference): smooth ogival skull with a pointed
-            crown, open face framed by the steel skirt, raised faceted visor on temple hinges */}
-        <mesh geometry={bascinetGeo} position={[0, 0, -0.008]}>
+        {/* royal hounskull-bascinet (Chivalry 2 reference): pointed skull with a face cut-out,
+            raised ribbed visor on temple hinges, rolled face rim and a dark linen coif inside */}
+        <mesh position={[0, 1.7, 0.0]} scale={[0.186, 0.196, 0.165]}>
+          <sphereGeometry args={[1, 24, 18]} />
+          <meshStandardMaterial color="#211f24" roughness={0.95} />
+        </mesh>
+        <mesh geometry={skullGeo}>
           <meshPhysicalMaterial {...STEEL} side={THREE.DoubleSide} />
         </mesh>
-        <mesh geometry={skirtGeo} position={[0, 0, -0.008]}>
-          <meshPhysicalMaterial {...STEEL} side={THREE.DoubleSide} />
+        <mesh geometry={faceFrameGeo}>
+          <meshPhysicalMaterial {...STEEL_BRIGHT} />
         </mesh>
-        {faceEdgeGeos.map((g, i) => (
-          <mesh key={`face-edge-${i}`} geometry={g} position={[0, 0, -0.008]}>
+        {/* raised ribbed visor: chevron brow edge dipping over the nose, sharp apex */}
+        <mesh geometry={visor.geo}>
+          <meshPhysicalMaterial {...STEEL_BRIGHT} side={THREE.DoubleSide} />
+        </mesh>
+        {visor.ribs.map((g, i) => (
+          <mesh key={`visor-rib-${i}`} geometry={g}>
             <meshPhysicalMaterial {...STEEL_BRIGHT} />
           </mesh>
         ))}
-        {/* raised hounskull visor: beak pointing up and forward, brow point over the nose */}
-        <group position={[0, 1.79, 0.012]} rotation-x={0.09}>
-          <group position={[0, -1.79, -0.02]}>
-            <mesh geometry={visor.geo}>
-              <meshPhysicalMaterial {...STEEL_BRIGHT} side={THREE.DoubleSide} />
-            </mesh>
-            {visor.edges.map((g, i) => (
-              <mesh key={`visor-edge-${i}`} geometry={g}>
-                <meshPhysicalMaterial {...STEEL_BRIGHT} />
-              </mesh>
-            ))}
-            {visor.holes.map(([x, y, z], i) => (
-              <mesh key={`visor-hole-${i}`} position={[x, y, z]}>
-                <sphereGeometry args={[0.0072, 8, 6]} />
-                <meshStandardMaterial color="#1b2027" roughness={0.65} metalness={0.35} />
-              </mesh>
-            ))}
-          </group>
-        </group>
-        {/* visor hinges on the temples: brass rosette with a steel pin */}
-        {[1, -1].map((side) => (
-          <group key={`visor-hinge-${side}`}>
-            <mesh position={[side * 0.23, 1.79, 0.012]} rotation-z={Math.PI / 2}>
-              <cylinderGeometry args={[0.026, 0.026, 0.016, 18]} />
-              <meshPhysicalMaterial {...GOLD} />
-            </mesh>
-            <mesh position={[side * 0.242, 1.79, 0.012]}>
-              <sphereGeometry args={[0.013, 12, 10]} />
-              <meshPhysicalMaterial {...GOLD} />
-            </mesh>
-            <mesh position={[side * 0.254, 1.79, 0.012]} rotation-z={Math.PI / 2}>
-              <cylinderGeometry args={[0.006, 0.006, 0.008, 8]} />
-              <meshPhysicalMaterial {...STEEL_DARK} />
-            </mesh>
-          </group>
+        {visor.holes.map(([x, y, z], i) => (
+          <mesh key={`visor-hole-${i}`} position={[x, y, z]}>
+            <sphereGeometry args={[0.0062, 8, 6]} />
+            <meshStandardMaterial color="#1b2027" roughness={0.65} metalness={0.35} />
+          </mesh>
         ))}
-        {/* mail aventail draped from the rim over the shoulders, open at the face */}
-        <mesh geometry={aventailGeo} position={[0, 0, -0.008]}>
-          <meshStandardMaterial
-            map={mailTex}
-            bumpMap={mailTex}
-            bumpScale={0.012}
-            roughness={0.5}
-            metalness={0.35}
-            side={THREE.DoubleSide}
-          />
-        </mesh>
+        {[1, -1].map((side) => {
+          const p = visorPoint(side * 0.82, 0.55);
+          return (
+            <mesh key={`visor-rivet-${side}`} position={[p.x * 1.02, p.y, (p.z - HELM_ZC) * 1.02 + HELM_ZC]}>
+              <sphereGeometry args={[0.0075, 8, 6]} />
+              <meshPhysicalMaterial {...GOLD} />
+            </mesh>
+          );
+        })}
+        {/* visor hinges on the temples: brass rosette with a steel pin */}
+        {[1, -1].map((side) => {
+          const phi = side * VISOR_HALF;
+          const r = helmRadiusAt(1.8) + 0.002;
+          return (
+            <group
+              key={`visor-hinge-${side}`}
+              position={[Math.sin(phi) * r, 1.8, Math.cos(phi) * r + HELM_ZC]}
+              rotation-y={side * VISOR_HALF - Math.PI / 2}
+            >
+              <mesh position={[0.004, 0, 0]} rotation-z={-Math.PI / 2}>
+                <cylinderGeometry args={[0.026, 0.03, 0.016, 18]} />
+                <meshPhysicalMaterial {...GOLD} />
+              </mesh>
+              <mesh position={[0.016, 0, 0]}>
+                <sphereGeometry args={[0.013, 12, 10]} />
+                <meshPhysicalMaterial {...GOLD} />
+              </mesh>
+              <mesh position={[0.027, 0, 0]} rotation-z={-Math.PI / 2}>
+                <cylinderGeometry args={[0.006, 0.006, 0.012, 8]} />
+                <meshPhysicalMaterial {...STEEL_DARK} />
+              </mesh>
+            </group>
+          );
+        })}
         {/* mail collar closing the opening under the beard */}
         <mesh position={[0, 1.4, -0.008]}>
           <cylinderGeometry args={[0.197, 0.224, 0.1, 18, 1, true, -0.52, 1.04]} />
