@@ -1093,6 +1093,111 @@ function Limb({
   );
 }
 
+function roundedRectShape(w: number, h: number, r: number): THREE.Shape {
+  const s = new THREE.Shape();
+  const x = -w / 2;
+  const y = -h / 2;
+  s.moveTo(x + r, y);
+  s.lineTo(x + w - r, y);
+  s.quadraticCurveTo(x + w, y, x + w, y + r);
+  s.lineTo(x + w, y + h - r);
+  s.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  s.lineTo(x + r, y + h);
+  s.quadraticCurveTo(x, y + h, x, y + h - r);
+  s.lineTo(x, y + r);
+  s.quadraticCurveTo(x, y, x + r, y);
+  return s;
+}
+
+function roundedFrameShape(
+  w: number,
+  h: number,
+  r: number,
+  iw: number,
+  ih: number,
+  ir: number,
+): THREE.Shape {
+  const s = roundedRectShape(w, h, r);
+  const hole = new THREE.Path();
+  const x = -iw / 2;
+  const y = -ih / 2;
+  hole.moveTo(x + ir, y);
+  hole.lineTo(x + iw - ir, y);
+  hole.quadraticCurveTo(x + iw, y, x + iw, y + ir);
+  hole.lineTo(x + iw, y + ih - ir);
+  hole.quadraticCurveTo(x + iw, y + ih, x + iw - ir, y + ih);
+  hole.lineTo(x + ir, y + ih);
+  hole.quadraticCurveTo(x, y + ih, x, y + ih - ir);
+  hole.lineTo(x, y + ir);
+  hole.quadraticCurveTo(x, y, x + ir, y);
+  s.holes.push(hole);
+  return s;
+}
+
+function extrudeRelief(shape: THREE.Shape, depth: number, bevel = 0.0026): THREE.ExtrudeGeometry {
+  return new THREE.ExtrudeGeometry(shape, {
+    depth,
+    bevelEnabled: true,
+    bevelThickness: bevel,
+    bevelSize: bevel,
+    bevelSegments: 2,
+    curveSegments: 10,
+  });
+}
+
+/** Leaf-shaped heraldic crown point: base w wide at y=0, tip at y=h. */
+function crownPointShape(w: number, h: number): THREE.Shape {
+  const s = new THREE.Shape();
+  const b = w / 2;
+  s.moveTo(-b, 0);
+  s.bezierCurveTo(-b * 1.55, h * 0.32, -b * 1.0, h * 0.76, 0, h);
+  s.bezierCurveTo(b * 1.0, h * 0.76, b * 1.55, h * 0.32, b, 0);
+  s.closePath();
+  return s;
+}
+
+/** Cross pattée: four arms flaring to flat ends with concave sides. */
+function crossPateeShape(arm: number, flare: number, base: number): THREE.Shape {
+  const s = new THREE.Shape();
+  const e = flare * 0.22;
+  const rot = (x: number, y: number, k: number): [number, number] => {
+    const q = ((k % 4) + 4) % 4;
+    return q === 0 ? [x, y] : q === 1 ? [-y, x] : q === 2 ? [-x, -y] : [y, -x];
+  };
+  // one arm in +X: [point, optional control point of the quadratic into it]
+  const armPts: Array<{ p: [number, number]; c?: [number, number] }> = [
+    { p: [base, base] },
+    { p: [arm - e, flare], c: [base + (arm - e - base) * 0.34, base + (flare - base) * 0.18] },
+    { p: [arm, flare - e], c: [arm, flare] },
+    { p: [arm, -(flare - e)] },
+    { p: [arm - e, -flare], c: [arm, -flare] },
+    { p: [base, -base], c: [base + (arm - e - base) * 0.34, -(base + (flare - base) * 0.18)] },
+  ];
+  for (let k = 0; k < 4; k++) {
+    armPts.forEach((pt, i) => {
+      const [px, py] = rot(pt.p[0], pt.p[1], -k);
+      if (k === 0 && i === 0) s.moveTo(px, py);
+      else if (pt.c) {
+        const [cx, cy] = rot(pt.c[0], pt.c[1], -k);
+        s.quadraticCurveTo(cx, cy, px, py);
+      } else s.lineTo(px, py);
+    });
+  }
+  s.closePath();
+  return s;
+}
+
+const CROWN_GOLD = {
+  color: '#f5c64a',
+  metalness: 0.9,
+  roughness: 0.22,
+  emissive: '#6b3f07',
+  emissiveIntensity: 0.22,
+  clearcoat: 0.5,
+  clearcoatRoughness: 0.25,
+} as const;
+
+/** Gilt heraldic crown: beveled band, five leaf points with pearls, three cabochon rubies. */
 function CrownEmblem({
   position,
   scale = 1,
@@ -1102,101 +1207,190 @@ function CrownEmblem({
   scale?: number;
   rotationZ?: number;
 }) {
-  const GOLD = {
-    color: '#f3c44f',
-    metalness: 0.86,
-    roughness: 0.24,
-    emissive: '#6b3f07',
-    emissiveIntensity: 0.28,
-  } as const;
-  const points = [
-    { x: -0.074, h: 0.042, w: 0.022 },
-    { x: -0.038, h: 0.064, w: 0.026 },
-    { x: 0.0, h: 0.088, w: 0.03 },
-    { x: 0.038, h: 0.064, w: 0.026 },
-    { x: 0.074, h: 0.042, w: 0.022 },
-  ];
+  const parts = useMemo(() => {
+    const band = extrudeRelief(roundedRectShape(0.176, 0.036, 0.008), 0.011);
+    band.translate(0, 0.018, 0);
+    const points: Array<[number, number, number]> = [
+      [-0.068, 0.034, 0.032],
+      [-0.034, 0.052, 0.052],
+      [0, 0.072, 0.068],
+      [0.034, 0.052, 0.052],
+      [0.068, 0.034, 0.032],
+    ];
+    const spikes = points.map(([x, y, h]) => {
+      const g = extrudeRelief(crownPointShape(0.03, h), 0.008, 0.0022);
+      g.translate(x, y, 0);
+      return g;
+    });
+    return { band, points, spikes };
+  }, []);
+  useEffect(
+    () => () => {
+      parts.band.dispose();
+      parts.spikes.forEach((g) => g.dispose());
+    },
+    [parts],
+  );
   return (
     <group position={position} scale={scale} rotation-z={rotationZ}>
-      <mesh>
-        <boxGeometry args={[0.17, 0.042, 0.03]} />
-        <meshPhysicalMaterial {...GOLD} />
+      <mesh geometry={parts.band}>
+        <meshPhysicalMaterial {...CROWN_GOLD} />
       </mesh>
-      <mesh position={[0, -0.018, 0.002]}>
-        <boxGeometry args={[0.185, 0.02, 0.036]} />
-        <meshPhysicalMaterial {...GOLD} />
-      </mesh>
-      {points.map((pt, i) => (
-        <group key={i}>
-          <mesh position={[pt.x, 0.018 + pt.h, 0]} scale={[pt.w, pt.h, 0.012]}>
-            <octahedronGeometry args={[1, 0]} />
-            <meshPhysicalMaterial {...GOLD} />
+      {parts.spikes.map((g, i) => (
+        <mesh key={`spike-${i}`} geometry={g}>
+          <meshPhysicalMaterial {...CROWN_GOLD} />
+        </mesh>
+      ))}
+      {parts.points.map(([x, y, h], i) => (
+        <mesh key={`pearl-${i}`} position={[x, y + h + 0.006, 0.006]}>
+          <sphereGeometry args={[i === 2 ? 0.0115 : 0.0095, 14, 10]} />
+          <meshPhysicalMaterial {...CROWN_GOLD} />
+        </mesh>
+      ))}
+      {[-0.054, 0, 0.054].map((x, i) => (
+        <group key={`gem-${i}`} position={[x, 0.018, 0]}>
+          <mesh position={[0, 0, 0.016]} scale={[1, 1, 0.6]}>
+            <sphereGeometry args={[i === 1 ? 0.013 : 0.011, 14, 10]} />
+            <meshPhysicalMaterial {...CROWN_GOLD} />
           </mesh>
-          <mesh position={[pt.x, 0.018 + pt.h * 2 + 0.012, 0]}>
-            <sphereGeometry args={[0.011, 8, 8]} />
-            <meshPhysicalMaterial {...GOLD} />
+          <mesh position={[0, 0, 0.0195]} scale={[1, 1, 0.62]}>
+            <sphereGeometry args={[i === 1 ? 0.0096 : 0.0082, 14, 10]} />
+            <meshPhysicalMaterial
+              color="#c01f33"
+              roughness={0.18}
+              metalness={0.15}
+              clearcoat={0.8}
+              clearcoatRoughness={0.12}
+              emissive="#3a0610"
+              emissiveIntensity={0.5}
+            />
           </mesh>
         </group>
-      ))}
-      {[-0.05, 0, 0.05].map((x, i) => (
-        <mesh key={i} position={[x, 0.0, 0.018]}>
-          <sphereGeometry args={[i === 1 ? 0.017 : 0.013, 10, 8]} />
-          <meshStandardMaterial color="#b51f2e" roughness={0.25} metalness={0.2} />
-        </mesh>
       ))}
     </group>
   );
 }
 
+const CROSS_SILVER = {
+  color: '#e8edf4',
+  metalness: 0.72,
+  roughness: 0.28,
+  clearcoat: 0.4,
+  clearcoatRoughness: 0.2,
+} as const;
+
+/** Silver cross pattée with a gold border, the royal badge at the collar. */
+function CrossEmblem({
+  position,
+  scale = 1,
+}: {
+  position: [number, number, number];
+  scale?: number;
+}) {
+  const geos = useMemo(() => {
+    const silver = extrudeRelief(crossPateeShape(0.09, 0.058, 0.02), 0.01, 0.0024);
+    const gold = extrudeRelief(crossPateeShape(0.099, 0.065, 0.022), 0.008, 0.0022);
+    return { silver, gold };
+  }, []);
+  useEffect(
+    () => () => {
+      geos.silver.dispose();
+      geos.gold.dispose();
+    },
+    [geos],
+  );
+  return (
+    <group position={position} scale={scale}>
+      <mesh geometry={geos.gold} position={[0, 0, -0.003]}>
+        <meshPhysicalMaterial {...CROWN_GOLD} />
+      </mesh>
+      <mesh geometry={geos.silver}>
+        <meshPhysicalMaterial {...CROSS_SILVER} />
+      </mesh>
+    </group>
+  );
+}
+
 // The king's helm from the Chivalry 2 reference: a pointed hounskull bascinet with the visor
-// raised. Outer silhouette (radius, height) digitised from the screenshots: narrow jaw, widest
-// at the temples/brow, then a long convex ogive up to a sharp point at 2.13.
+// raised. Profile (radius, height) digitised from the screenshots: narrow jaw, widest at the
+// temples/brow, then a smooth convex ogive up to a sharp point at 2.152. Monotone cubic Hermite
+// interpolation keeps the silhouette free of polygonal kinks.
 const HELM_ZC = -0.01;
 const HELM_PROFILE: Array<[number, number]> = [
   [0.186, 1.5],
-  [0.19, 1.55],
-  [0.197, 1.6],
-  [0.203, 1.66],
-  [0.207, 1.71],
-  [0.209, 1.766],
-  [0.204, 1.8],
-  [0.194, 1.82],
-  [0.173, 1.875],
-  [0.146, 1.929],
-  [0.112, 1.984],
-  [0.071, 2.038],
-  [0.033, 2.093],
-  [0.0, 2.13],
+  [0.192, 1.56],
+  [0.199, 1.63],
+  [0.205, 1.7],
+  [0.2085, 1.745],
+  [0.209, 1.77],
+  [0.2078, 1.8],
+  [0.203, 1.845],
+  [0.194, 1.9],
+  [0.18, 1.955],
+  [0.161, 2.008],
+  [0.137, 2.055],
+  [0.108, 2.095],
+  [0.072, 2.126],
+  [0.036, 2.144],
+  [0.0, 2.152],
 ];
+function hermiteSlopes(p: Array<[number, number]>): number[] {
+  const n = p.length;
+  const d: number[] = [];
+  for (let i = 0; i < n - 1; i++) d.push((p[i + 1][0] - p[i][0]) / (p[i + 1][1] - p[i][1]));
+  const m = new Array<number>(n).fill(0);
+  m[0] = d[0];
+  m[n - 1] = d[n - 2];
+  for (let i = 1; i < n - 1; i++) {
+    if (d[i - 1] * d[i] <= 0) m[i] = 0;
+    else {
+      const h0 = p[i][1] - p[i - 1][1];
+      const h1 = p[i + 1][1] - p[i][1];
+      const w1 = 2 * h1 + h0;
+      const w2 = h1 + 2 * h0;
+      m[i] = (w1 + w2) / (w1 / d[i - 1] + w2 / d[i]);
+    }
+  }
+  return m;
+}
+const HELM_SLOPES = hermiteSlopes(HELM_PROFILE);
 function helmRadiusAt(y: number): number {
   const p = HELM_PROFILE;
   if (y <= p[0][1]) return p[0][0];
-  for (let i = 1; i < p.length; i++) {
-    if (y <= p[i][1]) {
-      const t = (y - p[i - 1][1]) / (p[i][1] - p[i - 1][1]);
-      return p[i - 1][0] + (p[i][0] - p[i - 1][0]) * t;
-    }
-  }
-  return 0;
+  if (y >= p[p.length - 1][1]) return 0;
+  let i = 1;
+  while (i < p.length - 1 && y > p[i][1]) i++;
+  const y0 = p[i - 1][1];
+  const y1 = p[i][1];
+  const h = y1 - y0;
+  const t = (y - y0) / h;
+  const t2 = t * t;
+  const t3 = t2 * t;
+  return (
+    (2 * t3 - 3 * t2 + 1) * p[i - 1][0] +
+    (t3 - 2 * t2 + t) * h * HELM_SLOPES[i - 1] +
+    (-2 * t3 + 3 * t2) * p[i][0] +
+    (t3 - t2) * h * HELM_SLOPES[i]
+  );
 }
 // half-angle of the face opening cut out of the skull: widest at the brow, pinching in at the jaw
 function faceOpenAt(y: number): number {
   const t = Math.min(1, Math.max(0, (y - 1.5) / 0.3));
-  return 0.63 + 0.27 * t ** 0.8;
+  return 0.62 + 0.16 * t ** 0.85;
 }
 
 // Skull: one lathe-like shell around the head with a face cut-out below the brow and a pointed
 // crown that runs just inside the raised visor.
 function buildSkull(): THREE.BufferGeometry {
-  const N = 64;
+  const N = 72;
   const rows: Array<{ y: number; r: number; open: number }> = [];
-  for (let i = 0; i <= 12; i++) {
-    const y = 1.5 + ((1.8 - 1.5) * i) / 12;
+  for (let i = 0; i <= 16; i++) {
+    const y = 1.5 + ((1.8 - 1.5) * i) / 16;
     rows.push({ y, r: helmRadiusAt(y), open: faceOpenAt(y) });
   }
-  for (let i = 1; i <= 18; i++) {
-    const y = 1.8 + ((2.125 - 1.8) * i) / 18;
-    rows.push({ y, r: Math.max(0, helmRadiusAt(y) - 0.007), open: 0 });
+  for (let i = 1; i <= 32; i++) {
+    const y = 1.8 + ((2.15 - 1.8) * i) / 32;
+    rows.push({ y, r: Math.max(0.0004, helmRadiusAt(y) - 0.007), open: 0 });
   }
   const positions: number[] = [];
   const indices: number[] = [];
@@ -1225,33 +1419,38 @@ function buildSkull(): THREE.BufferGeometry {
   return geo;
 }
 
-// Raised visor: a faceted pointed hood over the front of the skull. Its lower edge is a chevron
-// whose point hangs over the nose bridge (the brow point of the reference), the arms climb to the
-// temple hinges; the shell then sweeps up to a sharp apex riding just outside the skull.
-// The surface is ruled from the rim to the apex and carries a sharp keel plus two raised ribs per
-// side — the panels between them hold the breathing holes.
-const VISOR_HALF = 1.25;
-const VISOR_APEX_Y = 2.152;
+// Raised visor: a pointed hood lying on the front of the skull. Its lower edge is a chevron whose
+// point hangs over the nose bridge, the arms climb to the temple hinges; the shell then sweeps up
+// the dome to a peak just below the skull point. A sharp keel and two raised ribs per side run
+// rim → peak; the panels between them hold the breathing holes.
+const VISOR_HALF = 1.22;
+const VISOR_APEX_Y = 2.1;
 function visorRimY(u: number): number {
-  return 1.8 - 0.034 * Math.max(0, 1 - Math.abs(u)) ** 1.3;
+  return 1.806 - 0.042 * Math.max(0, 1 - Math.abs(u)) ** 1.6;
 }
 function visorPoint(u: number, t: number): THREE.Vector3 {
   const au = Math.abs(u);
   const yRim = visorRimY(u);
   const y = yRim + (VISOR_APEX_Y - yRim) * t;
-  const phi = u * VISOR_HALF * (1 - t) ** 0.8;
-  const base = helmRadiusAt(y) + 0.007;
+  const phi = u * VISOR_HALF * (1 - t) ** 0.85;
+  const base = helmRadiusAt(y) + 0.008;
   const tent = (c: number, w: number) => Math.max(0, 1 - Math.abs(au - c) / w);
-  const fade = Math.min(1, Math.max(0, (t - 0.02) / 0.14)) * (1 - t * 0.55);
-  const bump = 0.06 * tent(0, 0.05) + 0.04 * tent(0.46, 0.055) + 0.03 * tent(0.82, 0.05);
+  const fade =
+    Math.min(1, Math.max(0, (t - 0.02) / 0.12)) * Math.min(1, Math.max(0, (1 - t) / 0.2));
+  const bump = 0.055 * tent(0, 0.05) + 0.036 * tent(0.46, 0.05) + 0.026 * tent(0.84, 0.045);
   // the brow point juts forward-down over the nose
-  const beak = 0.026 * Math.max(0, 1 - Math.abs(phi) / 0.55) ** 1.6 * (1 - t) ** 2;
-  const r = t >= 0.999 ? 0 : base * (1 + bump * fade) + beak;
+  const beak = 0.018 * Math.max(0, 1 - Math.abs(phi) / 0.5) ** 1.6 * (1 - t) ** 2.5;
+  const r = base * (1 + bump * fade) + beak;
   return new THREE.Vector3(Math.sin(phi) * r, y, Math.cos(phi) * r + HELM_ZC);
 }
+function visorLifted(u: number, t: number, lift: number): THREE.Vector3 {
+  const p = visorPoint(u, t);
+  const radial = 1 + lift / Math.max(0.02, Math.hypot(p.x, p.z - HELM_ZC));
+  return new THREE.Vector3(p.x * radial, p.y, (p.z - HELM_ZC) * radial + HELM_ZC);
+}
 function buildVisor() {
-  const NU = 48;
-  const NT = 22;
+  const NU = 56;
+  const NT = 26;
   const positions: number[] = [];
   const indices: number[] = [];
   for (let i = 0; i <= NT; i++) {
@@ -1277,69 +1476,58 @@ function buildVisor() {
   geo.computeVertexNormals();
 
   const edge = (pts: THREE.Vector3[], r: number) =>
-    new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 28, r, 6, false);
-  // raised ribs running rim → apex along the ruled lines
+    new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 30, r, 6, false);
+  // raised ribs running rim → peak along the ruled lines
   const ribs: THREE.BufferGeometry[] = [];
-  for (const u0 of [-0.82, -0.46, 0, 0.46, 0.82]) {
+  for (const u0 of [-0.84, -0.46, 0, 0.46, 0.84]) {
     const pts: THREE.Vector3[] = [];
-    for (let k = 0; k <= 14; k++) {
-      const t = 0.05 + (0.95 * k) / 14;
-      const p = visorPoint(u0, t);
-      const radial = 1 + 0.006 / Math.max(0.02, Math.hypot(p.x, p.z - HELM_ZC));
-      pts.push(new THREE.Vector3(p.x * radial, p.y, (p.z - HELM_ZC) * radial + HELM_ZC));
+    for (let k = 0; k <= 16; k++) {
+      pts.push(visorLifted(u0, 0.02 + (0.95 * k) / 16, u0 === 0 ? 0.007 : 0.0056));
     }
-    ribs.push(edge(pts, u0 === 0 ? 0.0062 : 0.0052));
+    ribs.push(edge(pts, u0 === 0 ? 0.006 : Math.abs(u0) < 0.6 ? 0.0048 : 0.0044));
   }
-  // rolled chevron rim from hinge to hinge and the two side edges up to the apex
+  // rolled chevron rim from hinge to hinge and the two side edges up to the peak
   const rimPts: THREE.Vector3[] = [];
-  for (let k = 0; k <= 26; k++) {
-    const u = -1 + (2 * k) / 26;
-    const p = visorPoint(u, 0);
-    const radial = 1 + 0.005 / Math.max(0.02, Math.hypot(p.x, p.z - HELM_ZC));
-    rimPts.push(new THREE.Vector3(p.x * radial, p.y, (p.z - HELM_ZC) * radial + HELM_ZC));
-  }
-  ribs.push(edge(rimPts, 0.0086));
+  for (let k = 0; k <= 32; k++) rimPts.push(visorLifted(-1 + (2 * k) / 32, 0, 0.005));
+  ribs.push(edge(rimPts, 0.0088));
   for (const s of [1, -1]) {
     const pts: THREE.Vector3[] = [];
-    for (let k = 0; k <= 14; k++) {
-      const p = visorPoint(s, (0.97 * k) / 14);
-      pts.push(p);
-    }
-    ribs.push(edge(pts, 0.0062));
+    for (let k = 0; k <= 16; k++) pts.push(visorLifted(s, (0.96 * k) / 16, 0.002));
+    ribs.push(edge(pts, 0.0058));
   }
 
-  // breathing holes: 4 rows x 4 columns on each upper front panel between the keel and the rib
+  // rivets holding the brow rim
+  const rivets: Array<[number, number, number]> = [-0.72, -0.36, 0, 0.36, 0.72].map((u) => {
+    const p = visorLifted(u, 0.045, 0.0125);
+    return [p.x, p.y, p.z] as [number, number, number];
+  });
+
+  // breathing holes: 4 rows x 5 columns per side, on both panels beside the keel
   const holes: Array<[number, number, number]> = [];
-  for (const u of [0.15, 0.24, 0.33, 0.42]) {
-    for (const t of [0.32, 0.44, 0.56, 0.68]) {
+  for (const u of [0.14, 0.26, 0.38, 0.58, 0.7]) {
+    for (const t of [0.26, 0.4, 0.54, 0.68]) {
       for (const s of [1, -1]) {
-        const p = visorPoint(s * u, t);
-        const radial = 1 + 0.002 / Math.max(0.02, Math.hypot(p.x, p.z - HELM_ZC));
-        holes.push([p.x * radial, p.y, (p.z - HELM_ZC) * radial + HELM_ZC]);
+        const p = visorLifted(s * u, t, 0.0008);
+        holes.push([p.x, p.y, p.z]);
       }
     }
   }
-  return { geo, ribs, holes };
+  return { geo, ribs, holes, rivets };
 }
 
-// Rolled steel rim framing the open face: down the left cheek, under the chin and back up the
+// Rolled steel rim framing the open face: up the left cheek, under the chin and back up the
 // right cheek to the temples.
 function buildFaceFrame(): THREE.TubeGeometry {
-  const side = (s: number) =>
-    [1.84, 1.8, 1.74, 1.67, 1.6, 1.555].map((y) => {
-      const phi = s * Math.min(0.92, faceOpenAt(y));
-      const r = helmRadiusAt(y) + 0.004;
-      return new THREE.Vector3(Math.sin(phi) * r, y, Math.cos(phi) * r + HELM_ZC);
-    });
+  const rimPoint = (phi: number, y: number) => {
+    const r = helmRadiusAt(y) + 0.003;
+    return new THREE.Vector3(Math.sin(phi) * r, y, Math.cos(phi) * r + HELM_ZC);
+  };
   const pts: THREE.Vector3[] = [];
-  pts.push(...side(-1));
-  pts.push(new THREE.Vector3(-0.082, 1.527, 0.168 + HELM_ZC));
-  pts.push(new THREE.Vector3(-0.04, 1.517, 0.18 + HELM_ZC));
-  pts.push(new THREE.Vector3(0, 1.514, 0.184 + HELM_ZC));
-  pts.push(new THREE.Vector3(0.04, 1.517, 0.18 + HELM_ZC));
-  pts.push(new THREE.Vector3(0.082, 1.527, 0.168 + HELM_ZC));
-  pts.push(...side(1).reverse());
-  return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 72, 0.0078, 8, false);
+  const sideYs = [1.83, 1.8, 1.74, 1.67, 1.6, 1.555, 1.52, 1.5];
+  for (const y of sideYs) pts.push(rimPoint(-Math.min(0.8, faceOpenAt(y)), y));
+  for (const phi of [-0.45, -0.3, -0.15, 0, 0.15, 0.3, 0.45]) pts.push(rimPoint(phi, 1.5));
+  for (const y of [...sideYs].reverse()) pts.push(rimPoint(Math.min(0.8, faceOpenAt(y)), y));
+  return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 96, 0.0072, 8, false);
 }
 
 function TsarDais() {
@@ -1388,6 +1576,13 @@ function TsarDais() {
 
   const faceFrameGeo = useMemo(() => buildFaceFrame(), []);
   useEffect(() => () => faceFrameGeo.dispose(), [faceFrameGeo]);
+
+  // bevelled gold buckle frame on the belt over the tabard
+  const buckleGeo = useMemo(
+    () => extrudeRelief(roundedFrameShape(0.115, 0.1, 0.022, 0.07, 0.056, 0.014), 0.014, 0.0024),
+    [],
+  );
+  useEffect(() => () => buckleGeo.dispose(), [buckleGeo]);
 
   const mailTex = useMemo(() => getMailTexture(), []);
 
@@ -1603,12 +1798,12 @@ function TsarDais() {
           </mesh>
         </group>
 
-        {/* cuirass */}
-        <mesh position={[0, 1.23, -0.05]}>
-          <cylinderGeometry args={[0.255, 0.3, 0.58, 22]} />
+        {/* cuirass (kept behind the tabard face so it never pokes through the cloth) */}
+        <mesh position={[0, 1.23, -0.07]}>
+          <cylinderGeometry args={[0.24, 0.284, 0.58, 24]} />
           <meshPhysicalMaterial {...STEEL} />
         </mesh>
-        <mesh position={[0, 1.42, -0.03]} scale={[1.12, 0.72, 0.9]}>
+        <mesh position={[0, 1.42, -0.05]} scale={[1.12, 0.72, 0.86]}>
           <sphereGeometry args={[0.27, 22, 18]} />
           <meshPhysicalMaterial {...STEEL} />
         </mesh>
@@ -1616,39 +1811,35 @@ function TsarDais() {
           <torusGeometry args={[0.155, 0.04, 10, 28]} />
           <meshPhysicalMaterial {...STEEL_DARK} />
         </mesh>
-        {/* gold chain of office */}
-        <mesh position={[0, 1.4, 0.2]} rotation-z={0.02}>
-          <torusGeometry args={[0.17, 0.022, 8, 24, Math.PI]} />
-          <meshPhysicalMaterial {...GOLD} />
-        </mesh>
-        {/* leather belt + gold buckle */}
+        {/* leather belt over the tabard + bevelled gold buckle */}
         <mesh position={[0, 0.94, -0.04]}>
           <cylinderGeometry args={[0.305, 0.315, 0.1, 22]} />
           <meshStandardMaterial {...LEATHER} />
         </mesh>
-        <mesh position={[0, 0.94, 0.265]}>
-          <boxGeometry args={[0.11, 0.11, 0.05]} />
+        <mesh position={[0, 0.94, 0.263]}>
+          <boxGeometry args={[0.36, 0.095, 0.024]} />
+          <meshStandardMaterial {...LEATHER} />
+        </mesh>
+        <mesh geometry={buckleGeo} position={[0, 0.94, 0.278]}>
           <meshPhysicalMaterial {...GOLD} />
         </mesh>
-        {/* red tabard with gold trim and golden sun */}
-        <mesh position={[0, 1.22, 0.195]}>
-          <boxGeometry args={[0.35, 0.64, 0.05]} />
+        <mesh position={[0.012, 0.94, 0.299]} rotation-z={-0.06}>
+          <boxGeometry args={[0.062, 0.012, 0.012]} />
+          <meshPhysicalMaterial {...GOLD} />
+        </mesh>
+        {/* red tabard with gold trim, the golden crown and the silver cross at the collar */}
+        <mesh position={[0, 1.22, 0.235]}>
+          <boxGeometry args={[0.35, 0.64, 0.04]} />
           <meshStandardMaterial {...RED} />
         </mesh>
         {[-0.16, 0.16].map((x) => (
-          <mesh key={x} position={[x, 1.22, 0.223]}>
+          <mesh key={x} position={[x, 1.22, 0.258]}>
             <boxGeometry args={[0.025, 0.64, 0.03]} />
             <meshPhysicalMaterial {...GOLD} />
           </mesh>
         ))}
-        <CrownEmblem position={[0, 1.16, 0.228]} scale={0.95} />
-        {/* silver embroidered V-trim on the tabard neckline */}
-        {[-1, 1].map((side) => (
-          <mesh key={side} position={[side * 0.085, 1.44, 0.225]} rotation-z={side * 0.62}>
-            <boxGeometry args={[0.026, 0.2, 0.026]} />
-            <meshPhysicalMaterial color="#dce4ed" metalness={0.65} roughness={0.32} />
-          </mesh>
-        ))}
+        <CrownEmblem position={[0, 1.13, 0.257]} scale={1} />
+        <CrossEmblem position={[0, 1.465, 0.259]} scale={0.9} />
 
         {/* pauldrons */}
         {[-0.36, 0.36].map((x) => (
@@ -1776,7 +1967,7 @@ function TsarDais() {
           </mesh>
         </group>
 
-                {/* mail coif, weathered face, pointed bascinet with gold royal crown (reference) */}
+        {/* mail coif, weathered face, hounskull bascinet with raised visor (Chivalry 2 reference) */}
         <mesh position={[0, 1.55, -0.035]}>
           <cylinderGeometry args={[0.135, 0.19, 0.24, 24]} />
           <meshStandardMaterial
@@ -1944,27 +2135,24 @@ function TsarDais() {
         ))}
         {visor.holes.map(([x, y, z], i) => (
           <mesh key={`visor-hole-${i}`} position={[x, y, z]}>
-            <sphereGeometry args={[0.0062, 8, 6]} />
-            <meshStandardMaterial color="#1b2027" roughness={0.65} metalness={0.35} />
+            <sphereGeometry args={[0.0038, 8, 6]} />
+            <meshStandardMaterial color="#141920" roughness={0.72} metalness={0.3} />
           </mesh>
         ))}
-        {[1, -1].map((side) => {
-          const p = visorPoint(side * 0.82, 0.55);
-          return (
-            <mesh key={`visor-rivet-${side}`} position={[p.x * 1.02, p.y, (p.z - HELM_ZC) * 1.02 + HELM_ZC]}>
-              <sphereGeometry args={[0.0075, 8, 6]} />
-              <meshPhysicalMaterial {...GOLD} />
-            </mesh>
-          );
-        })}
+        {visor.rivets.map(([x, y, z], i) => (
+          <mesh key={`visor-rivet-${i}`} position={[x, y, z]}>
+            <sphereGeometry args={[0.0046, 10, 8]} />
+            <meshPhysicalMaterial {...GOLD} />
+          </mesh>
+        ))}
         {/* visor hinges on the temples: brass rosette with a steel pin */}
         {[1, -1].map((side) => {
           const phi = side * VISOR_HALF;
-          const r = helmRadiusAt(1.8) + 0.002;
+          const r = helmRadiusAt(visorRimY(1)) + 0.011;
           return (
             <group
               key={`visor-hinge-${side}`}
-              position={[Math.sin(phi) * r, 1.8, Math.cos(phi) * r + HELM_ZC]}
+              position={[Math.sin(phi) * r, visorRimY(1), Math.cos(phi) * r + HELM_ZC]}
               rotation-y={side * VISOR_HALF - Math.PI / 2}
             >
               <mesh position={[0.004, 0, 0]} rotation-z={-Math.PI / 2}>
