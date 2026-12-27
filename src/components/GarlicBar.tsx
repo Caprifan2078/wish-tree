@@ -892,7 +892,7 @@ function drawPoster(ctx: CanvasRenderingContext2D, w: number, h: number) {
   ctx.fillStyle = '#d8c08a';
   ctx.font = `700 ${Math.round(w * 0.075)}px Georgia, "Times New Roman", serif`;
   ctx.textAlign = 'center';
-  ctx.fillText('ГОБЛИНСКИЙ ПУНШ', w / 2, h - 38);
+  ctx.fillText('ГОБЛИНСКИЙ ПУНШЪ', w / 2, h - 38);
   ctx.fillStyle = 'rgba(255,220,160,0.5)';
   ctx.fillRect(w * 0.25, h - 28, w * 0.5, 3);
 }
@@ -2891,7 +2891,7 @@ function nDrawPunch(
     }
   };
   row('ГОБЛИНСКИЙ', 112, 152, 950);
-  row('ПУНШ', 292, 188, 640);
+  row('ПУНШЪ', 292, 188, 800);
 }
 
 function nDrawBanner(ctx: CanvasRenderingContext2D, w: number, h: number, kind: 'blue' | 'red') {
@@ -2953,7 +2953,7 @@ function nDrawBanner(ctx: CanvasRenderingContext2D, w: number, h: number, kind: 
     ctx.fillText(text, w / 2, y);
   };
   fitLine(navy ? 'GOBLINNES' : 'ГОБЛИНСКИЙ', '800', Math.round(w * (navy ? 0.145 : 0.12)), h * 0.66, '#f0e6cf');
-  fitLine(navy ? 'Goblin Punch' : 'ПУНШ', 'italic 700', Math.round(w * 0.125), h * 0.76, '#cc4a30');
+  fitLine(navy ? 'Goblin Punch' : 'ПУНШЪ', 'italic 700', Math.round(w * 0.125), h * 0.76, '#cc4a30');
   ctx.fillStyle = trim;
   ctx.fillRect(26, h - 72, w - 52, 4);
 }
@@ -3425,7 +3425,7 @@ function nDrawMenu(ctx: CanvasRenderingContext2D, w: number, h: number) {
   ctx.fillStyle = 'rgba(233,226,204,0.6)';
   ctx.font = `italic 600 ${Math.round(w * 0.085)}px Georgia, "Times New Roman", serif`;
   ctx.textAlign = 'center';
-  ctx.fillText('Гоблинский Пунш', w / 2, h * 0.92);
+  ctx.fillText('Гоблинский Пуншъ', w / 2, h * 0.92);
 }
 
 /* ---------------------------- helpers ----------------------------- */
@@ -3949,8 +3949,8 @@ function NPubShellV2() {
           <meshBasicMaterial color="#ffe27a" toneMapped={false} />
         </mesh>
       ))}
-      {/* timber posts: back corners + between the right-hand windows */}
-      {[[-8.46, -7.02], [8.46, -7.02], [8.47, 0.4]].map(([x, z]) => (
+      {/* timber posts: back corners */}
+      {[[-8.46, -7.02], [8.46, -7.02]].map(([x, z]) => (
         <group key={`${x}-${z}`} position={[x, 0, z]}>
           <mesh position={[0, 2.5, 0]}>
             <boxGeometry args={[0.2, 5.0, 0.22]} />
@@ -4019,7 +4019,7 @@ function NBackWall() {
     <group>
       {/* black-painted patch behind the emblem */}
       <mesh position={[-5.7, 3.45, -7.142]}>
-        <circleGeometry args={[2.26, 48]} />
+        <circleGeometry args={[2.18, 48]} />
         <meshStandardMaterial color="#14110e" roughness={0.92} />
       </mesh>
       {/* painted «ГОБЛИНСКИЕ РИФМЫ» roundel */}
@@ -4438,14 +4438,14 @@ function NLeftWallDecor() {
         tuftKey="green-wall"
       />
       {/* gallery of framed pictures */}
-      <NFramedArt x={-8.57} y={3.3} z={-1.25} rotY={Math.PI / 2} w={0.84} h={1.1} variant="pink" />
-      <NFramedArt x={-8.57} y={3.5} z={-0.18} rotY={Math.PI / 2} w={0.98} h={1.24} variant="orange" />
-      <NFramedArt x={-8.57} y={3.25} z={0.92} rotY={Math.PI / 2} w={0.82} h={1.06} variant="goblinia" />
-      <NFramedArt x={-8.57} y={3.5} z={1.9} rotY={Math.PI / 2} w={0.72} h={0.9} variant="parchment" frame="#5a3a1e" trim="#caa25a" />
-      <NFramedArt x={-8.57} y={3.3} z={2.82} rotY={Math.PI / 2} w={0.8} h={1.0} variant="wanted" />
-      <NFramedArt x={-8.57} y={4.42} z={-0.72} rotY={Math.PI / 2} w={0.56} h={0.72} variant="map" />
-      <NFramedArt x={-8.57} y={4.46} z={0.36} rotY={Math.PI / 2} w={0.5} h={0.62} variant="default" frame="#5a3a1e" />
-      <NFramedArt x={-8.57} y={4.44} z={1.42} rotY={Math.PI / 2} w={0.56} h={0.7} variant="parchment" />
+      <NFramedArt x={-8.55} y={3.3} z={-1.25} rotY={Math.PI / 2} w={0.84} h={1.1} variant="pink" />
+      <NFramedArt x={-8.55} y={3.42} z={-0.18} rotY={Math.PI / 2} w={0.98} h={1.2} variant="orange" />
+      <NFramedArt x={-8.55} y={3.25} z={0.92} rotY={Math.PI / 2} w={0.82} h={1.06} variant="goblinia" />
+      <NFramedArt x={-8.55} y={3.5} z={1.9} rotY={Math.PI / 2} w={0.72} h={0.9} variant="parchment" frame="#5a3a1e" trim="#caa25a" />
+      <NFramedArt x={-8.55} y={3.3} z={2.82} rotY={Math.PI / 2} w={0.8} h={1.0} variant="wanted" />
+      <NFramedArt x={-8.55} y={4.46} z={-0.72} rotY={Math.PI / 2} w={0.56} h={0.72} variant="map" />
+      <NFramedArt x={-8.55} y={4.46} z={0.36} rotY={Math.PI / 2} w={0.5} h={0.62} variant="default" frame="#5a3a1e" />
+      <NFramedArt x={-8.55} y={4.44} z={1.42} rotY={Math.PI / 2} w={0.56} h={0.7} variant="parchment" />
       {/* upright piano */}
       <NPiano />
       {/* piano stool */}
@@ -4478,8 +4478,8 @@ function NLeftWallDecor() {
         <Antlers x={0} y={0.12} z={0.03} />
       </group>
       {/* goblin banners */}
-      <NBanner x={-8.57} y={3.5} z={-5.85} rotY={Math.PI / 2} w={0.82} h={1.66} kind="blue" />
-      <NBanner x={-8.57} y={3.35} z={-2.28} rotY={Math.PI / 2} w={0.72} h={1.46} kind="red" />
+      <NBanner x={-8.55} y={3.5} z={-5.85} rotY={Math.PI / 2} w={0.82} h={1.66} kind="blue" />
+      <NBanner x={-8.55} y={3.35} z={-2.28} rotY={Math.PI / 2} w={0.72} h={1.46} kind="red" />
     </group>
   );
 }
@@ -4491,8 +4491,8 @@ function NRightWallDecor() {
       <NWindow z={1.9} />
       <NWindow z={-1.1} />
       {/* pictures between the windows */}
-      <NFramedArt x={8.57} y={2.6} z={0.4} rotY={-Math.PI / 2} w={0.58} h={0.74} variant="wanted" frame="#4a2f1a" trim="#c8a45e" />
-      <NFramedArt x={8.57} y={3.55} z={0.4} rotY={-Math.PI / 2} w={0.62} h={0.78} variant="pink" />
+      <NFramedArt x={8.55} y={2.6} z={0.4} rotY={-Math.PI / 2} w={0.58} h={0.74} variant="wanted" frame="#4a2f1a" trim="#c8a45e" />
+      <NFramedArt x={8.55} y={3.55} z={0.4} rotY={-Math.PI / 2} w={0.62} h={0.78} variant="pink" />
       {/* menu chalkboard near the pinball corner */}
       <group position={[8.57, 2.35, -2.9]} rotation-y={-Math.PI / 2}>
         <mesh>
@@ -4513,7 +4513,7 @@ function NRightWallDecor() {
         <Antlers x={0} y={0.14} z={0.06} />
       </group>
       {/* a picture on the far side of the front window */}
-      <NFramedArt x={8.57} y={3.35} z={3.55} rotY={-Math.PI / 2} w={0.8} h={1.04} variant="orange" />
+      <NFramedArt x={8.55} y={3.35} z={3.55} rotY={-Math.PI / 2} w={0.8} h={1.04} variant="orange" />
     </group>
   );
 }
@@ -4541,9 +4541,9 @@ function NHelmet({ helm, headY, plume }: { helm: 0 | 1 | 2; headY: number; plume
             <sphereGeometry args={[0.132, 18, 10, 0, Math.PI * 2, 0, Math.PI * 0.5]} />
             <meshStandardMaterial {...steel} />
           </mesh>
-          <mesh position={[0, 0.04, 0.132]}>
-            <boxGeometry args={[0.19, 0.03, 0.03]} />
-            <meshStandardMaterial color="#14110d" roughness={0.85} />
+          <mesh position={[0, 0.04, 0]}>
+            <cylinderGeometry args={[0.139, 0.1405, 0.03, 14, 1, true, -0.72, 1.44]} />
+            <meshStandardMaterial color="#14110d" roughness={0.85} side={THREE.DoubleSide} />
           </mesh>
           <mesh position={[0, -0.02, 0.14]}>
             <boxGeometry args={[0.022, 0.14, 0.022]} />
@@ -4576,12 +4576,6 @@ function NHelmet({ helm, headY, plume }: { helm: 0 | 1 | 2; headY: number; plume
             <torusGeometry args={[0.103, 0.014, 8, 26]} />
             <meshStandardMaterial {...steelDark} />
           </mesh>
-          {[-0.075, 0, 0.075].map((x) => (
-            <mesh key={x} position={[x, 0.085, 0.115]}>
-              <sphereGeometry args={[0.011, 8, 6]} />
-              <meshStandardMaterial color="#3a3f47" metalness={0.7} roughness={0.35} />
-            </mesh>
-          ))}
           {plume && (
             <mesh position={[0, 0.2, -0.08]} rotation-x={-0.5}>
               <coneGeometry args={[0.045, 0.22, 8]} />
@@ -4717,11 +4711,13 @@ function NPatron({
           <meshBasicMaterial color="#17110c" />
         </mesh>
       ))}
-      {/* hair */}
-      <mesh position={[0, headY + 0.03, -0.022]} scale={[1.02, 0.82, 1.02]}>
-        <sphereGeometry args={[0.122, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.62]} />
-        <meshStandardMaterial color={hair} roughness={0.92} side={THREE.DoubleSide} />
-      </mesh>
+      {/* hair (hidden under armour: it used to poke through the closed helm) */}
+      {!armor && (
+        <mesh position={[0, headY + 0.03, -0.022]} scale={[1.02, 0.82, 1.02]}>
+          <sphereGeometry args={[0.122, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.62]} />
+          <meshStandardMaterial color={hair} roughness={0.92} side={THREE.DoubleSide} />
+        </mesh>
+      )}
       {beard && (
         <mesh position={[0, headY - 0.085, 0.055]} scale={[1.0, 0.95, 0.75]}>
           <sphereGeometry args={[0.09, 12, 8]} />

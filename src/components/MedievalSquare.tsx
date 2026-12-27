@@ -76,7 +76,7 @@ function getBarSignTexture(): THREE.CanvasTexture {
       ctx.fillText(text, w / 2, y);
     };
     row('ГОБЛИНСКИЙ', 140, 104);
-    row('ПУНШ', 280, 150);
+    row('ПУНШЪ', 280, 150);
   }));
 }
 
