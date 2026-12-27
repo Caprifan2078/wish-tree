@@ -212,11 +212,6 @@ export default function WishModal({
             setText(e.target.value);
             setError(null);
           }}
-          placeholder={
-            isRoom
-              ? 'Например: с Новым годом! Пусть он принесёт тепло, удачу и побольше поводов для радости…'
-              : 'Например: пусть новый год принесёт больше тёплых встреч, путешествий и поводов улыбаться…'
-          }
           rows={6}
           spellCheck
         />
