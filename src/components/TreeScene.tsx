@@ -1,6 +1,6 @@
 import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber';
 import { OrbitControls, useTexture } from '@react-three/drei';
-import { Suspense, memo, useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import { Suspense, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { badgeInfo, type BadgeId, type PublicWish, type WishSpot } from '../../shared/types';
@@ -101,6 +101,7 @@ export function glowTexture(): THREE.Texture {
   ctx.fillRect(0, 0, size, size);
   cachedGlow = new THREE.CanvasTexture(canvas);
   cachedGlow.colorSpace = THREE.SRGBColorSpace;
+  cachedGlow.userData.shared = true;
   return cachedGlow;
 }
 
@@ -120,6 +121,7 @@ function dotTexture(): THREE.Texture {
   ctx.fillRect(0, 0, size, size);
   cachedDot = new THREE.CanvasTexture(canvas);
   cachedDot.colorSpace = THREE.SRGBColorSpace;
+  cachedDot.userData.shared = true;
   return cachedDot;
 }
 
@@ -2034,6 +2036,64 @@ const SnowfallMemo = memo(Snowfall);
 const WishOrnamentsMemo = memo(WishOrnaments);
 const WishOrnamentMemo = memo(WishOrnament);
 
+interface SceneResourceBucket {
+  geometries: Set<THREE.BufferGeometry>;
+  materials: Set<THREE.Material>;
+  textures: Set<THREE.Texture>;
+}
+
+function collectSceneResources(root: THREE.Object3D, bucket: SceneResourceBucket) {
+  root.traverse((o) => {
+    const obj = o as unknown as {
+      geometry?: THREE.BufferGeometry;
+      material?: THREE.Material | THREE.Material[];
+    };
+    if (obj.geometry) bucket.geometries.add(obj.geometry);
+    const material = obj.material;
+    if (!material) return;
+    const mats = Array.isArray(material) ? material : [material];
+    for (const m of mats) {
+      if (!m || bucket.materials.has(m)) continue;
+      bucket.materials.add(m);
+      for (const key in m) {
+        const value = (m as unknown as Record<string, unknown>)[key];
+        if (value && (value as THREE.Texture).isTexture) bucket.textures.add(value as THREE.Texture);
+      }
+    }
+  });
+}
+
+/**
+ * Releases geometries, materials and textures created outside the JSX graph (props / useMemo / canvas helpers)
+ * when the scene branch unmounts. R3F only disposes objects it instantiated itself, so without this the scene
+ * switch leaks GPU memory. Textures marked `userData.shared` are cached module-wide and stay alive.
+ */
+function SceneResources({ children }: { children?: ReactNode }) {
+  const ref = useRef<THREE.Group>(null);
+  const bucketRef = useRef<SceneResourceBucket | null>(null);
+  bucketRef.current ??= { geometries: new Set(), materials: new Set(), textures: new Set() };
+  useLayoutEffect(() => {
+    if (ref.current) collectSceneResources(ref.current, bucketRef.current!);
+  });
+  useEffect(
+    () => () => {
+      const bucket = bucketRef.current;
+      if (!bucket) return;
+      if (ref.current) collectSceneResources(ref.current, bucket);
+      bucket.textures.forEach((t) => {
+        if (!t.userData?.shared) t.dispose();
+      });
+      bucket.materials.forEach((m) => m.dispose());
+      bucket.geometries.forEach((g) => g.dispose());
+      bucket.geometries.clear();
+      bucket.materials.clear();
+      bucket.textures.clear();
+    },
+    [],
+  );
+  return <group ref={ref}>{children}</group>;
+}
+
 function SceneContent({
   wishes,
   scene,
@@ -2407,9 +2467,11 @@ function SceneContent({
       <fog attach="fog" args={[backdrop, inBar ? 22 : 26, inBar ? 56 : 88]} />
 
       {inBar ? (
-        <GarlicBarMemo onKaban={onKaban} />
+        <SceneResources key="bar">
+          <GarlicBarMemo onKaban={onKaban} />
+        </SceneResources>
       ) : inRoom ? (
-        <>
+        <SceneResources key="room">
           <ambientLight intensity={0.38} color="#ffd9ba" />
           <hemisphereLight args={['#8ea6d8', '#3a1e0e', 0.34]} />
           <directionalLight position={[-5, 8, -4]} intensity={0.55} color="#9fc4ff" />
@@ -2417,9 +2479,9 @@ function SceneContent({
           <pointLight position={[0, 3.4, 5]} intensity={22} distance={16} decay={2} color="#ffd9a0" />
           <pointLight position={[0, 2.2, 4.5]} intensity={7} distance={11} decay={2} color="#ffd0a0" />
           <CozyRoomMemo />
-        </>
+        </SceneResources>
       ) : (
-        <>
+        <SceneResources key="square">
           <ambientLight intensity={0.48} color="#a9c0ea" />
           <hemisphereLight args={['#cfe0ff', '#1a2840', 0.5]} />
           <directionalLight position={[-8, 12, 9]} intensity={1.85} color="#cfe0ff" />
@@ -2428,10 +2490,10 @@ function SceneContent({
           <pointLight position={[0, 7.5, 0.8]} intensity={22} distance={12} decay={2} color="#ffcf8a" />
           <pointLight position={[0, 2.2, 4.5]} intensity={6} distance={11} decay={2} color="#ffd0a0" />
           <MedievalSquareMemo onEnterRoom={onEnterRoom} onEnterBar={onEnterBar} />
-        </>
+        </SceneResources>
       )}
       {!inBar && (
-        <>
+        <SceneResources key="tree">
           <group ref={treeRef} scale={inRoom ? ROOM_TREE_SCALE : 1}>
             <TreeTrunkMemo />
             <DetailedTreeMemo />
@@ -2456,7 +2518,7 @@ function SceneContent({
             <GiftsMemo />
             <UnderTreeToysMemo />
           </group>
-        </>
+        </SceneResources>
       )}
       {!inInterior && (
         <SnowfallMemo enabled={snow} count={mobile ? SNOW_COUNT_MOBILE : SNOW_COUNT} />

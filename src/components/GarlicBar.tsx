@@ -24,6 +24,7 @@ function canvasTexture(
   const ctx = canvas.getContext('2d')!;
   draw(ctx, width, height);
   const tex = new THREE.CanvasTexture(canvas);
+  tex.userData.shared = true; // module-wide cache: survives scene unmount
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 4;
   if (repeat) {

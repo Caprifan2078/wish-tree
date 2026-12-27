@@ -50,6 +50,7 @@ export default function WishModal({
   const [busy, setBusy] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const modalRef = useRef<HTMLFormElement>(null);
 
   const length = useMemo(() => charCount(text.trim()), [text]);
   const over = length > WISH_MAX;
@@ -57,14 +58,41 @@ export default function WishModal({
   const nicknameValue = isAdmin ? nickname : defaultNickname ?? nickname;
 
   useEffect(() => {
+    const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') {
+        onClose();
+        return;
+      }
+      if (e.key !== 'Tab') return;
+      const root = modalRef.current;
+      if (!root) return;
+      const items = Array.from(
+        root.querySelectorAll<HTMLElement>(
+          'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])',
+        ),
+      ).filter((el) => !el.hasAttribute('disabled') && el.getClientRects().length > 0);
+      if (items.length === 0) return;
+      const first = items[0];
+      const last = items[items.length - 1];
+      const active = document.activeElement;
+      if (!root.contains(active)) {
+        e.preventDefault();
+        (e.shiftKey ? last : first).focus();
+      } else if (e.shiftKey && active === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && active === last) {
+        e.preventDefault();
+        first.focus();
+      }
     };
     window.addEventListener('keydown', onKey);
     const timer = window.setTimeout(() => textareaRef.current?.focus(), 60);
     return () => {
       window.removeEventListener('keydown', onKey);
       window.clearTimeout(timer);
+      previousFocus?.focus?.();
     };
   }, [onClose]);
 
@@ -112,7 +140,7 @@ export default function WishModal({
 
   return (
     <div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <form className="wish-modal" onSubmit={handleSubmit} role="dialog" aria-modal="true" aria-label="Пожелание">
+      <form ref={modalRef} className="wish-modal" onSubmit={handleSubmit} role="dialog" aria-modal="true" aria-label="Пожелание">
         <button type="button" className="icon-btn modal-close" onClick={onClose} aria-label="Закрыть">
           ✕
         </button>

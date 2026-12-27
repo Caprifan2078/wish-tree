@@ -265,7 +265,8 @@ function HomePage() {
           <div className="loader-sub">Зажигаем огоньки…</div>
         </div>
       </div>
-      <div
+      <main
+        aria-label="Сцена ёлки желаний"
         className={`scene-wrap ${hover ? 'is-hovering' : ''} scene-${scene}`}
         onPointerDown={() => {
           if (touchHint) setTouchHint(false);
@@ -285,14 +286,14 @@ function HomePage() {
           onEnterBar={handleEnterBar}
           onManualRotate={handleManualRotate}
         />
-      </div>
+      </main>
       <div className="vignette" aria-hidden="true" />
 
       <header className="topbar">
         <div className="brand">
           <BrandMark />
           <div>
-            <div className="brand-title">Ёлка желаний</div>
+            <h1 className="brand-title">Ёлка желаний</h1>
             <div className="brand-sub">Новогодние пожелания · 2027</div>
           </div>
         </div>
