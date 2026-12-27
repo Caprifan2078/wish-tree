@@ -557,37 +557,67 @@ function BarSign({ onEnter }: { onEnter?: () => void }) {
 }
 
 function TownTower() {
+  // Moscow has been UTC+3 year-round since 2014, so real MSK time is UTC+3.
+  const hourRef = useRef<THREE.Group>(null);
+  const minuteRef = useRef<THREE.Group>(null);
+  const secondRef = useRef<THREE.Group>(null);
+  useFrame(() => {
+    const msk = new Date(Date.now() + 3 * 3600 * 1000);
+    const h = msk.getUTCHours() % 12;
+    const m = msk.getUTCMinutes();
+    const s = msk.getUTCSeconds() + msk.getUTCMilliseconds() / 1000;
+    const secTurn = s / 60;
+    const minTurn = (m + secTurn) / 60;
+    const hourTurn = (h + minTurn) / 12;
+    if (hourRef.current) hourRef.current.rotation.z = -hourTurn * Math.PI * 2;
+    if (minuteRef.current) minuteRef.current.rotation.z = -minTurn * Math.PI * 2;
+    if (secondRef.current) secondRef.current.rotation.z = -secTurn * Math.PI * 2;
+  });
   const clockTex = useMemo(
     () =>
       makeCanvasTexture(256, 256, (ctx, w, h) => {
+        const c = w / 2;
         ctx.fillStyle = '#f1e5c8';
         ctx.beginPath();
-        ctx.arc(w / 2, h / 2, w / 2 - 4, 0, Math.PI * 2);
+        ctx.arc(c, c, w / 2 - 4, 0, Math.PI * 2);
+        ctx.fill();
+        const shade = ctx.createRadialGradient(c, c, 78, c, c, w / 2 - 4);
+        shade.addColorStop(0, 'rgba(90,58,29,0)');
+        shade.addColorStop(1, 'rgba(90,58,29,0.26)');
+        ctx.fillStyle = shade;
+        ctx.beginPath();
+        ctx.arc(c, c, w / 2 - 4, 0, Math.PI * 2);
         ctx.fill();
         ctx.strokeStyle = '#5a3a1d';
         ctx.lineWidth = 10;
         ctx.beginPath();
-        ctx.arc(w / 2, h / 2, w / 2 - 10, 0, Math.PI * 2);
+        ctx.arc(c, c, w / 2 - 10, 0, Math.PI * 2);
         ctx.stroke();
-        for (let i = 0; i < 12; i++) {
-          const a = (i / 12) * Math.PI * 2;
-          ctx.fillStyle = '#3a2412';
+        // minute ticks
+        ctx.strokeStyle = '#5a3a1d';
+        for (let i = 0; i < 60; i++) {
+          const a = (i / 60) * Math.PI * 2;
+          const big = i % 5 === 0;
+          ctx.lineWidth = big ? 4 : 2;
+          const r0 = w / 2 - (big ? 26 : 20);
+          const r1 = w / 2 - 14;
           ctx.beginPath();
-          ctx.arc(w / 2 + Math.cos(a) * (w / 2 - 34), h / 2 + Math.sin(a) * (w / 2 - 34), 6, 0, Math.PI * 2);
-          ctx.fill();
+          ctx.moveTo(c + Math.sin(a) * r0, c - Math.cos(a) * r0);
+          ctx.lineTo(c + Math.sin(a) * r1, c - Math.cos(a) * r1);
+          ctx.stroke();
         }
-        ctx.strokeStyle = '#2a1a10';
-        ctx.lineWidth = 10;
-        ctx.lineCap = 'round';
-        ctx.beginPath();
-        ctx.moveTo(w / 2, h / 2);
-        ctx.lineTo(w / 2 + 32, h / 2 - 46);
-        ctx.moveTo(w / 2, h / 2);
-        ctx.lineTo(w / 2 - 44, h / 2 + 18);
-        ctx.stroke();
+        // numerals 1..12
+        ctx.fillStyle = '#2a1a10';
+        ctx.font = 'bold 30px Georgia, "Times New Roman", serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        for (let n = 1; n <= 12; n++) {
+          const a = (n / 12) * Math.PI * 2;
+          ctx.fillText(String(n), c + Math.sin(a) * 84, c - Math.cos(a) * 84 + 1);
+        }
         ctx.fillStyle = '#e2b04a';
         ctx.beginPath();
-        ctx.arc(w / 2, h / 2, 12, 0, Math.PI * 2);
+        ctx.arc(c, c, 10, 0, Math.PI * 2);
         ctx.fill();
       }),
     [],
@@ -627,6 +657,29 @@ function TownTower() {
       </mesh>
       <mesh position={[0, 10.25, 1.18]}>
         <torusGeometry args={[0.8, 0.07, 12, 40]} />
+        <meshStandardMaterial color="#e2b04a" metalness={0.8} roughness={0.3} />
+      </mesh>
+      {/* live clock hands (Moscow time, UTC+3) */}
+      <group ref={hourRef} position={[0, 10.25, 1.228]}>
+        <mesh position={[0, 0.13, 0]}>
+          <boxGeometry args={[0.062, 0.36, 0.014]} />
+          <meshBasicMaterial color="#2a1a10" toneMapped={false} />
+        </mesh>
+      </group>
+      <group ref={minuteRef} position={[0, 10.25, 1.242]}>
+        <mesh position={[0, 0.2, 0]}>
+          <boxGeometry args={[0.046, 0.52, 0.014]} />
+          <meshBasicMaterial color="#2a1a10" toneMapped={false} />
+        </mesh>
+      </group>
+      <group ref={secondRef} position={[0, 10.25, 1.256]}>
+        <mesh position={[0, 0.22, 0]}>
+          <boxGeometry args={[0.016, 0.56, 0.012]} />
+          <meshBasicMaterial color="#a3272b" toneMapped={false} />
+        </mesh>
+      </group>
+      <mesh position={[0, 10.25, 1.268]}>
+        <sphereGeometry args={[0.05, 14, 10]} />
         <meshStandardMaterial color="#e2b04a" metalness={0.8} roughness={0.3} />
       </mesh>
       {/* spire */}
