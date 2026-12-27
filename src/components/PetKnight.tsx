@@ -1,5 +1,6 @@
 import { Suspense, useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
+import StaticMerge from './StaticMerge';
 import { useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
 
@@ -644,7 +645,7 @@ function CrabPet() {
   });
 
   return (
-    <group position={CRAB_POS}>
+    <group position={CRAB_POS} userData={{ noMerge: true }}>
       <group ref={inner} position={[0, CRAB_LIFT, 0]} rotation-y={CRAB_YAW}>
         <primitive object={scene} scale={CRAB_SCALE} />
         {/* red leather collar with gilt buckle and tag */}
@@ -1060,7 +1061,8 @@ function Head({ bump, featherGeo }: { bump: THREE.Texture; featherGeo: THREE.Ext
         <meshPhysicalMaterial {...PLATE_DARK} map={getSteelWear()} />
       </mesh>
       {/* red feather fan */}
-      <group position={[0, 1.962, -0.035]} ref={plumeRef}>
+      <group position={[0, 1.962, -0.035]} ref={plumeRef} userData={{ noMerge: true }}>
+        <StaticMerge>
         {[
           { x: 0, z: -0.005, rz: 0.02, rx: -0.24, len: 0.57, wsc: 0.94 },
           { x: -0.01, z: -0.012, rz: 0.25, rx: -0.26, len: 0.54, wsc: 0.9 },
@@ -1087,6 +1089,7 @@ function Head({ bump, featherGeo }: { bump: THREE.Texture; featherGeo: THREE.Ext
             </mesh>
           </group>
         ))}
+        </StaticMerge>
       </group>
     </group>
   );
@@ -1249,6 +1252,7 @@ export default function PetKnight({
 
   return (
     <group position={position} rotation-y={rotationY} scale={scale}>
+      <StaticMerge>
       <Leg side={1} bump={bump} />
       <Leg side={-1} bump={bump} />
 
@@ -1307,7 +1311,8 @@ export default function PetKnight({
         <meshStandardMaterial {...LEATHER_RED} />
       </mesh>
 
-      <group ref={chest}>
+      <group ref={chest} userData={{ noMerge: true }}>
+        <StaticMerge>
         {/* cuirass */}
         <mesh geometry={geos.cuirass} scale={[1, 1, 0.74]} castShadow>
           <meshPhysicalMaterial {...PLATE} map={getSteelWear()} bumpMap={bump} bumpScale={0.25} />
@@ -1332,6 +1337,7 @@ export default function PetKnight({
         <Pauldron side={-1} />
         <Arm side={1} shoulder={shoulderL} elbow={elbowL} wrist={wristL} hand={handL} holdsStaff bump={bump} />
         <Arm side={-1} shoulder={shoulderR} elbow={elbowR} wrist={wristR} hand={handR} holdsStaff={false} bump={bump} />
+        </StaticMerge>
       </group>
 
       <Head bump={bump} featherGeo={featherGeo} />
@@ -1348,6 +1354,7 @@ export default function PetKnight({
       <Suspense fallback={null}>
         <CrabPet />
       </Suspense>
+      </StaticMerge>
     </group>
   );
 }

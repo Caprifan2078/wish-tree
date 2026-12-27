@@ -4,6 +4,7 @@ import { useTexture } from '@react-three/drei';
 import * as THREE from 'three';
 import { glowTexture } from './TreeScene';
 import PetKnight from './PetKnight';
+import StaticMerge from './StaticMerge';
 
 function makeCanvasTexture(
   width: number,
@@ -723,19 +724,19 @@ function TownTower() {
         <meshStandardMaterial color="#e2b04a" metalness={0.8} roughness={0.3} />
       </mesh>
       {/* live clock hands (Moscow time, UTC+3) */}
-      <group ref={hourRef} position={[0, 10.25, 1.228]}>
+      <group ref={hourRef} position={[0, 10.25, 1.228]} userData={{ noMerge: true }}>
         <mesh position={[0, 0.13, 0]}>
           <boxGeometry args={[0.062, 0.36, 0.014]} />
           <meshBasicMaterial color="#2a1a10" toneMapped={false} />
         </mesh>
       </group>
-      <group ref={minuteRef} position={[0, 10.25, 1.242]}>
+      <group ref={minuteRef} position={[0, 10.25, 1.242]} userData={{ noMerge: true }}>
         <mesh position={[0, 0.2, 0]}>
           <boxGeometry args={[0.046, 0.52, 0.014]} />
           <meshBasicMaterial color="#2a1a10" toneMapped={false} />
         </mesh>
       </group>
-      <group ref={secondRef} position={[0, 10.25, 1.256]}>
+      <group ref={secondRef} position={[0, 10.25, 1.256]} userData={{ noMerge: true }}>
         <mesh position={[0, 0.22, 0]}>
           <boxGeometry args={[0.016, 0.56, 0.012]} />
           <meshBasicMaterial color="#a3272b" toneMapped={false} />
@@ -2656,33 +2657,36 @@ function Knight({
   const cuffL = limbLink(wristLRel, handLRel);
 
   return (
-    <group ref={group} scale={scale}>
+    <group ref={group} scale={scale} userData={{ noMerge: true }}>
       {/* plate legs */}
       {[
         { ref: legL, x: -0.14 },
         { ref: legR, x: 0.14 },
       ].map(({ ref, x }, i) => (
         <group key={i} ref={ref} position={[x, 0.74, 0]}>
-          <mesh position={[0, -0.18, 0]}>
-            <cylinderGeometry args={[0.1, 0.085, 0.38, 14]} />
-            <meshPhysicalMaterial {...STEEL_DARK} />
-          </mesh>
-          <mesh position={[0, -0.38, 0.035]}>
-            <sphereGeometry args={[0.105, 14, 12]} />
-            <meshPhysicalMaterial {...STEEL} />
-          </mesh>
-          <mesh position={[0, -0.57, 0]}>
-            <cylinderGeometry args={[0.085, 0.072, 0.36, 14]} />
-            <meshPhysicalMaterial {...STEEL} />
-          </mesh>
-          <mesh position={[0, -0.75, 0.07]}>
-            <boxGeometry args={[0.16, 0.12, 0.3]} />
-            <meshPhysicalMaterial color="#8f9aa9" roughness={0.38} metalness={0.78} />
-          </mesh>
+          <StaticMerge>
+            <mesh position={[0, -0.18, 0]}>
+              <cylinderGeometry args={[0.1, 0.085, 0.38, 14]} />
+              <meshPhysicalMaterial {...STEEL_DARK} />
+            </mesh>
+            <mesh position={[0, -0.38, 0.035]}>
+              <sphereGeometry args={[0.105, 14, 12]} />
+              <meshPhysicalMaterial {...STEEL} />
+            </mesh>
+            <mesh position={[0, -0.57, 0]}>
+              <cylinderGeometry args={[0.085, 0.072, 0.36, 14]} />
+              <meshPhysicalMaterial {...STEEL} />
+            </mesh>
+            <mesh position={[0, -0.75, 0.07]}>
+              <boxGeometry args={[0.16, 0.12, 0.3]} />
+              <meshPhysicalMaterial color="#8f9aa9" roughness={0.38} metalness={0.78} />
+            </mesh>
+          </StaticMerge>
         </group>
       ))}
 
       <group ref={torso}>
+        <StaticMerge>
         {/* cuirass */}
         <mesh position={[0, 1.03, 0]}>
           <cylinderGeometry args={[0.245, 0.285, 0.56, 20]} />
@@ -2757,31 +2761,33 @@ function Knight({
         ))}
 
         {/* left arm (free hand): sleeve → couter → vambrace → flared gauntlet */}
-        <group ref={armL} position={[-0.36, 1.18, 0.02]}>
-          <mesh position={upperL.pos} rotation={upperL.rot}>
-            <cylinderGeometry args={[0.072, 0.066, upperL.len + 0.04, 12]} />
-            <meshPhysicalMaterial {...STEEL_DARK} />
-          </mesh>
-          <mesh position={elbowLRel}>
-            <sphereGeometry args={[0.082, 14, 12]} />
-            <meshPhysicalMaterial {...STEEL} />
-          </mesh>
-          <mesh position={foreL.pos} rotation={foreL.rot}>
-            <cylinderGeometry args={[0.068, 0.062, foreL.len, 12]} />
-            <meshPhysicalMaterial {...STEEL} />
-          </mesh>
-          <mesh position={cuffL.pos} rotation={cuffL.rot}>
-            <cylinderGeometry args={[0.062, 0.088, cuffL.len, 12]} />
-            <meshPhysicalMaterial color="#7c8797" roughness={0.4} metalness={0.72} />
-          </mesh>
-          <mesh position={handLRel} rotation={cuffL.rot}>
-            <cylinderGeometry args={[0.086, 0.078, 0.12, 12]} />
-            <meshPhysicalMaterial color="#7c8797" roughness={0.4} metalness={0.72} />
-          </mesh>
-          <mesh position={[handLRel[0], handLRel[1] - 0.055, handLRel[2] + 0.005]} rotation={cuffL.rot}>
-            <boxGeometry args={[0.14, 0.055, 0.1]} />
-            <meshPhysicalMaterial color="#6c7787" roughness={0.42} metalness={0.7} />
-          </mesh>
+        <group ref={armL} position={[-0.36, 1.18, 0.02]} userData={{ noMerge: true }}>
+          <StaticMerge>
+            <mesh position={upperL.pos} rotation={upperL.rot}>
+              <cylinderGeometry args={[0.072, 0.066, upperL.len + 0.04, 12]} />
+              <meshPhysicalMaterial {...STEEL_DARK} />
+            </mesh>
+            <mesh position={elbowLRel}>
+              <sphereGeometry args={[0.082, 14, 12]} />
+              <meshPhysicalMaterial {...STEEL} />
+            </mesh>
+            <mesh position={foreL.pos} rotation={foreL.rot}>
+              <cylinderGeometry args={[0.068, 0.062, foreL.len, 12]} />
+              <meshPhysicalMaterial {...STEEL} />
+            </mesh>
+            <mesh position={cuffL.pos} rotation={cuffL.rot}>
+              <cylinderGeometry args={[0.062, 0.088, cuffL.len, 12]} />
+              <meshPhysicalMaterial color="#7c8797" roughness={0.4} metalness={0.72} />
+            </mesh>
+            <mesh position={handLRel} rotation={cuffL.rot}>
+              <cylinderGeometry args={[0.086, 0.078, 0.12, 12]} />
+              <meshPhysicalMaterial color="#7c8797" roughness={0.4} metalness={0.72} />
+            </mesh>
+            <mesh position={[handLRel[0], handLRel[1] - 0.055, handLRel[2] + 0.005]} rotation={cuffL.rot}>
+              <boxGeometry args={[0.14, 0.055, 0.1]} />
+              <meshPhysicalMaterial color="#6c7787" roughness={0.42} metalness={0.7} />
+            </mesh>
+          </StaticMerge>
         </group>
 
         {/* right arm: shoulder → couter → vambrace → gauntlet locked on the weapon shaft */}
@@ -2963,6 +2969,7 @@ function Knight({
           <coneGeometry args={[0.085, 0.34, 10]} />
           <meshStandardMaterial {...PLUME} />
         </mesh>
+        </StaticMerge>
       </group>
     </group>
   );
@@ -3514,8 +3521,9 @@ export default function MedievalSquare({
   onEnterBar?: () => void;
 }) {
   return (
-    <group>
-      <NightSky />
+    <StaticMerge>
+      <group>
+        <NightSky />
       <SquareGround />
       <Church />
       <Castle />
@@ -3551,7 +3559,10 @@ export default function MedievalSquare({
       <Knight phase={0.55 + Math.PI / 2} weapon="sword" cloth="#2e6b4f" accent="#e2b04a" plume="#e8e0cc" crest="/clan/ornament-crest.webp" scale={1.2} />
       <Knight phase={0.55 + Math.PI} weapon="mace" cloth="#6d3b32" accent="#cfd6e0" plume="#cfd6e0" crest="/clan/ornament-festive.webp" scale={1.24} />
       <Knight phase={0.55 + (3 * Math.PI) / 2} weapon="halberd" cloth="#5b3f7d" accent="#e2b04a" plume="#5b3f7d" crest="/clan/ornament-crest.webp" scale={1.18} />
-      <PetKnight position={[7.2, 0.03, -3.5]} rotationY={-0.42} scale={1.16} />
+      <group userData={{ noMerge: true }}>
+        <PetKnight position={[7.2, 0.03, -3.5]} rotationY={-0.42} scale={1.16} />
+      </group>
     </group>
+    </StaticMerge>
   );
 }
