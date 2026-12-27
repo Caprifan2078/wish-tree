@@ -84,6 +84,32 @@ function hasBlockingAncestor(node: THREE.Object3D, root: THREE.Object3D): boolea
   return false;
 }
 
+/**
+ * Flags every opaque PBR mesh inside a subtree as shadow caster + receiver.
+ * Used for scene parts that are not batched by StaticMerge (the tree, gifts).
+ */
+export function ShadowFlags({ version, children }: { version?: unknown; children?: ReactNode }) {
+  const ref = useRef<THREE.Group>(null);
+
+  useLayoutEffect(() => {
+    const root = ref.current;
+    if (!root) return;
+    root.traverse((obj) => {
+      const mesh = obj as THREE.Mesh;
+      if (!mesh.isMesh) return;
+      const material = mesh.material;
+      if (!material || Array.isArray(material)) return;
+      if (material.transparent === true || material.opacity < 0.9 || material.depthWrite === false) return;
+      if ((material as THREE.MeshBasicMaterial).isMeshBasicMaterial) return;
+      if ((material as THREE.SpriteMaterial).isSpriteMaterial) return;
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+    });
+  }, [version]);
+
+  return <group ref={ref}>{children}</group>;
+}
+
 export default function StaticMerge({ children }: { children?: ReactNode }) {
   const ref = useRef<THREE.Group>(null);
 
@@ -161,6 +187,22 @@ export default function StaticMerge({ children }: { children?: ReactNode }) {
     }
 
     for (const m of mergedMeshes) root.add(m);
+
+    // Opaque PBR meshes receive sun shadows; only sizeable ones cast them (tiny trim is not worth a depth pass).
+    root.traverse((obj) => {
+      const mesh = obj as THREE.Mesh;
+      if (!mesh.isMesh) return;
+      const material = mesh.material;
+      if (!material || Array.isArray(material)) return;
+      if (material.transparent === true || material.opacity < 0.9 || material.depthWrite === false) return;
+      if ((material as THREE.MeshBasicMaterial).isMeshBasicMaterial) return;
+      if ((material as THREE.SpriteMaterial).isSpriteMaterial) return;
+      mesh.receiveShadow = true;
+      const geometry = mesh.geometry;
+      if (!geometry) return;
+      if (!geometry.boundingSphere) geometry.computeBoundingSphere();
+      if ((geometry.boundingSphere?.radius ?? 0) >= 0.7 || mesh.castShadow) mesh.castShadow = true;
+    });
 
     return () => {
       for (const m of mergedMeshes) {
