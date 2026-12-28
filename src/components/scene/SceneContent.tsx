@@ -181,6 +181,7 @@ function SceneContent({
         makeDefault
         enablePan={false}
         enableRotate={false}
+        enableZoom={selectedPlacement === null}
         enableDamping
         dampingFactor={0.06}
         target={inBar ? BAR_TARGET : HOME_TARGET}
