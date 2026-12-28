@@ -18,5 +18,5 @@ dist/
 *.db-*
 *.sql
 *.sql.partial
-!migrations/*.sql
-!seed/dev-seed.sql
+!backend/migrations/*.sql
+!backend/seed/dev-seed.sql

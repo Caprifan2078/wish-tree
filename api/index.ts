@@ -1,6 +1,6 @@
-import { handleRequest } from '../server/api.ts';
-import { authConfig } from '../server/config.ts';
-import { tursoDatabase } from '../server/turso.ts';
+import { handleRequest } from '../backend/server/api.ts';
+import { authConfig } from '../backend/server/config.ts';
+import { tursoDatabase } from '../backend/server/turso.ts';
 
 const env = { ...authConfig(process.env), getDatabase: tursoDatabase };
 

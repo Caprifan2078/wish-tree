@@ -4,17 +4,17 @@
   "version": "1.0.0",
   "type": "module",
   "scripts": {
-    "dev": "vite",
-    "build": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.server.json --noEmit && vite build",
-    "preview": "vite preview",
+    "dev": "vite frontend --config frontend/vite.config.ts",
+    "build": "tsc -p frontend/tsconfig.json --noEmit && tsc -p backend/tsconfig.json --noEmit && vite build frontend --config frontend/vite.config.ts",
+    "preview": "vite preview frontend --config frontend/vite.config.ts",
     "test": "vitest run",
-    "offline3d": "node scripts/build-offline3d.mts",
-    "dev:api": "node server/local.ts",
-    "db:migrate": "node scripts/db.ts migrate",
-    "db:migrate:production": "node --env-file-if-exists=.env scripts/db.ts migrate --target=production",
-    "db:dump": "node scripts/dump.ts",
-    "db:pull:production": "node scripts/dump.ts --restore-local",
-    "db:seed": "node scripts/db.ts seed"
+    "offline3d": "node frontend/scripts/build-offline3d.mts",
+    "dev:api": "node backend/server/local.ts",
+    "db:migrate": "node backend/scripts/db.ts migrate",
+    "db:migrate:production": "node --env-file-if-exists=.env backend/scripts/db.ts migrate --target=production",
+    "db:dump": "node backend/scripts/dump.ts",
+    "db:pull:production": "node backend/scripts/dump.ts --restore-local",
+    "db:seed": "node backend/scripts/db.ts seed"
   },
   "dependencies": {
     "@libsql/client": "^0.18.0",

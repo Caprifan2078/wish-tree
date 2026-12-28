@@ -3,7 +3,7 @@
   "framework": "vite",
   "installCommand": "npm ci",
   "buildCommand": "npm run build",
-  "outputDirectory": "dist",
+  "outputDirectory": "frontend/dist",
   "rewrites": [
     { "source": "/api", "destination": "/api/index" },
     { "source": "/api/:__wt_path(.+)", "destination": "/api/index?__wt_path=:__wt_path" },

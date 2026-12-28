@@ -36,7 +36,7 @@ npm run dev:api       # HTTP API на 127.0.0.1:8787
 
 ```bash
 npm test
-node scripts/smoke.mjs
+node backend/scripts/smoke.mjs
 npm run offline3d -- http://localhost:4173 wish-tree-3d-offline.html
 ```
 
@@ -46,7 +46,7 @@ npm run offline3d -- http://localhost:4173 wish-tree-3d-offline.html
 
 1. Создай пустую базу `wish-tree` в Turso Cloud Free и отдельную базу для Preview. Получи URL каждой базы и токен с правами чтения и записи. [Создание базы и команды Turso CLI](https://docs.turso.tech/cli/db/create)
 2. В окружении терминала задай `TURSO_DATABASE_URL` и `TURSO_AUTH_TOKEN` для Production и запусти `npm run db:migrate:production`. Команда сохранит дамп в `dumps/` перед миграцией. Затем задай переменные для Preview и запусти `npm run db:migrate -- --target=remote`. Миграции применяются по имени файла и помечаются в `schema_migrations` в той же транзакции. Выполняй этот шаг до выкладки зависимого кода. Для локальных демо-данных используй `npm run db:seed`.
-3. Подключи репозиторий к одному проекту Vercel Hobby для личного или некоммерческого использования. До первой выкладки укажи согласованную ветку для Production и настрой серверные переменные отдельно для Preview и Production. Используй разные URL базы и токены. Vercel получает Node.js 24.x из `package.json`, а команды сборки, маршруты и заголовки из `vercel.json`. [Vercel Hobby](https://vercel.com/docs/plans/hobby) · [Переменные окружения Vercel](https://vercel.com/docs/environment-variables)
+3. Подключи репозиторий к одному проекту Vercel Hobby для личного или некоммерческого использования. Оставь Root Directory на уровне корня репозитория, где находятся `vercel.json` и `api/index.ts`. До первой выкладки укажи согласованную ветку для Production и настрой серверные переменные отдельно для Preview и Production. Используй разные URL базы и токены. Vercel получает Node.js 24.x из `package.json`, а команды сборки, каталог `frontend/dist`, маршруты и заголовки из `vercel.json`. [Vercel Hobby](https://vercel.com/docs/plans/hobby) · [Переменные окружения Vercel](https://vercel.com/docs/environment-variables)
 4. Проверь Preview, затем выложи на Production. Открой `/` и `/admin` напрямую, проверь `/api/health`, `/api/bootstrap`, JSON 404 у неизвестного пути и у `/api/auth/dev`, обе сцены, текстуры и экспорты. Стабильный адрес проекта вида `https://<проект>.vercel.app` подходит для первого публичного теста. Проверочное пожелание должно остаться после повторного деплоя с той же базой. [Vite на Vercel](https://vercel.com/docs/frameworks/frontend/vite)
 
 ### Серверные переменные
@@ -79,42 +79,42 @@ npm run offline3d -- http://localhost:4173 wish-tree-3d-offline.html
 ## Структура
 
 ```
-index.html                 HTML-точка входа
-vite.config.ts             Vite + прокси /api
-vercel.json                Сборка, маршрутизация и защитные заголовки Vercel
-api/index.ts               Единственная функция Vercel
-server/api.ts              Общий API и правила доступа
-server/local.ts            Локальный HTTP-запуск
-migrations/                SQL-схема и последовательность миграций
-wrangler.jsonc             Привязка исторической D1 для экспорта
-public/clan/               Символы клана: шары, развёртки orb-*.webp, пряничные маскоты gingerbread-*.webp
-src/data/clanShapes.json   Контуры маскотов для объёмных пряничных фигурок
-shared/placement.ts        Расстановка игрушек по умолчанию (3D и 2D)
-public/tree/               CC0-текстуры хвои и коры для 3D-ели
-shared/                    Типы, палитра, символы клана, валидация пожеланий (общие для фронтенда и API)
-src/App.tsx                Выбор главной страницы или админки
-src/components/home/      Главная страница, вход, кнопки сцены и просмотр пожеланий
-src/components/scene/     Сборка 3D-сцен, камера и управление мышью и касанием
-src/components/tree/      Геометрия ёлки, огни и игрушки
-src/components/square/    Здания и персонажи площади
-src/components/room/      Каминный зал, мебель и декор
-src/components/bar/       Интерьер, персонажи и интерактивные объекты бара
-src/components/petKnight/ Модель рыцаря и краба
-src/components/flatTree/  SVG-иллюстрация 2D-ёлки и витрина игрушек
-src/components/wish/      Поля формы пожелания и выбор оформления игрушки
-src/components/admin/     Вкладки админки, диалоги и логика модерации
-src/components/Avatar.tsx     Аватар с fallback на букву
-src/styles/                Стили по областям интерфейса, порядок каскада задан в src/styles.css
-seed/dev-seed.sql          Демо-пожелания для локального запуска
-scripts/smoke.mjs          Смоук-тест API
-tests/wish.test.ts         Тесты валидации пожеланий
-tests/placement.test.ts    Тесты расстановки игрушек по умолчанию
+frontend/index.html                    HTML-точка входа
+frontend/vite.config.ts                Vite + прокси /api
+vercel.json                            Сборка, маршрутизация и защитные заголовки Vercel
+api/index.ts                           Единственная функция Vercel
+backend/server/api.ts                  Общий API и правила доступа
+backend/server/local.ts                Локальный HTTP-запуск
+backend/migrations/                    SQL-схема и последовательность миграций
+wrangler.jsonc                         Привязка исторической D1 для экспорта
+frontend/public/clan/                  Символы клана: шары, развёртки orb-*.webp, пряничные маскоты gingerbread-*.webp
+frontend/src/data/clanShapes.json      Контуры маскотов для объёмных пряничных фигурок
+backend/shared/placement.ts            Расстановка игрушек по умолчанию (3D и 2D)
+frontend/public/tree/                  CC0-текстуры хвои и коры для 3D-ели
+backend/shared/                        Типы, палитра, символы клана, валидация пожеланий (общие для фронтенда и API)
+frontend/src/App.tsx                   Выбор главной страницы или админки
+frontend/src/components/home/          Главная страница, вход, кнопки сцены и просмотр пожеланий
+frontend/src/components/scene/         Сборка 3D-сцен, камера и управление мышью и касанием
+frontend/src/components/tree/          Геометрия ёлки, огни и игрушки
+frontend/src/components/square/        Здания и персонажи площади
+frontend/src/components/room/          Каминный зал, мебель и декор
+frontend/src/components/bar/           Интерьер, персонажи и интерактивные объекты бара
+frontend/src/components/petKnight/ Модель рыцаря и краба
+frontend/src/components/flatTree/      SVG-иллюстрация 2D-ёлки и витрина игрушек
+frontend/src/components/wish/          Поля формы пожелания и выбор оформления игрушки
+frontend/src/components/admin/         Вкладки админки, диалоги и логика модерации
+frontend/src/components/Avatar.tsx     Аватар с fallback на букву
+frontend/src/styles/                   Стили по областям интерфейса, порядок каскада задан в frontend/src/styles.css
+backend/seed/dev-seed.sql              Демо-пожелания для локального запуска
+backend/scripts/smoke.mjs              Смоук-тест API
+backend/tests/wish.test.ts             Тесты валидации пожеланий
+backend/tests/placement.test.ts        Тесты расстановки игрушек по умолчанию
 ```
 
 ## Ассеты и лицензии
 
-- Хвоя и кора: спрайты и текстуры из CC0-модели [Fir Tree 01](https://polyhaven.com/a/fir_tree_01) (Poly Haven), обрезаны и упакованы в `public/tree/`.
-- Символы клана: изображения предоставлены владельцем проекта. Из них собраны ёлочные шары (`ornament-*.webp`), панорамные развёртки для 3D-шаров (`orb-*.webp`) и пряничные текстуры маскотов (`gingerbread-*.webp` + карты шероховатости); объёмные фигурки-печеньки строятся по контурам из `src/data/clanShapes.json`, исходники остались в `public/clan/`.
+- Хвоя и кора: спрайты и текстуры из CC0-модели [Fir Tree 01](https://polyhaven.com/a/fir_tree_01) (Poly Haven), обрезаны и упакованы в `frontend/public/tree/`.
+- Символы клана: изображения предоставлены владельцем проекта. Из них собраны ёлочные шары (`ornament-*.webp`), панорамные развёртки для 3D-шаров (`orb-*.webp`) и пряничные текстуры маскотов (`gingerbread-*.webp` + карты шероховатости); объёмные фигурки-печеньки строятся по контурам из `frontend/src/data/clanShapes.json`, исходники остались в `frontend/public/clan/`.
 - Референсы царя (папка «стиф») и чифтейна (Chivalry 2, папка «чиф») предоставлены владельцем проекта. Царь на троне и рыцари воссозданы по референсу (красный табард с золотой короной, стальные латы, заострённый бацинет, краснозубая партизана), Чифтейн в каминном зале — рыжебородый пехотинец в костюме Деда Мороза с письмом и праздничной алебардой у стены; всё собрано процедурно из примитивов.
 - Шрифты системные, внешних CDN нет — сайт работает автономно.
 
@@ -127,18 +127,18 @@ tests/placement.test.ts    Тесты расстановки игрушек по
 ## Управление ёлкой и место игрушки
 
 - В 3D-режиме ёлку можно крутить на 360° перетаскиванием мыши или пальца; колесо мыши приближает. Ручное вращение выключает автоповорот (кнопка «Вращение» включает его снова).
-- В форме пожелания на мини-холсте «Место на ёлке» можно перетащить шарик туда, куда хочется. Выбранное место хранится в `wishes.spot_t` / `spot_angle` (миграция `migrations/0004_spot.sql`) и учитывается в 3D и 2D.
+- В форме пожелания на мини-холсте «Место на ёлке» можно перетащить шарик туда, куда хочется. Выбранное место хранится в `wishes.spot_t` / `spot_angle` (миграция `backend/migrations/0004_spot.sql`) и учитывается в 3D и 2D.
 - Подарки под ёлкой закреплены на полу и не вращаются вместе с деревом.
 
 ## Управление камерой, никнейм и офлайн-архив
 
 - В 3D-режиме: тяни саму ёлку — она крутится на 360°; тяни фон — вращается камера; колесо — зум; ПКМ (или двумя пальцами) — сдвиг камеры. Кнопки «К ёлке» и «К Деду Морозу» / «К царю» плавно наводят камеру на сцену или персонажа.
-- В форме пожелания сверху появилось поле «Никнейм» (до 40 символов, хранится в `wishes.nickname`, миграция `migrations/0005_wish_nickname.sql`), ниже — текст пожелания. Если никнейм не передан API, показывается Discord-имя.
+- В форме пожелания сверху появилось поле «Никнейм» (до 40 символов, хранится в `wishes.nickname`, миграция `backend/migrations/0005_wish_nickname.sql`), ниже — текст пожелания. Если никнейм не передан API, показывается Discord-имя.
 - В админ-панели кнопка «⬇ Скачать 2D-ёлку (HTML)» сохраняет один автономный HTML-файл со всеми пожеланиями (включая скрытые, с пометкой), 2D-ёлкой, поиском и карточками. Файл открывается без интернета и сервера; картинки значков встроены в файл.
 
 ## Защитные заголовки
 
-API и Vercel задают `Content-Security-Policy`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy` и `Permissions-Policy`. На HTTPS включён `Strict-Transport-Security`. Для API и OAuth-редиректов действует `Cache-Control: no-store`. После входа разрешены только относительные пути этого сайта. `public/robots.txt` закрывает `/admin` и `/api/` от индексации.
+API и Vercel задают `Content-Security-Policy`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy` и `Permissions-Policy`. На HTTPS включён `Strict-Transport-Security`. Для API и OAuth-редиректов действует `Cache-Control: no-store`. После входа разрешены только относительные пути этого сайта. `frontend/public/robots.txt` закрывает `/admin` и `/api/` от индексации.
 
 ## Упрощение интерфейса (фидбек клана, 17.12.2026)
 
@@ -159,7 +159,7 @@ API и Vercel задают `Content-Security-Policy`, `X-Frame-Options: DENY`, `
 
 ## Второе поздравление в Каминном зале (миграция 0006)
 
-- В Каминном зале можно оставить отдельное поздравление (независимо от пожелания на главной ёлке): таблица `room_wishes` (`migrations/0006_room_wishes.sql`), API `PUT/DELETE /api/room-wishes/me`, поля `roomWishes`/`myRoomWish` в `/api/bootstrap`. Орнаменты на домашней ёлке меньше (масштаб 0.82), клик открывает поздравление; в офлайн-демо тоже работает (localStorage).
+- В Каминном зале можно оставить отдельное поздравление (независимо от пожелания на главной ёлке): таблица `room_wishes` (`backend/migrations/0006_room_wishes.sql`), API `PUT/DELETE /api/room-wishes/me`, поля `roomWishes`/`myRoomWish` в `/api/bootstrap`. Орнаменты на домашней ёлке меньше (масштаб 0.82), клик открывает поздравление; в офлайн-демо тоже работает (localStorage).
 
 ## Вечерние доработки (сообщения 18:17–18:23)
 
