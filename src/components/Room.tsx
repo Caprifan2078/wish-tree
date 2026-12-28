@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useRef, type ReactNode } from 'react';
-import { useFrame, type ThreeEvent } from '@react-three/fiber';
-import { useTexture } from '@react-three/drei';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useFrame, useThree, type ThreeEvent } from '@react-three/fiber';
+import { useCursor, useTexture } from '@react-three/drei';
 import * as THREE from 'three';
 import { glowTexture } from './TreeScene';
 
@@ -1095,9 +1095,15 @@ function SideShelf() {
   );
 }
 
-/** Huge framed meetup photo on the right wall (where the shelves used to be). */
-function MeetupPainting() {
-  const loaded = useTexture('/room/meetup.webp');
+export const MEETUP_PHOTO_SRC = '/room/meetup.webp';
+
+/** Framed meetup photo on the right wall. */
+function MeetupPainting({ onOpen }: { onOpen?: () => void }) {
+  const [hovered, setHovered] = useState(false);
+  const canvas = useThree((state) => state.gl.domElement);
+  useCursor(hovered, 'zoom-in', '', canvas);
+
+  const loaded = useTexture(MEETUP_PHOTO_SRC);
   const texture = useMemo(() => {
     loaded.colorSpace = THREE.SRGBColorSpace;
     loaded.anisotropy = 8;
@@ -1107,7 +1113,18 @@ function MeetupPainting() {
   const h = (w * 3) / 4;
   return (
     <group position={[8.66, 4.65, -3.2]} rotation-y={-Math.PI / 2}>
-      <mesh position={[0, 0, -0.03]}>
+      <mesh
+        position={[0, 0, -0.03]}
+        onClick={(event) => {
+          event.stopPropagation();
+          if (event.delta <= 9) onOpen?.();
+        }}
+        onPointerOver={(event) => {
+          event.stopPropagation();
+          setHovered(true);
+        }}
+        onPointerOut={() => setHovered(false)}
+      >
         <boxGeometry args={[w + 0.36, h + 0.36, 0.12]} />
         <meshStandardMaterial color="#2a170d" roughness={0.55} metalness={0.18} />
       </mesh>
@@ -2509,7 +2526,7 @@ function FestiveChieftainWeapon() {
   );
 }
 
-export default function CozyRoom() {
+export default function CozyRoom({ onOpenMeetupPhoto }: { onOpenMeetupPhoto?: () => void }) {
   return (
     <group>
       <FloorAndWalls />
@@ -2522,7 +2539,7 @@ export default function CozyRoom() {
       <FloorLamp />
       <SideShelf />
       <BackShelf />
-      <MeetupPainting />
+      <MeetupPainting onOpen={onOpenMeetupPhoto} />
       <Wreath />
       <FloorToys />
       <WarmLighting />

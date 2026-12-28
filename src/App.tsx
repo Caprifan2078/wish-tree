@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { type Bootstrap, type PublicWish } from '../shared/types';
 import Avatar from './components/Avatar';
 import TreeScene, { type HoverInfo } from './components/TreeScene';
+import MeetupPhotoModal from './components/MeetupPhotoModal';
 import WishModal from './components/WishModal';
 import { isOfflineArchive } from './lib/export3d';
 import NewYearCountdown from './components/NewYearCountdown';
@@ -46,6 +47,7 @@ function HomePage() {
   const [hover, setHover] = useState<HoverInfo | null>(null);
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
+  const [meetupPhotoOpen, setMeetupPhotoOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [sceneReady, setSceneReady] = useState(false);
   const [scene, setScene] = useState<'square' | 'room' | 'bar'>('square');
@@ -163,7 +165,10 @@ function HomePage() {
     setScene('square');
     setSelectedId(null);
     setHover(null);
+    setMeetupPhotoOpen(false);
   }, []);
+
+  const handleOpenMeetupPhoto = useCallback(() => setMeetupPhotoOpen(true), []);
 
   const handleEnterBar = useCallback(() => {
     setScene('bar');
@@ -283,6 +288,7 @@ function HomePage() {
           onClearSelection={handleClearSelection}
           onReady={handleTreeReady}
           onEnterRoom={handleEnterRoom}
+          onOpenMeetupPhoto={handleOpenMeetupPhoto}
           onEnterBar={handleEnterBar}
           onManualRotate={handleManualRotate}
         />
@@ -456,6 +462,10 @@ function HomePage() {
           onSaved={(wish) => void handleSaved(wish)}
           onDeleted={() => void handleDeleted()}
         />
+      )}
+
+      {meetupPhotoOpen && scene === 'room' && (
+        <MeetupPhotoModal onClose={() => setMeetupPhotoOpen(false)} />
       )}
     </div>
   );

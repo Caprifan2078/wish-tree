@@ -33,6 +33,11 @@ export const OFFLINE_ASSET_PATHS: readonly string[] = [
   '/favicon-64.png',
   '/favicon-180.png',
   '/kaban.webp',
+  '/bar/backwall.webp',
+  '/bar/barback.webp',
+  '/bar/left.webp',
+  '/bar/windows.webp',
+  '/crab/crab.glb',
   '/room/meetup.webp',
   '/room/crest.mp3',
 ];
@@ -64,6 +69,7 @@ export function mimeForAsset(path: string): string {
   const clean = path.split('?')[0].toLowerCase();
   if (clean.endsWith('.webp')) return 'image/webp';
   if (clean.endsWith('.mp3')) return 'audio/mpeg';
+  if (clean.endsWith('.glb')) return 'model/gltf-binary';
   if (clean.endsWith('.png')) return 'image/png';
   if (clean.endsWith('.ico')) return 'image/x-icon';
   if (clean.endsWith('.json')) return 'application/json';
@@ -77,7 +83,12 @@ function safeJson(value: unknown): string {
 const OFFLINE_PRELUDE_JS = `(function(){
   var S = window.__WISH_SNAPSHOT__ || {};
   var A = window.__WISH_ASSETS__ || {};
-  function norm(u){ try{ var s=String(u); if(s.indexOf('data:')===0) return null; s=s.replace(/^https?:\\/\\/[^/]+/,''); s=s.split('?')[0].split('#')[0]; return s; }catch(e){ return null; } }
+  function norm(u){
+    var s = String(u);
+    if (s.indexOf('data:') === 0) return null;
+    // Three.js loads models through a Request with an absolute URL, including on file://.
+    return s.replace(/^https?:\\/\\/[^/]+/, '').replace(/^file:\\/\\/[^/]*(?:\\/[a-z]:)?/i, '').split(/[?#]/)[0];
+  }
   function mapUrl(u){ var p=norm(u); return p && A[p] ? A[p] : null; }
   var origFetch = window.fetch ? window.fetch.bind(window) : null;
   window.fetch = function(input, init){

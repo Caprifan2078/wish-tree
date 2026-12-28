@@ -477,37 +477,6 @@ function drawTshirt(ctx: CanvasRenderingContext2D, w: number, h: number, base: s
   ctx.fillRect(w * 0.2, h * 0.03, w * 0.6, h * 0.35);
 }
 
-function drawMeadSign(ctx: CanvasRenderingContext2D, w: number, h: number) {
-  ctx.fillStyle = '#1c130e';
-  ctx.fillRect(0, 0, w, h);
-  ctx.strokeStyle = '#6b4526';
-  ctx.lineWidth = 14;
-  ctx.strokeRect(7, 7, w - 14, h - 14);
-  ctx.fillStyle = '#e0ad4b';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  const fit = (text: string, maxSize: number, y: number) => {
-    let size = maxSize;
-    ctx.font = `800 ${size}px Georgia, "Times New Roman", serif`;
-    while (ctx.measureText(text).width > w - 46 && size > 10) {
-      size -= 1;
-      ctx.font = `800 ${size}px Georgia, "Times New Roman", serif`;
-    }
-    ctx.fillText(text, w / 2, y);
-  };
-  fit('MEAD', Math.round(w * 0.32), h * 0.2);
-  fit('&', Math.round(w * 0.5), h * 0.5);
-  fit('MEAT', Math.round(w * 0.3), h * 0.8);
-  ctx.strokeStyle = 'rgba(224,173,75,0.55)';
-  ctx.lineWidth = 4;
-  for (const y of [h * 0.35, h * 0.65]) {
-    ctx.beginPath();
-    ctx.moveTo(w * 0.2, y);
-    ctx.lineTo(w * 0.8, y);
-    ctx.stroke();
-  }
-}
-
 function drawGarlicPlaque(ctx: CanvasRenderingContext2D, w: number, h: number) {
   ctx.clearRect(0, 0, w, h);
   ctx.fillStyle = '#f0e6d2';
@@ -4005,7 +3974,6 @@ function NPubShellV2() {
 function NBackWall() {
   const emblem = useMemo(() => canvasTexture('n-emblem', 768, 768, drawGoblinEmblem), []);
   const poster = useMemo(() => canvasTexture('n-poster', 384, 512, drawPoster), []);
-  const mead = useMemo(() => canvasTexture('n-mead', 256, 640, drawMeadSign), []);
   const shirts: Array<{ x: number; base: string; print: string; style: number; rot: number }> = [
     { x: -3.15, base: '#d8cbb1', print: '#241f1a', style: 0, rot: -0.025 },
     { x: -2.52, base: '#171615', print: '#e3d8bd', style: 2, rot: 0.03 },
@@ -4059,21 +4027,6 @@ function NBackWall() {
       </group>
       {/* dimensional red pub lettering */}
       <NPunchLetters x={0.2} y={4.12} z={-7.04} />
-      {/* MEAD & MEAT board, left corner */}
-      <group position={[-8.18, 3.2, -7.11]}>
-        <mesh position={[0, 0, 0.01]}>
-          <boxGeometry args={[0.68, 1.9, 0.07]} />
-          <meshStandardMaterial color="#1b110a" roughness={0.72} />
-        </mesh>
-        <mesh position={[0, 0, 0.052]}>
-          <boxGeometry args={[0.58, 1.8, 0.03]} />
-          <meshStandardMaterial color="#a8823f" roughness={0.42} metalness={0.35} />
-        </mesh>
-        <mesh position={[0, 0, 0.07]}>
-          <planeGeometry args={[0.5, 1.64]} />
-          <meshBasicMaterial map={mead} toneMapped={false} />
-        </mesh>
-      </group>
       {/* t-shirt shelf above the lettering with a warm strip */}
       <mesh position={[-0.95, 6.0, -7.0]}>
         <boxGeometry args={[5.1, 0.11, 0.32]} />

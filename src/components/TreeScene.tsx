@@ -1781,6 +1781,7 @@ interface TreeSceneProps {
   onClearSelection: () => void;
   onReady?: () => void;
   onEnterRoom?: () => void;
+  onOpenMeetupPhoto?: () => void;
   onEnterBar?: () => void;
   onKaban?: () => void;
   onManualRotate?: () => void;
@@ -2106,6 +2107,7 @@ function SceneContent({
   onClearSelection,
   onReady,
   onEnterRoom,
+  onOpenMeetupPhoto,
   onEnterBar,
   onKaban,
   onManualRotate,
@@ -2493,7 +2495,7 @@ function SceneContent({
           />
           <pointLight position={[0, 3.4, 5]} intensity={22} distance={16} decay={2} color="#ffd9a0" />
           <pointLight position={[0, 2.2, 4.5]} intensity={7} distance={11} decay={2} color="#ffd0a0" />
-          <CozyRoomMemo />
+          <CozyRoomMemo onOpenMeetupPhoto={onOpenMeetupPhoto} />
         </SceneResources>
       ) : (
         <SceneResources key="square">
