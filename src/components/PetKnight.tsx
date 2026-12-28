@@ -499,10 +499,10 @@ function Spear({ position }: { position: V3 }) {
 const CRAB_SCALE = 0.62;
 const CRAB_POS: V3 = [-0.88, 0.39 * CRAB_SCALE, 1.08];
 const CRAB_YAW = 0.13 - Math.PI / 2;
-const HARNESS_RING: V3 = [-0.076, 0.124, 0.035];
-const RING_RADIUS = 0.027;
-const CLIP_ON_HARNESS = new THREE.Vector3(...HARNESS_RING)
-  .add(new THREE.Vector3(-0.5, Math.sqrt(3) / 2, 0).multiplyScalar(RING_RADIUS));
+const HARNESS_RING: V3 = [-0.014, 0.117, 0.079];
+const CLASP_END: V3 = [-0.062, 0.194, 0.02];
+const CLASP = seg([-0.017, 0.169, 0.076], CLASP_END);
+const HARNESS_LEATHER = { ...LEATHER, color: '#523322' };
 const UP = new THREE.Vector3(0, 1, 0);
 const CRAB_EYES = [-0.061, 0.073].map((z) => {
   const tip: V3 = [0.152, 0.15, z];
@@ -510,20 +510,66 @@ const CRAB_EYES = [-0.061, 0.073].map((z) => {
 });
 
 function makeCrabHarness() {
-  // A leather strap follows the shell from back to front, clear of the legs.
+  // The top strap crosses the shell to one side of the eyes and wraps down to the girth.
   const profile = new THREE.Shape();
-  profile.moveTo(-0.137, 0.018);
-  profile.bezierCurveTo(-0.172, 0.084, -0.066, 0.124, 0.023, 0.129);
-  profile.bezierCurveTo(0.09, 0.135, 0.161, 0.121, 0.157, 0.042);
-  profile.lineTo(0.148, 0.042);
-  profile.bezierCurveTo(0.153, 0.108, 0.093, 0.125, 0.023, 0.12);
-  profile.bezierCurveTo(-0.063, 0.115, -0.16, 0.077, -0.129, 0.019);
+  profile.moveTo(-0.136, 0.044);
+  profile.bezierCurveTo(-0.116, 0.062, -0.062, 0.107, 0, 0.114);
+  profile.bezierCurveTo(0.061, 0.122, 0.117, 0.102, 0.129, 0.069);
+  profile.quadraticCurveTo(0.14, 0.044, 0.122, 0.027);
+  profile.lineTo(0.114, 0.033);
+  profile.quadraticCurveTo(0.13, 0.047, 0.12, 0.066);
+  profile.bezierCurveTo(0.109, 0.096, 0.059, 0.113, 0, 0.105);
+  profile.bezierCurveTo(-0.059, 0.098, -0.111, 0.055, -0.128, 0.037);
   profile.closePath();
   return new THREE.ExtrudeGeometry(profile, {
-    depth: 0.045,
+    depth: 0.036,
     bevelEnabled: false,
     curveSegments: 16,
-  }).translate(0, 0, 0.0125);
+  }).applyMatrix4(new THREE.Matrix4().set(
+    1, 0, 0, 0,
+    0, 1, 0, 0,
+    0.2, 0, 1, 0.064,
+    0, 0, 0, 1,
+  ));
+}
+
+function makeCrabGirth() {
+  const band = new THREE.Shape();
+  band.absellipse(0, 0, 0.149, 0.165, 0, Math.PI * 2, false, 0);
+  const inside = new THREE.Path();
+  inside.absellipse(0, 0, 0.14, 0.156, 0, Math.PI * 2, true, 0);
+  band.holes.push(inside);
+  return new THREE.ExtrudeGeometry(band, {
+    depth: 0.022,
+    bevelEnabled: true,
+    bevelThickness: 0.002,
+    bevelSize: 0.002,
+    bevelSegments: 2,
+    curveSegments: 24,
+  }).rotateX(-Math.PI / 2).translate(0.007, 0.035, -0.007);
+}
+
+function makeHarnessRing() {
+  const ring = new THREE.Shape();
+  ring.moveTo(-0.038, 0);
+  ring.lineTo(0.038, 0);
+  ring.lineTo(0.038, 0.023);
+  ring.bezierCurveTo(0.038, 0.068, -0.038, 0.068, -0.038, 0.023);
+  ring.closePath();
+
+  const opening = new THREE.Path();
+  opening.moveTo(-0.03, 0.008);
+  opening.lineTo(-0.03, 0.023);
+  opening.bezierCurveTo(-0.03, 0.057, 0.03, 0.057, 0.03, 0.023);
+  opening.lineTo(0.03, 0.008);
+  opening.closePath();
+  ring.holes.push(opening);
+  return new THREE.ExtrudeGeometry(ring, {
+    depth: 0.006,
+    bevelThickness: 0.0015,
+    bevelSize: 0.0015,
+    bevelSegments: 2,
+  }).translate(0, 0, -0.003);
 }
 
 function chestLift(time: number) {
@@ -535,11 +581,13 @@ function CrabPet({ leashStart }: { leashStart: V3 }) {
   const crab = useRef<THREE.Group>(null);
   const leash = useRef<THREE.Mesh>(null);
   const harness = useMemo(makeCrabHarness, []);
+  const girth = useMemo(makeCrabGirth, []);
+  const ring = useMemo(makeHarnessRing, []);
   const [sx, sy, sz] = leashStart;
 
   const rope = useMemo(() => {
     const start = new THREE.Vector3(sx, sy, sz);
-    const end = CLIP_ON_HARNESS.clone().applyAxisAngle(UP, CRAB_YAW).add(new THREE.Vector3(...CRAB_POS));
+    const end = new THREE.Vector3(...CLASP_END).applyAxisAngle(UP, CRAB_YAW).add(new THREE.Vector3(...CRAB_POS));
     const direction = end.clone().sub(start);
     const length = direction.length();
     const curve = new THREE.CubicBezierCurve3(
@@ -569,7 +617,11 @@ function CrabPet({ leashStart }: { leashStart: V3 }) {
     });
   }, [scene]);
 
-  useEffect(() => () => harness.dispose(), [harness]);
+  useEffect(() => () => {
+    harness.dispose();
+    girth.dispose();
+    ring.dispose();
+  }, [harness, girth, ring]);
   useEffect(() => () => rope.geometry.dispose(), [rope]);
 
   useFrame(({ clock }) => {
@@ -578,9 +630,9 @@ function CrabPet({ leashStart }: { leashStart: V3 }) {
     crab.current.rotation.y = CRAB_YAW + Math.sin(time * 0.9) * 0.035;
     crab.current.position.y = CRAB_POS[1] + Math.abs(Math.sin(time * 1.7)) * 0.012;
 
-    // Fit the whole rope between the moving gauntlet and the ring without rebuilding it.
+    // Fit the rope between the moving gauntlet and clasp without rebuilding it.
     leash.current.position.y = sy + chestLift(time);
-    const toClip = rope.toClip.copy(CLIP_ON_HARNESS)
+    const toClip = rope.toClip.set(...CLASP_END)
       .applyQuaternion(crab.current.quaternion)
       .add(crab.current.position)
       .sub(leash.current.position);
@@ -606,10 +658,24 @@ function CrabPet({ leashStart }: { leashStart: V3 }) {
           </group>
         ))}
         <mesh geometry={harness} castShadow>
-          <meshStandardMaterial {...LEATHER} />
+          <meshStandardMaterial {...HARNESS_LEATHER} />
         </mesh>
-        <mesh position={HARNESS_RING} castShadow>
-          <torusGeometry args={[RING_RADIUS, 0.006, 8, 20]} />
+        <mesh geometry={girth} castShadow>
+          <meshStandardMaterial {...HARNESS_LEATHER} />
+        </mesh>
+        <mesh position={HARNESS_RING} rotation-y={Math.PI / 2 - 0.24} geometry={ring} castShadow>
+          <meshPhysicalMaterial {...GOLD} />
+        </mesh>
+        <mesh position={[HARNESS_RING[0], HARNESS_RING[1] - 0.006, HARNESS_RING[2]]}>
+          <boxGeometry args={[0.031, 0.014, 0.036]} />
+          <meshStandardMaterial {...HARNESS_LEATHER} />
+        </mesh>
+        <mesh position={[0.124, 0.082, 0.107]} rotation-z={-0.9} scale={[1, 0.36, 1]}>
+          <sphereGeometry args={[0.008, 12, 8]} />
+          <meshPhysicalMaterial {...BRASS} />
+        </mesh>
+        <mesh position={CLASP.pos} rotation={CLASP.rot} scale={[1, CLASP.len / 0.026, 1]}>
+          <torusGeometry args={[0.013, 0.0045, 8, 20]} />
           <meshPhysicalMaterial {...GOLD} />
         </mesh>
       </group>
