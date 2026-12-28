@@ -75,8 +75,7 @@ export function NBackWall() {
       {shirts.map((s, i) => (
         <HangingShirt key={i} x={s.x} y={5.52} z={-6.92} base={s.base} print={s.print} style={s.style} rotZ={s.rot} />
       ))}
-      {/* wall barrel on the left corner */}
-      <WallBarrel x={-7.95} y={4.86} z={-7.04} />
+      <WallBarrel x={-7.95} y={4.41} z={-7.15} />
     </group>
   );
 }
