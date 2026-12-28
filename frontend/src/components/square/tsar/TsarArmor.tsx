@@ -3,6 +3,7 @@ import { Limb } from '../characters/Limb';
 import { extrudeRelief, roundedFrameShape } from '../characters/reliefGeometry';
 import { getTsarChestTexture } from './chestTexture';
 import { GOLD, LEATHER, RED, RED_DARK, STEEL, STEEL_DARK } from './materials';
+import { TsarPoleaxe } from './TsarPoleaxe';
 
 export function TsarArmor() {
   // bevelled gold buckle frame on the belt over the tabard
@@ -216,7 +217,7 @@ export function TsarArmor() {
       <Limb a={[0.44, 1.2, 0.1]} b={[0.78, 1.14, 0.48]} r0={0.088} r1={0.075}>
         <meshPhysicalMaterial {...STEEL} />
       </Limb>
-      {/* armed gauntlet gripping the spear shaft */}
+      {/* armed gauntlet gripping the poleaxe */}
       <group position={[0.805, 1.13, 0.54]}>
         <mesh scale={[1, 0.85, 1.05]}>
           <sphereGeometry args={[0.082, 16, 12]} />
@@ -232,54 +233,8 @@ export function TsarArmor() {
           <boxGeometry args={[0.03, 0.042, 0.092]} />
           <meshPhysicalMaterial color="#aab5c3" roughness={0.32} metalness={0.8} />
         </mesh>
+        <TsarPoleaxe />
       </group>
-      {/* long red-pronged partisan spear planted beside the throne (like the reference) */}
-      <group position={[0.84, 0, 0.54]} rotation-z={0.04}>
-        <mesh position={[0, 1.34, 0]}>
-          <cylinderGeometry args={[0.028, 0.036, 2.68, 12]} />
-          <meshStandardMaterial color="#9a6a42" roughness={0.68} />
-        </mesh>
-        {[0.62, 0.9, 1.94, 2.45].map((y, i) => (
-          <mesh key={y} position={[0, y, 0]}>
-            <cylinderGeometry args={[0.044, 0.044, 0.075, 14]} />
-            <meshPhysicalMaterial {...(i === 3 ? GOLD : STEEL_DARK)} />
-          </mesh>
-        ))}
-        <mesh position={[0, 1.16, 0]}>
-          <cylinderGeometry args={[0.036, 0.036, 0.22, 12]} />
-          <meshStandardMaterial color="#7e1a22" roughness={0.72} />
-        </mesh>
-        <mesh position={[0, 0.04, 0]}>
-          <coneGeometry args={[0.045, 0.18, 8]} />
-          <meshPhysicalMaterial color="#8f242b" metalness={0.55} roughness={0.36} />
-        </mesh>
-        {/* ornate red-pronged head */}
-        <mesh position={[0, 2.78, 0]}>
-          <coneGeometry args={[0.055, 0.62, 8]} />
-          <meshPhysicalMaterial color="#93242c" metalness={0.6} roughness={0.34} />
-        </mesh>
-        <mesh position={[0, 2.48, 0]} rotation-x={Math.PI / 2}>
-          <torusGeometry args={[0.09, 0.022, 8, 20]} />
-          <meshPhysicalMaterial {...GOLD} />
-        </mesh>
-        {[-1, 1].map((side) => (
-          <group key={side} position={[side * 0.095, 2.5, 0]} rotation-z={side * -0.52}>
-            <mesh scale={[0.55, 1.0, 0.3]}>
-              <octahedronGeometry args={[0.24, 0]} />
-              <meshPhysicalMaterial color="#8f232b" metalness={0.58} roughness={0.35} />
-            </mesh>
-            <mesh position={[side * 0.035, 0.05, 0]} rotation-z={side * 0.35}>
-              <coneGeometry args={[0.035, 0.22, 6]} />
-              <meshPhysicalMaterial color="#a52c34" metalness={0.55} roughness={0.35} />
-            </mesh>
-          </group>
-        ))}
-        <mesh position={[0.035, 2.4, 0.03]}>
-          <boxGeometry args={[0.06, 0.24, 0.025]} />
-          <meshStandardMaterial {...RED} />
-        </mesh>
-      </group>
-
     </>
   );
 }

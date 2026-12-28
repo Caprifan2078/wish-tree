@@ -2,6 +2,7 @@ import { useCursor, useTexture } from '@react-three/drei';
 import { useThree } from '@react-three/fiber';
 import { useMemo, useState } from 'react';
 import * as THREE from 'three';
+import { CandleSconce } from './CandleSconce';
 import { MEETUP_PHOTO_SRC } from './meetupPhoto';
 
 /** Framed meetup photo on the right wall. */
@@ -43,11 +44,8 @@ export function MeetupPainting({ onOpen }: { onOpen?: () => void }) {
         <planeGeometry args={[w, h]} />
         <meshBasicMaterial map={texture} toneMapped={false} />
       </mesh>
-      <mesh position={[0, h / 2 + 0.34, 0.24]} rotation-x={0.35}>
-        <boxGeometry args={[1.6, 0.08, 0.16]} />
-        <meshStandardMaterial color="#d9a441" metalness={0.8} roughness={0.3} />
-      </mesh>
-      <pointLight position={[0.4, h / 2 + 0.2, 0.75]} color="#ffd9a0" intensity={14} distance={9} decay={2} />
+      <CandleSconce x={-1.22} y={h / 2 + 0.48} />
+      <CandleSconce x={1.22} y={h / 2 + 0.48} />
     </group>
   );
 }

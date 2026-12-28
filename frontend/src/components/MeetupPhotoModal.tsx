@@ -15,7 +15,6 @@ export default function MeetupPhotoModal({ onClose }: { onClose: () => void }) {
     <dialog
       ref={dialogRef}
       className="modal-backdrop meetup-photo-backdrop"
-      aria-labelledby="meetup-photo-title"
       onCancel={(event) => {
         event.preventDefault();
         onClose();
@@ -25,12 +24,9 @@ export default function MeetupPhotoModal({ onClose }: { onClose: () => void }) {
       }}
     >
       <div className="wish-modal meetup-photo-modal">
-        <header className="meetup-photo-header">
-          <h2 id="meetup-photo-title">Фото со сходки</h2>
-          <button type="button" className="icon-btn" onClick={onClose} aria-label="Закрыть">
-            ✕
-          </button>
-        </header>
+        <button type="button" className="icon-btn" onClick={onClose} aria-label="Закрыть">
+          ✕
+        </button>
         <img src={MEETUP_PHOTO_SRC} alt="Групповая фотография участников сходки" />
       </div>
     </dialog>

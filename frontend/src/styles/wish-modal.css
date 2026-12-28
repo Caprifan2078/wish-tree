@@ -85,17 +85,8 @@ dialog.meetup-photo-backdrop {
   padding: clamp(8px, 2vw, 16px);
 }
 
-.meetup-photo-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.meetup-photo-header h2 {
-  margin: 0;
-  color: var(--gold-soft);
-  font: 700 18px var(--font-display);
+.meetup-photo-modal > .icon-btn {
+  align-self: flex-end;
 }
 
 .meetup-photo-modal img {
