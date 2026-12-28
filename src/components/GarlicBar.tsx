@@ -909,14 +909,20 @@ function drawGoblinPunchMarquee(ctx: CanvasRenderingContext2D, w: number, h: num
 
 type AudioCtor = typeof AudioContext;
 let sharedAudio: AudioContext | null = null;
+let goblinPunchBuffer: Promise<AudioBuffer> | null = null;
+
+function getBarAudio() {
+  if (sharedAudio) return sharedAudio;
+  const w = window as unknown as { AudioContext?: AudioCtor; webkitAudioContext?: AudioCtor };
+  const Ctor = w.AudioContext ?? w.webkitAudioContext;
+  if (Ctor) sharedAudio = new Ctor();
+  return sharedAudio;
+}
 
 function playHarmonica() {
   try {
-    const w = window as unknown as { AudioContext?: AudioCtor; webkitAudioContext?: AudioCtor };
-    const Ctor = w.AudioContext ?? w.webkitAudioContext;
-    if (!Ctor) return;
-    sharedAudio = sharedAudio ?? new Ctor();
-    const ctx = sharedAudio;
+    const ctx = getBarAudio();
+    if (!ctx) return;
     if (ctx.state === 'suspended') void ctx.resume();
     const t0 = ctx.currentTime + 0.03;
     const melody = [261.63, 329.63, 392.0, 440.0, 523.25, 493.88, 440.0, 392.0, 349.23, 392.0, 440.0, 523.25, 659.25];
@@ -957,6 +963,25 @@ function playHarmonica() {
     });
   } catch {
     /* sound is a bonus, never block the scene */
+  }
+}
+
+async function playGoblinPunchSound(impactAt: number) {
+  try {
+    const ctx = getBarAudio();
+    if (!ctx) return;
+    const ready = ctx.resume();
+    goblinPunchBuffer ??= fetch('/bar/face-punch.mp3').then(async (response) => {
+      if (!response.ok) throw new Error('Не удалось загрузить звук удара');
+      return ctx.decodeAudioData(await response.arrayBuffer());
+    });
+    const [, buffer] = await Promise.all([ready, goblinPunchBuffer]);
+    const source = ctx.createBufferSource();
+    source.buffer = buffer;
+    source.connect(ctx.destination);
+    source.start(ctx.currentTime + Math.max(0, (impactAt - performance.now()) / 1000));
+  } catch {
+    goblinPunchBuffer = null;
   }
 }
 
@@ -1268,6 +1293,7 @@ const GOBLIN_DECK_HEIGHT = 1.16;
 const GOBLIN_OPENING = { x: -0.17, z: 0.025, radius: 0.315 };
 const GOBLIN_HEAD_HEIGHT = 1.33;
 const GOBLIN_HEAD_RADIUS_Y = 0.208;
+const GOBLIN_IMPACT_TIME = 0.28;
 const MALLET_HEAD_OFFSET = 0.39;
 const MALLET_END = { offset: 0.118, thickness: 0.047 };
 const MALLET_REST_POSITION: [number, number, number] = [0.315, 1.26, 0.45];
@@ -1350,7 +1376,7 @@ function GoblinPunch({ x, z, rotY }: { x: number; z: number; rotY: number }) {
     if (strikeStarted.current === null || !head.current || !mallet.current) return;
     const seconds = (performance.now() - strikeStarted.current) / 1000;
     const { lerp, smoothstep } = THREE.MathUtils;
-    const impactTime = 0.28;
+    const impactTime = GOBLIN_IMPACT_TIME;
     const swing = smoothstep(seconds, 0.05, impactTime) * (1 - smoothstep(seconds, 0.33, 0.66));
     const lift = smoothstep(seconds, 0, 0.15) * (1 - smoothstep(seconds, 0.15, impactTime));
     const drop = smoothstep(seconds, impactTime, 0.4) * (1 - smoothstep(seconds, 0.65, 0.95));
@@ -1379,6 +1405,7 @@ function GoblinPunch({ x, z, rotY }: { x: number; z: number; rotY: number }) {
     if (event.delta > 9 || strikeStarted.current !== null) return;
     event.stopPropagation();
     strikeStarted.current = performance.now();
+    void playGoblinPunchSound(strikeStarted.current + GOBLIN_IMPACT_TIME * 1000);
   };
 
   return (
