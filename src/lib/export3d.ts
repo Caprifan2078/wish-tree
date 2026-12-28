@@ -1,4 +1,5 @@
 import type { Bootstrap } from '../../shared/types';
+import { BAR_PAINTINGS } from './barPaintings.ts';
 
 /** Assets referenced by the 3D scene and clan badges; inlined as data URLs for the single-file archive. */
 export const OFFLINE_ASSET_PATHS: readonly string[] = [
@@ -37,6 +38,7 @@ export const OFFLINE_ASSET_PATHS: readonly string[] = [
   '/bar/barback.webp',
   '/bar/left.webp',
   '/bar/windows.webp',
+  ...Object.values(BAR_PAINTINGS),
   '/crab/crab.glb',
   '/room/meetup.webp',
   '/room/crest.mp3',

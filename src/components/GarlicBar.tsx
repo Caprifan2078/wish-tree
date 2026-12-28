@@ -2,6 +2,7 @@ import { useFrame, type ThreeEvent } from '@react-three/fiber';
 import { useTexture } from '@react-three/drei';
 import { memo, useMemo, useRef } from 'react';
 import * as THREE from 'three';
+import { BAR_PAINTINGS } from '../lib/barPaintings';
 
 /* ------------------------------------------------------------------ */
 /* Cached hand-drawn canvas textures for the Goblin Punch tavern        */
@@ -3011,139 +3012,11 @@ function nDrawBanner(ctx: CanvasRenderingContext2D, w: number, h: number, kind: 
   ctx.fillRect(26, h - 72, w - 52, 4);
 }
 
-function nDrawArt(ctx: CanvasRenderingContext2D, w: number, h: number, variant: string) {
+type BarPrint = 'goblinia' | 'parchment' | 'wanted';
+
+function nDrawPrint(ctx: CanvasRenderingContext2D, w: number, h: number, variant: BarPrint) {
   const rnd = nRnd(variant.length * 97 + 11);
   switch (variant) {
-    case 'pink': {
-      const sky = ctx.createLinearGradient(0, 0, 0, h);
-      sky.addColorStop(0, '#f7b08f');
-      sky.addColorStop(0.45, '#f09a7c');
-      sky.addColorStop(0.7, '#e76a5c');
-      sky.addColorStop(1, '#8f2f3c');
-      ctx.fillStyle = sky;
-      ctx.fillRect(0, 0, w, h);
-      ctx.fillStyle = '#ffd76a';
-      ctx.beginPath();
-      ctx.arc(w * 0.68, h * 0.2, w * 0.16, 0, Math.PI * 2);
-      ctx.fill();
-      for (let i = 0; i < 18; i++) {
-        const a = (i / 18) * Math.PI * 2;
-        ctx.strokeStyle = 'rgba(255,214,106,0.7)';
-        ctx.lineWidth = 3;
-        ctx.beginPath();
-        ctx.moveTo(w * 0.68 + Math.cos(a) * w * 0.19, h * 0.2 + Math.sin(a) * w * 0.19);
-        ctx.lineTo(w * 0.68 + Math.cos(a) * w * 0.26, h * 0.2 + Math.sin(a) * w * 0.26);
-        ctx.stroke();
-      }
-      ctx.fillStyle = '#b8433f';
-      ctx.beginPath();
-      ctx.moveTo(0, h * 0.62);
-      ctx.lineTo(w * 0.22, h * 0.4);
-      ctx.lineTo(w * 0.4, h * 0.56);
-      ctx.lineTo(w * 0.62, h * 0.33);
-      ctx.lineTo(w * 0.84, h * 0.52);
-      ctx.lineTo(w, h * 0.44);
-      ctx.lineTo(w, h);
-      ctx.lineTo(0, h);
-      ctx.closePath();
-      ctx.fill();
-      ctx.fillStyle = '#7c2a3a';
-      ctx.beginPath();
-      ctx.moveTo(0, h * 0.78);
-      ctx.lineTo(w * 0.3, h * 0.6);
-      ctx.lineTo(w * 0.55, h * 0.72);
-      ctx.lineTo(w * 0.8, h * 0.58);
-      ctx.lineTo(w, h * 0.7);
-      ctx.lineTo(w, h);
-      ctx.lineTo(0, h);
-      ctx.closePath();
-      ctx.fill();
-      // pink monster / serpent
-      ctx.strokeStyle = '#ff8a2a';
-      ctx.lineWidth = 16;
-      ctx.lineCap = 'round';
-      ctx.beginPath();
-      for (let x = -20; x <= w + 20; x += 8) {
-        const y = h * 0.72 + Math.sin(x * 0.04) * h * 0.11 + Math.sin(x * 0.09) * h * 0.03;
-        if (x === -20) ctx.moveTo(x, y);
-        else ctx.lineTo(x, y);
-      }
-      ctx.stroke();
-      ctx.strokeStyle = '#c2211a';
-      ctx.lineWidth = 5;
-      ctx.stroke();
-      ctx.fillStyle = '#7c1c1c';
-      for (let i = 0; i < 9; i++) {
-        const x = w * (0.08 + i * 0.1);
-        const y = h * 0.71 + Math.sin(x * 0.04) * h * 0.11;
-        ctx.beginPath();
-        ctx.moveTo(x - 7, y - 12);
-        ctx.lineTo(x, y - 32);
-        ctx.lineTo(x + 7, y - 12);
-        ctx.closePath();
-        ctx.fill();
-      }
-      ctx.fillStyle = 'rgba(255,220,200,0.55)';
-      for (const [cx, cy, cw] of [
-        [0.2, 0.16, 0.22],
-        [0.45, 0.27, 0.18],
-        [0.86, 0.4, 0.2],
-      ] as const) {
-        ctx.beginPath();
-        ctx.ellipse(w * cx, h * cy, w * cw * 0.5, h * 0.035, 0, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      break;
-    }
-    case 'orange': {
-      const sky = ctx.createLinearGradient(0, 0, 0, h);
-      sky.addColorStop(0, '#f6b24a');
-      sky.addColorStop(0.5, '#ef8b3a');
-      sky.addColorStop(1, '#7b2a1c');
-      ctx.fillStyle = sky;
-      ctx.fillRect(0, 0, w, h);
-      ctx.fillStyle = '#fbe07a';
-      ctx.beginPath();
-      ctx.arc(w * 0.3, h * 0.26, w * 0.2, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = '#8c2a20';
-      for (let i = 0; i < 5; i++) {
-        ctx.beginPath();
-        ctx.moveTo(0, h * (0.55 + i * 0.08));
-        ctx.quadraticCurveTo(w * 0.5, h * (0.4 + i * 0.07), w, h * (0.56 + i * 0.08));
-        ctx.lineTo(w, h);
-        ctx.lineTo(0, h);
-        ctx.closePath();
-        ctx.fill();
-        ctx.fillStyle = i % 2 ? '#a63a24' : '#7a221c';
-      }
-      // stylized creature
-      ctx.fillStyle = '#f6d07a';
-      ctx.beginPath();
-      ctx.ellipse(w * 0.55, h * 0.46, w * 0.22, h * 0.14, 0.2, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = '#2a130c';
-      ctx.beginPath();
-      ctx.arc(w * 0.5, h * 0.43, w * 0.03, 0, Math.PI * 2);
-      ctx.arc(w * 0.62, h * 0.42, w * 0.03, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = '#b12a1c';
-      ctx.lineWidth = 9;
-      ctx.beginPath();
-      ctx.moveTo(w * 0.45, h * 0.55);
-      ctx.quadraticCurveTo(w * 0.6, h * 0.62, w * 0.72, h * 0.5);
-      ctx.stroke();
-      for (let i = 0; i < 9; i++) {
-        ctx.strokeStyle = 'rgba(255,236,170,0.8)';
-        ctx.lineWidth = 4;
-        const a = (i / 9) * Math.PI + 0.3;
-        ctx.beginPath();
-        ctx.moveTo(w * 0.2, h * 0.3);
-        ctx.lineTo(w * 0.2 + Math.cos(a) * w * 0.3, h * 0.3 + Math.sin(a) * h * 0.2);
-        ctx.stroke();
-      }
-      break;
-    }
     case 'goblinia': {
       ctx.fillStyle = '#e6cd9c';
       ctx.fillRect(0, 0, w, h);
@@ -3345,26 +3218,6 @@ function nDrawArt(ctx: CanvasRenderingContext2D, w: number, h: number, variant: 
       ctx.font = `700 ${Math.round(w * 0.075)}px Georgia, "Times New Roman", serif`;
       ctx.fillText('Награда: 1000', w / 2, h * 0.79);
       ctx.fillText('золотых', w / 2, h * 0.86);
-      break;
-    }
-    default: {
-      const g = ctx.createLinearGradient(0, 0, w, h);
-      g.addColorStop(0, '#2f3f52');
-      g.addColorStop(1, '#1b2532');
-      ctx.fillStyle = g;
-      ctx.fillRect(0, 0, w, h);
-      ctx.strokeStyle = '#c8a45e';
-      ctx.lineWidth = 5;
-      ctx.beginPath();
-      ctx.arc(w / 2, h / 2, w * 0.26, 0, Math.PI * 2);
-      ctx.stroke();
-      for (let i = 0; i < 4; i++) {
-        const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
-        ctx.beginPath();
-        ctx.moveTo(w / 2, h / 2);
-        ctx.lineTo(w / 2 + Math.cos(a) * w * 0.36, h / 2 + Math.sin(a) * w * 0.36);
-        ctx.stroke();
-      }
       break;
     }
   }
@@ -3747,9 +3600,9 @@ function NFramedArt({
   w,
   h,
   rotY = 0,
-  variant,
-  frame = '#3a2414',
-  trim = '#b8893f',
+  art,
+  wood = '#40291b',
+  brass = '#a47a44',
 }: {
   x: number;
   y: number;
@@ -3757,35 +3610,43 @@ function NFramedArt({
   w: number;
   h: number;
   rotY?: number;
-  variant: string;
-  frame?: string;
-  trim?: string;
+  art: THREE.Texture | BarPrint;
+  wood?: string;
+  brass?: string;
 }) {
-  const tex = useMemo(
-    () => canvasTexture(`n-art-${variant}-${Math.round(w * 100)}-${Math.round(h * 100)}`, 384, 480, (c, cw, ch) => nDrawArt(c, cw, ch, variant)),
-    [variant, w, h],
+  const texture = useMemo(
+    () => typeof art === 'string'
+      ? canvasTexture(`n-print-${art}`, 288, 384, (ctx, width, height) => nDrawPrint(ctx, width, height, art))
+      : art,
+    [art],
   );
+  const border = 0.06;
+  const inset = border + 0.014;
   return (
     <group position={[x, y, z]} rotation-y={rotY}>
       <mesh>
-        <boxGeometry args={[w, h, 0.075]} />
-        <meshStandardMaterial color={frame} roughness={0.55} metalness={0.15} />
+        <boxGeometry args={[w, h, 0.07]} />
+        <meshStandardMaterial color={wood} roughness={0.75} />
       </mesh>
-      {[h / 2 - 0.035, -h / 2 + 0.035].map((yy) => (
-        <mesh key={yy} position={[0, yy, 0.045]}>
-          <boxGeometry args={[w, 0.07, 0.06]} />
-          <meshStandardMaterial color={trim} roughness={0.32} metalness={0.55} />
+      <mesh position={[0, 0, 0.04]}>
+        <boxGeometry args={[w - 2 * border, h - 2 * border, 0.02]} />
+        <meshStandardMaterial color={brass} roughness={0.54} metalness={0.28} />
+      </mesh>
+      {[h / 2 - border / 2, -h / 2 + border / 2].map((railY) => (
+        <mesh key={railY} position={[0, railY, 0.045]}>
+          <boxGeometry args={[w, border, 0.055]} />
+          <meshStandardMaterial color={wood} roughness={0.58} />
         </mesh>
       ))}
-      {[w / 2 - 0.035, -w / 2 + 0.035].map((xx) => (
-        <mesh key={xx} position={[xx, 0, 0.045]}>
-          <boxGeometry args={[0.07, h, 0.06]} />
-          <meshStandardMaterial color={trim} roughness={0.32} metalness={0.55} />
+      {[w / 2 - border / 2, -w / 2 + border / 2].map((railX) => (
+        <mesh key={railX} position={[railX, 0, 0.045]}>
+          <boxGeometry args={[border, h - 2 * border, 0.055]} />
+          <meshStandardMaterial color={wood} roughness={0.58} />
         </mesh>
       ))}
-      <mesh position={[0, 0, 0.043]}>
-        <planeGeometry args={[w - 0.14, h - 0.14]} />
-        <meshBasicMaterial map={tex} toneMapped={false} />
+      <mesh position={[0, 0, 0.051]}>
+        <planeGeometry args={[w - 2 * inset, h - 2 * inset]} />
+        <meshBasicMaterial map={texture} color="#f0e5d6" toneMapped={false} />
       </mesh>
     </group>
   );
@@ -4459,7 +4320,9 @@ function NPiano() {
   );
 }
 
-function NLeftWallDecor() {
+type BarPaintings = Record<keyof typeof BAR_PAINTINGS, THREE.Texture>;
+
+function NLeftWallDecor({ paintings }: { paintings: BarPaintings }) {
   return (
     <group>
       {/* green tufted banquette under the gallery wall */}
@@ -4474,15 +4337,13 @@ function NLeftWallDecor() {
         light="#356a50"
         tuftKey="green-wall"
       />
-      {/* gallery of framed pictures */}
-      <NFramedArt x={-8.55} y={3.3} z={-1.25} rotY={Math.PI / 2} w={0.84} h={1.1} variant="pink" />
-      <NFramedArt x={-8.55} y={3.42} z={-0.18} rotY={Math.PI / 2} w={0.98} h={1.2} variant="orange" />
-      <NFramedArt x={-8.55} y={3.25} z={0.92} rotY={Math.PI / 2} w={0.82} h={1.06} variant="goblinia" />
-      <NFramedArt x={-8.55} y={3.5} z={1.9} rotY={Math.PI / 2} w={0.72} h={0.9} variant="parchment" frame="#5a3a1e" trim="#caa25a" />
-      <NFramedArt x={-8.55} y={3.3} z={2.82} rotY={Math.PI / 2} w={0.8} h={1.0} variant="wanted" />
-      <NFramedArt x={-8.55} y={4.46} z={-0.72} rotY={Math.PI / 2} w={0.56} h={0.72} variant="map" />
-      <NFramedArt x={-8.55} y={4.46} z={0.36} rotY={Math.PI / 2} w={0.5} h={0.62} variant="default" frame="#5a3a1e" />
-      <NFramedArt x={-8.55} y={4.44} z={1.42} rotY={Math.PI / 2} w={0.56} h={0.7} variant="parchment" />
+      {/* The tall portrait anchors the gallery over the banquette. */}
+      <NFramedArt x={-8.55} y={3.22} z={-1.22} rotY={Math.PI / 2} w={0.87} h={1.23} art={paintings.winterVillage} />
+      <NFramedArt x={-8.55} y={3.39} z={-0.09} rotY={Math.PI / 2} w={1.06} h={1.52} art={paintings.innkeeper} wood="#4b2e20" brass="#bd9355" />
+      <NFramedArt x={-8.55} y={3.25} z={1.04} rotY={Math.PI / 2} w={0.89} h={1.26} art={paintings.boar} />
+      <NFramedArt x={-8.55} y={3.27} z={2.03} rotY={Math.PI / 2} w={0.74} h={0.96} art="goblinia" wood="#3a2a21" />
+      <NFramedArt x={-8.55} y={4.35} z={-1.05} rotY={Math.PI / 2} w={0.62} h={0.80} art="parchment" wood="#4c3824" />
+      <NFramedArt x={-8.55} y={4.43} z={1.04} rotY={Math.PI / 2} w={0.68} h={0.95} art={paintings.knightHelmet} wood="#33281f" />
       {/* upright piano */}
       <NPiano />
       {/* piano stool */}
@@ -4521,15 +4382,15 @@ function NLeftWallDecor() {
   );
 }
 
-function NRightWallDecor() {
+function NRightWallDecor({ bridge }: { bridge: THREE.Texture }) {
   return (
     <group>
       {/* two tall arched windows with night street and heavy curtains */}
       <NWindow z={1.9} />
       <NWindow z={-1.1} />
-      {/* pictures between the windows */}
-      <NFramedArt x={8.55} y={2.6} z={0.4} rotY={-Math.PI / 2} w={0.58} h={0.74} variant="wanted" frame="#4a2f1a" trim="#c8a45e" />
-      <NFramedArt x={8.55} y={3.55} z={0.4} rotY={-Math.PI / 2} w={0.62} h={0.78} variant="pink" />
+      {/* Small works fit between the curtain edges. */}
+      <NFramedArt x={8.55} y={2.59} z={0.4} rotY={-Math.PI / 2} w={0.58} h={0.73} art="wanted" wood="#4c3824" />
+      <NFramedArt x={8.55} y={3.49} z={0.4} rotY={-Math.PI / 2} w={0.62} h={0.86} art={bridge} wood="#33281f" />
       {/* menu chalkboard beside the windows */}
       <group position={[8.57, 2.35, -2.9]} rotation-y={-Math.PI / 2}>
         <mesh>
@@ -4549,8 +4410,6 @@ function NRightWallDecor() {
         </mesh>
         <Antlers x={0} y={0.14} z={0.06} />
       </group>
-      {/* a picture on the far side of the front window */}
-      <NFramedArt x={8.55} y={3.35} z={3.55} rotY={-Math.PI / 2} w={0.8} h={1.04} variant="orange" />
     </group>
   );
 }
@@ -5344,6 +5203,13 @@ function NLightingV2() {
 }
 
 export default function GarlicBar({ onKaban }: { onKaban?: () => void }) {
+  const paintings = useTexture(BAR_PAINTINGS, (textures) => {
+    for (const texture of Object.values(textures)) {
+      texture.colorSpace = THREE.SRGBColorSpace;
+      texture.anisotropy = 4;
+    }
+  });
+
   return (
     <group>
       <NPubShellV2 />
@@ -5351,8 +5217,9 @@ export default function GarlicBar({ onKaban }: { onKaban?: () => void }) {
       <NBackBar />
       <NCounter />
       <NCanopy />
-      <NLeftWallDecor />
-      <NRightWallDecor />
+      <NLeftWallDecor paintings={paintings} />
+      <NRightWallDecor bridge={paintings.stoneBridge} />
+      <NFramedArt x={1.32} y={2.67} z={-7.10} w={0.84} h={1.18} art={paintings.punch} wood="#4b2e20" brass="#bd9355" />
       <NHall />
       <NLightingV2 />
       <NDust />
