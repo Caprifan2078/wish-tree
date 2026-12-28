@@ -465,209 +465,157 @@ function makeFeatherGeometry(): THREE.ExtrudeGeometry {
 }
 
 /* ------------------------------------------------------------------ */
-/* Royal heavy quarterstaff (шестопер) — gilt shaft, six-flange head   */
+/* Plain spear and crab pet                                           */
 /* ------------------------------------------------------------------ */
 
-function makeFlangeGeometry(): THREE.ExtrudeGeometry {
-  const s = new THREE.Shape();
-  s.moveTo(0.0, 0.0);
-  s.quadraticCurveTo(0.034, 0.024, 0.058, 0.066);
-  s.quadraticCurveTo(0.078, 0.118, 0.062, 0.178);
-  s.quadraticCurveTo(0.04, 0.246, 0.0, 0.3);
-  s.quadraticCurveTo(-0.014, 0.24, -0.016, 0.16);
-  s.quadraticCurveTo(-0.02, 0.07, 0.0, 0.0);
-  s.closePath();
-  const g = new THREE.ExtrudeGeometry(s, {
-    depth: 0.016,
-    bevelEnabled: true,
-    bevelThickness: 0.004,
-    bevelSize: 0.004,
-    bevelSegments: 2,
-    curveSegments: 12,
-  });
-  g.translate(0, 0, -0.008);
-  return g;
-}
+const SPEAR_POINT = [
+  new THREE.Vector2(0.023, 0),
+  new THREE.Vector2(0.046, 0.048),
+  new THREE.Vector2(0.068, 0.105),
+  new THREE.Vector2(0.046, 0.19),
+  new THREE.Vector2(0, 0.315),
+];
 
-function RoyalStaff({ position, bump }: { position: V3; bump: THREE.Texture }) {
-  const geos = useMemo(() => ({ flange: makeFlangeGeometry() }), []);
-  useEffect(() => () => geos.flange.dispose(), [geos]);
-
-  const cordWraps = useMemo(() => [-0.15, -0.11, -0.07, -0.03, 0.01, 0.05, 0.09, 0.13, 0.17], []);
-  const collars = useMemo(() => [0.17, 0.5, 0.82, 1.42, 1.56, 1.72], []);
-
+function Spear({ position }: { position: V3 }) {
   return (
-    <group position={position} rotation-z={0.012}>
-      {/* gilt eagle at the butt end, as on the royal heavy mace (head on the opposite end) */}
-      <mesh position={[0, 0.12, 0]}>
-        <coneGeometry args={[0.04, 0.16, 12]} />
-        <meshPhysicalMaterial {...GOLD_DEEP} />
+    <group position={position} rotation-y={-0.22}>
+      <mesh position={[0, 1.05, 0]} castShadow>
+        <cylinderGeometry args={[0.029, 0.031, 2.1, 16]} />
+        <meshStandardMaterial color="#6d4227" roughness={0.82} />
       </mesh>
-      <mesh position={[0, 0.32, 0]} scale={[0.056, 0.095, 0.062]} castShadow>
-        <sphereGeometry args={[1, 18, 14]} />
-        <meshPhysicalMaterial {...GOLD} bumpMap={bump} bumpScale={0.1} />
+      <mesh position={[0, 2.07, 0]} castShadow>
+        <cylinderGeometry args={[0.03, 0.035, 0.14, 16]} />
+        <meshPhysicalMaterial {...PLATE_DARK} />
       </mesh>
-      <mesh position={[0, 0.425, 0.026]} scale={[0.046, 0.05, 0.06]} castShadow>
-        <sphereGeometry args={[1, 18, 14]} />
-        <meshPhysicalMaterial {...GOLD} />
-      </mesh>
-      <mesh position={[0, 0.415, 0.09]} rotation-x={2.05}>
-        <coneGeometry args={[0.026, 0.08, 12]} />
-        <meshPhysicalMaterial {...GOLD_DEEP} />
-      </mesh>
-      {[1, -1].map((s) => (
-        <mesh key={s} position={[s * 0.022, 0.432, 0.066]}>
-          <sphereGeometry args={[0.008, 8, 8]} />
-          <meshStandardMaterial color="#2a1206" roughness={0.5} />
-        </mesh>
-      ))}
-      {[1, -1].map((s) => (
-        <group key={s} position={[s * 0.042, 0.33, -0.004]} rotation-z={s * 0.5} rotation-y={s * -0.25}>
-          {[
-            [0.0, 0.17, 0.02, 0.06],
-            [-0.03, 0.12, 0.0, 0.05],
-            [-0.055, 0.07, -0.016, 0.042],
-          ].map(([dx, len, dz, wd], i) => (
-            <mesh key={i} position={[s * dx, len * 0.55, dz]} rotation-z={s * (0.1 + i * 0.3)} scale={[0.015, len * 0.58, wd]} castShadow>
-              <sphereGeometry args={[1, 14, 12]} />
-              <meshPhysicalMaterial {...(i === 2 ? GOLD_DEEP : GOLD)} bumpMap={bump} bumpScale={0.15} />
-            </mesh>
-          ))}
-          {[0.1, 0.055, 0.01].map((dy, i) => (
-            <mesh key={`f${i}`} position={[s * (0.04 + i * 0.022), dy, 0.022]} rotation-z={s * (0.45 + i * 0.3)} scale={[0.01, 0.065, 0.018]}>
-              <sphereGeometry args={[1, 10, 8]} />
-              <meshPhysicalMaterial {...GOLD_DEEP} />
-            </mesh>
-          ))}
-        </group>
-      ))}
-      {/* dark warded shaft — the armory skin has a dark wrapped haft, not gilt */}
-      <mesh position={[0, 0.975, 0]} castShadow>
-        <cylinderGeometry args={[0.024, 0.03, 1.75, 18]} />
-        <meshStandardMaterial color="#3b1a14" roughness={0.78} metalness={0.06} bumpMap={bump} bumpScale={0.2} />
-      </mesh>
-      {collars.map((y) => (
-        <mesh key={y} position={[0, y, 0]} rotation-x={Math.PI / 2}>
-          <torusGeometry args={[0.032, 0.0075, 8, 20]} />
-          <meshPhysicalMaterial {...GOLD} />
-        </mesh>
-      ))}
-      {/* red cord wrap running down the haft */}
-      {[0.22, 0.26, 0.3, 0.34, 0.38, 0.42, 0.46, 0.86, 0.9, 0.94, 0.98, 1.02, 1.5, 1.54, 1.58, 1.62].map((y) => (
-        <mesh key={y} position={[0, y, 0]} rotation-x={Math.PI / 2}>
-          <torusGeometry args={[0.031, 0.005, 8, 20]} />
-          <meshStandardMaterial color="#7a1d1f" roughness={0.82} />
-        </mesh>
-      ))}
-      {/* cord-wrapped leather grip where the gauntlet closes on the shaft */}
-      <mesh position={[0, 1.12, 0]}>
-        <cylinderGeometry args={[0.034, 0.034, 0.38, 18]} />
-        <meshStandardMaterial {...LEATHER} />
-      </mesh>
-      {cordWraps.map((dy) => (
-        <mesh key={dy} position={[0, 1.12 + dy, 0]} rotation-x={Math.PI / 2}>
-          <torusGeometry args={[0.036, 0.0045, 8, 20]} />
-          <meshStandardMaterial color="#24140c" roughness={0.85} />
-        </mesh>
-      ))}
-      {/* gilt socket under the head */}
-      <mesh position={[0, 1.88, 0]} rotation-x={Math.PI / 2}>
-        <torusGeometry args={[0.04, 0.012, 10, 24]} />
-        <meshPhysicalMaterial {...GOLD} />
-      </mesh>
-      {/* heavy golden six-flange mace head at the tip — the royal heavy mace */}
-      <mesh position={[0, 2.02, 0]} scale={[0.052, 0.085, 0.052]} castShadow>
-        <sphereGeometry args={[1, 16, 12]} />
-        <meshPhysicalMaterial {...GOLD} bumpMap={bump} bumpScale={0.12} />
-      </mesh>
-      {Array.from({ length: 6 }, (_, i) => {
-        const a = (i / 6) * Math.PI * 2;
-        return (
-          <mesh key={i} position={[0, 2.07, 0]} rotation-y={a} scale={[0.98, 0.72, 0.98]} castShadow>
-            <primitive object={geos.flange} attach="geometry" />
-            <meshPhysicalMaterial {...GOLD} bumpMap={bump} bumpScale={0.14} map={getSteelWear()} />
-          </mesh>
-        );
-      })}
-      <mesh position={[0, 2.27, 0]} rotation-x={Math.PI / 2}>
-        <torusGeometry args={[0.036, 0.01, 8, 20]} />
-        <meshPhysicalMaterial {...GOLD_DEEP} />
-      </mesh>
-      <mesh position={[0, 2.34, 0]}>
-        <coneGeometry args={[0.028, 0.1, 10]} />
-        <meshPhysicalMaterial {...GOLD} />
-      </mesh>
-      <mesh position={[0, 2.4, 0]}>
-        <sphereGeometry args={[0.019, 12, 10]} />
-        <meshPhysicalMaterial {...GOLD_DEEP} />
+      <mesh position={[0, 2.13, 0]} scale={[1, 1, 0.36]} castShadow>
+        <latheGeometry args={[SPEAR_POINT, 4]} />
+        <meshPhysicalMaterial {...PLATE_BRIGHT} flatShading />
       </mesh>
     </group>
   );
 }
 
-/* ------------------------------------------------------------------ */
-/* Crab pet (optimised Realistic Crab GLB by Pigcraft, CC BY)          */
-/* ------------------------------------------------------------------ */
-
-const CRAB_POS: V3 = [-0.88, 0, 1.08];
-/** Model faces local +Z; yaw turns the crab to face the home camera (group yaw -0.42). */
-const CRAB_YAW = 0.13;
+// The Realistic Crab GLB by Pigcraft (CC BY) has its claws on the local +X side.
 const CRAB_SCALE = 0.62;
-const CRAB_LIFT = 0.39 * CRAB_SCALE;
-/** Point on the crab's collar (back D-ring) where the leash ends, in knight-local space. */
-const LEASH_END: V3 = [
-  CRAB_POS[0] + 0.01 * Math.cos(CRAB_YAW) - 0.185 * Math.sin(CRAB_YAW),
-  CRAB_LIFT + 0.1,
-  CRAB_POS[2] - 0.01 * Math.sin(CRAB_YAW) - 0.185 * Math.cos(CRAB_YAW),
-];
+const CRAB_POS: V3 = [-0.88, 0.39 * CRAB_SCALE, 1.08];
+const CRAB_YAW = 0.13 - Math.PI / 2;
+const HARNESS_RING: V3 = [-0.076, 0.124, 0.035];
+const RING_RADIUS = 0.027;
+const CLIP_ON_HARNESS = new THREE.Vector3(...HARNESS_RING)
+  .add(new THREE.Vector3(-0.5, Math.sqrt(3) / 2, 0).multiplyScalar(RING_RADIUS));
+const UP = new THREE.Vector3(0, 1, 0);
+const CRAB_EYES = [-0.061, 0.073].map((z) => {
+  const tip: V3 = [0.152, 0.15, z];
+  return { tip, stalk: seg([0.113, 0.099, z], tip) };
+});
 
-function CrabPet() {
+function makeCrabHarness() {
+  // A leather strap follows the shell from back to front, clear of the legs.
+  const profile = new THREE.Shape();
+  profile.moveTo(-0.137, 0.018);
+  profile.bezierCurveTo(-0.172, 0.084, -0.066, 0.124, 0.023, 0.129);
+  profile.bezierCurveTo(0.09, 0.135, 0.161, 0.121, 0.157, 0.042);
+  profile.lineTo(0.148, 0.042);
+  profile.bezierCurveTo(0.153, 0.108, 0.093, 0.125, 0.023, 0.12);
+  profile.bezierCurveTo(-0.063, 0.115, -0.16, 0.077, -0.129, 0.019);
+  profile.closePath();
+  return new THREE.ExtrudeGeometry(profile, {
+    depth: 0.045,
+    bevelEnabled: false,
+    curveSegments: 16,
+  }).translate(0, 0, 0.0125);
+}
+
+function chestLift(time: number) {
+  return Math.sin(time * 1.25) * 0.006;
+}
+
+function CrabPet({ leashStart }: { leashStart: V3 }) {
   const { scene } = useGLTF('/crab/crab.glb');
-  const inner = useRef<THREE.Group>(null);
+  const crab = useRef<THREE.Group>(null);
+  const leash = useRef<THREE.Mesh>(null);
+  const harness = useMemo(makeCrabHarness, []);
+  const [sx, sy, sz] = leashStart;
 
-  useMemo(() => {
-    scene.traverse((o) => {
-      const m = o as THREE.Mesh;
-      if (m.isMesh) {
-        m.castShadow = true;
-        m.receiveShadow = true;
-        const mat = m.material as THREE.MeshStandardMaterial;
-        if (mat && 'envMapIntensity' in mat) mat.envMapIntensity = 1.1;
+  const rope = useMemo(() => {
+    const start = new THREE.Vector3(sx, sy, sz);
+    const end = CLIP_ON_HARNESS.clone().applyAxisAngle(UP, CRAB_YAW).add(new THREE.Vector3(...CRAB_POS));
+    const direction = end.clone().sub(start);
+    const length = direction.length();
+    const curve = new THREE.CubicBezierCurve3(
+      new THREE.Vector3(),
+      new THREE.Vector3(sx - 0.01, 0.72, sz + 0.08).sub(start),
+      new THREE.Vector3(-0.55, 0.28, 0.79).sub(start),
+      direction.clone(),
+    );
+    return {
+      geometry: new THREE.TubeGeometry(curve, 32, 0.015, 8, false),
+      direction: direction.normalize(),
+      length,
+      toClip: new THREE.Vector3(),
+    };
+  }, [sx, sy, sz]);
+
+  useEffect(() => {
+    scene.traverse((object) => {
+      if (!(object instanceof THREE.Mesh)) return;
+      object.castShadow = true;
+      object.receiveShadow = true;
+      if (object.material instanceof THREE.MeshStandardMaterial) {
+        object.material.metalness = 0;
+        object.material.roughness = 0.82;
+        object.material.normalScale.setScalar(0.55);
       }
     });
   }, [scene]);
 
+  useEffect(() => () => harness.dispose(), [harness]);
+  useEffect(() => () => rope.geometry.dispose(), [rope]);
+
   useFrame(({ clock }) => {
-    if (!inner.current) return;
-    const t = clock.elapsedTime;
-    inner.current.rotation.y = CRAB_YAW + Math.sin(t * 0.9) * 0.035;
-    inner.current.position.y = CRAB_LIFT + Math.abs(Math.sin(t * 1.7)) * 0.012;
+    if (!crab.current || !leash.current) return;
+    const time = clock.elapsedTime;
+    crab.current.rotation.y = CRAB_YAW + Math.sin(time * 0.9) * 0.035;
+    crab.current.position.y = CRAB_POS[1] + Math.abs(Math.sin(time * 1.7)) * 0.012;
+
+    // Fit the whole rope between the moving gauntlet and the ring without rebuilding it.
+    leash.current.position.y = sy + chestLift(time);
+    const toClip = rope.toClip.copy(CLIP_ON_HARNESS)
+      .applyQuaternion(crab.current.quaternion)
+      .add(crab.current.position)
+      .sub(leash.current.position);
+    const length = toClip.length();
+    leash.current.quaternion.setFromUnitVectors(rope.direction, toClip.divideScalar(length));
+    leash.current.scale.setScalar(length / rope.length);
   });
 
   return (
-    <group position={CRAB_POS} userData={{ noMerge: true }}>
-      <group ref={inner} position={[0, CRAB_LIFT, 0]} rotation-y={CRAB_YAW}>
+    <group userData={{ noMerge: true }}>
+      <group ref={crab} position={CRAB_POS} rotation-y={CRAB_YAW}>
         <primitive object={scene} scale={CRAB_SCALE} />
-        {/* red leather collar with gilt buckle and tag */}
-        <mesh rotation-x={Math.PI / 2} scale={[1.15, 1.35, 1]} position={[0, 0.07, 0.0]}>
-          <torusGeometry args={[0.14, 0.013, 10, 36]} />
-          <meshStandardMaterial {...LEATHER_RED} />
+        {CRAB_EYES.map(({ tip, stalk }) => (
+          <group key={tip[2]}>
+            <mesh position={stalk.pos} rotation={stalk.rot}>
+              <cylinderGeometry args={[0.009, 0.012, stalk.len, 10]} />
+              <meshStandardMaterial color="#bc542f" roughness={0.65} />
+            </mesh>
+            <mesh position={tip} scale={[0.88, 1.2, 1]}>
+              <sphereGeometry args={[0.013, 12, 8]} />
+              <meshStandardMaterial color="#241917" roughness={0.26} />
+            </mesh>
+          </group>
+        ))}
+        <mesh geometry={harness} castShadow>
+          <meshStandardMaterial {...LEATHER} />
         </mesh>
-        <mesh position={[0.02, 0.08, 0.2]} rotation-y={0.2}>
-          <boxGeometry args={[0.045, 0.04, 0.018]} />
-          <meshPhysicalMaterial {...GOLD} />
-        </mesh>
-        {/* D-ring on the back of the collar where the leash clips */}
-        <mesh position={[0.01, 0.1, -0.185]} rotation-y={Math.PI / 2}>
-          <torusGeometry args={[0.024, 0.007, 8, 18]} />
-          <meshPhysicalMaterial {...GOLD} />
-        </mesh>
-        {/* round gold pet tag */}
-        <mesh position={[0.085, 0.015, 0.212]} rotation-x={Math.PI / 2}>
-          <cylinderGeometry args={[0.024, 0.024, 0.009, 14]} />
+        <mesh position={HARNESS_RING} castShadow>
+          <torusGeometry args={[RING_RADIUS, 0.006, 8, 20]} />
           <meshPhysicalMaterial {...GOLD} />
         </mesh>
       </group>
+      <mesh ref={leash} geometry={rope.geometry} position={leashStart} castShadow>
+        <meshStandardMaterial color="#a8723c" roughness={0.86} />
+      </mesh>
     </group>
   );
 }
@@ -686,7 +634,7 @@ function Arm({
   elbow,
   wrist,
   hand,
-  holdsStaff,
+  holdsSpear,
   bump,
 }: {
   side: 1 | -1;
@@ -694,7 +642,7 @@ function Arm({
   elbow: V3;
   wrist: V3;
   hand: V3;
-  holdsStaff: boolean;
+  holdsSpear: boolean;
   bump: THREE.Texture;
 }) {
   const sleeve = seg(shoulder, lerp3(shoulder, elbow, 0.56));
@@ -749,7 +697,7 @@ function Arm({
         <sphereGeometry args={[0.06, 18, 14]} />
         <meshPhysicalMaterial {...PLATE_BRIGHT} map={getSteelWear()} />
       </mesh>
-      {holdsStaff ? (
+      {holdsSpear ? (
         <>
           {/* fingers curled around the front of the vertical shaft */}
           {[-0.05, -0.018, 0.014, 0.046].map((dy, i) => (
@@ -1095,28 +1043,6 @@ function Head({ bump, featherGeo }: { bump: THREE.Texture; featherGeo: THREE.Ext
   );
 }
 
-function Leash({ start }: { start: V3 }) {
-  const [sx, sy, sz] = start;
-  const geo = useMemo(() => {
-    const pts = [
-      new THREE.Vector3(sx, sy, sz),
-      new THREE.Vector3(sx - 0.02, 0.79, sz + 0.1),
-      new THREE.Vector3(-0.45, 0.55, 0.58),
-      new THREE.Vector3(-0.56, 0.365, 0.72),
-      new THREE.Vector3(-0.72, 0.32, 0.84),
-      new THREE.Vector3(...LEASH_END),
-    ];
-    const curve = new THREE.CatmullRomCurve3(pts);
-    return new THREE.TubeGeometry(curve, 64, 0.0135, 8, false);
-  }, [sx, sy, sz]);
-  useEffect(() => () => geo.dispose(), [geo]);
-  return (
-    <mesh geometry={geo} castShadow>
-      <meshStandardMaterial color="#6b4523" roughness={0.78} metalness={0.02} />
-    </mesh>
-  );
-}
-
 export default function PetKnight({
   position = [7.2, 0.03, -3.5],
   rotationY = -0.42,
@@ -1139,7 +1065,7 @@ export default function PetKnight({
   const chest = useRef<THREE.Group>(null);
   useFrame(({ clock }) => {
     const t = clock.elapsedTime;
-    if (chest.current) chest.current.position.y = Math.sin(t * 1.25) * 0.006;
+    if (chest.current) chest.current.position.y = chestLift(t);
   });
 
   /* arm landmarks */
@@ -1335,24 +1261,16 @@ export default function PetKnight({
         </mesh>
         <Pauldron side={1} />
         <Pauldron side={-1} />
-        <Arm side={1} shoulder={shoulderL} elbow={elbowL} wrist={wristL} hand={handL} holdsStaff bump={bump} />
-        <Arm side={-1} shoulder={shoulderR} elbow={elbowR} wrist={wristR} hand={handR} holdsStaff={false} bump={bump} />
+        <Arm side={1} shoulder={shoulderL} elbow={elbowL} wrist={wristL} hand={handL} holdsSpear bump={bump} />
+        <Arm side={-1} shoulder={shoulderR} elbow={elbowR} wrist={wristR} hand={handR} holdsSpear={false} bump={bump} />
         </StaticMerge>
       </group>
 
       <Head bump={bump} featherGeo={featherGeo} />
 
-      {/* the royal heavy quarterstaff, butt on the cobbles */}
-      <RoyalStaff position={[0.45, 0.02, 0.35]} bump={bump} />
-
-      {/* leather loop in the leash hand and the leash itself */}
-      <mesh position={[handR[0], handR[1] - 0.005, handR[2] + 0.01]} rotation={[Math.PI / 2, 0.2, 0]}>
-        <torusGeometry args={[0.038, 0.012, 8, 20]} />
-        <meshStandardMaterial {...LEATHER} />
-      </mesh>
-      <Leash start={[handR[0], handR[1] - 0.04, handR[2] + 0.03]} />
+      <Spear position={[handL[0], 0, handL[2]]} />
       <Suspense fallback={null}>
-        <CrabPet />
+        <CrabPet leashStart={[handR[0] - 0.01, handR[1] - 0.06, handR[2] + 0.037]} />
       </Suspense>
       </StaticMerge>
     </group>

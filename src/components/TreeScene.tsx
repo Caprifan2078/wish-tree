@@ -2141,6 +2141,10 @@ function SceneContent({
   const pointersRef = useRef(new Map<number, { x: number; y: number }>());
   const pinchRef = useRef<{ dist: number } | null>(null);
   const gl = useThree((state) => state.gl);
+  useLayoutEffect(() => {
+    // Unmounting a scene's objects does not fire their pointer-out handlers.
+    gl.domElement.style.cursor = '';
+  }, [gl, scene]);
   const camera = useThree((state) => state.camera);
   const controls = useThree((state) => state.controls) as unknown as {
     target: THREE.Vector3;

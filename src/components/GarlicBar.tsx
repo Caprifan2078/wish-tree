@@ -1,4 +1,4 @@
-import { useFrame, type ThreeEvent } from '@react-three/fiber';
+import { useFrame, useThree, type ThreeEvent } from '@react-three/fiber';
 import { useTexture } from '@react-three/drei';
 import { memo, useMemo, useRef } from 'react';
 import * as THREE from 'three';
@@ -1353,6 +1353,7 @@ function GoblinPunchHead() {
 }
 
 function GoblinPunch({ x, z, rotY }: { x: number; z: number; rotY: number }) {
+  const canvas = useThree((state) => state.gl.domElement);
   const { x: openingX, z: openingZ, radius } = GOBLIN_OPENING;
   const backTex = useMemo(() => canvasTexture('goblin-punch-marquee', 384, 320, drawGoblinPunchMarquee), []);
   const deckShape = useMemo(() => {
@@ -1408,6 +1409,21 @@ function GoblinPunch({ x, z, rotY }: { x: number; z: number; rotY: number }) {
     void playGoblinPunchSound(strikeStarted.current + GOBLIN_IMPACT_TIME * 1000);
   };
 
+  const punchEvents = {
+    onClick: hit,
+    onPointerOver: (event: ThreeEvent<PointerEvent>) => {
+      if (event.nativeEvent.pointerType === 'touch') return;
+      canvas.style.cursor = 'pointer';
+    },
+    onPointerOut: (event: ThreeEvent<PointerEvent>) => {
+      // Leaving a mesh can still put the pointer over another part of either target.
+      const overTarget = event.intersections.some(
+        ({ eventObject }) => eventObject === head.current || eventObject === mallet.current,
+      );
+      if (!overTarget) canvas.style.cursor = '';
+    },
+  };
+
   return (
     <group name="Goblin Punch" position={[x, 0, z]} rotation-y={rotY}>
       <NContactShadow x={0} z={0.13} sx={1.9} sz={1.9} opacity={0.58} />
@@ -1459,7 +1475,7 @@ function GoblinPunch({ x, z, rotY }: { x: number; z: number; rotY: number }) {
         <torusGeometry args={[radius + 0.018, 0.022, 8, 40]} />
         <meshStandardMaterial color="#c89d50" metalness={0.38} roughness={0.46} />
       </mesh>
-      <group ref={head} name="Goblin head" position={[openingX, GOBLIN_HEAD_HEIGHT, openingZ]} onClick={hit}>
+      <group ref={head} name="Goblin head" position={[openingX, GOBLIN_HEAD_HEIGHT, openingZ]} {...punchEvents}>
         <GoblinPunchHead />
       </group>
 
@@ -1480,7 +1496,7 @@ function GoblinPunch({ x, z, rotY }: { x: number; z: number; rotY: number }) {
         <boxGeometry args={[0.245, 0.042, 0.54]} />
         <meshStandardMaterial color="#5c3624" roughness={0.68} />
       </mesh>
-      <group ref={mallet} name="Rubber mallet" position={MALLET_REST_POSITION} rotation={MALLET_REST_ROTATION} onClick={hit}>
+      <group ref={mallet} name="Rubber mallet" position={MALLET_REST_POSITION} rotation={MALLET_REST_ROTATION} {...punchEvents}>
         <mesh position={[0, 0, -0.17]} rotation-x={Math.PI / 2}>
           <cylinderGeometry args={[0.038, 0.047, 0.4, 12]} />
           <meshStandardMaterial color="#e18338" roughness={0.72} />
