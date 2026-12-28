@@ -1,0 +1,13 @@
+/* Slightly larger reading text across the main UI */
+.wish-tip .wish-tip-text {
+  font-size: 15.5px;
+}
+.wish-tip .wish-tip-name {
+  font-size: 15px;
+}
+.wish-panel .wish-panel-text {
+  font-size: 18.5px;
+}
+.wish-panel .wish-panel-name {
+  font-size: 15.5px;
+}

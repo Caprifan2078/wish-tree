@@ -1,0 +1,64 @@
+import { defaultSpotForSlot } from '../../../shared/placement';
+import { badgeInfo, type AdminWish, type WishSpot } from '../../../shared/types';
+import SpotPicker from '../SpotPicker';
+
+export function SpotDialog({ spotTarget, spotDraft, setSpotDraft, saving, onClose, onSave }: {
+  spotTarget: AdminWish;
+  spotDraft: WishSpot | null;
+  setSpotDraft: (spot: WishSpot | null) => void;
+  saving: boolean;
+  onClose: () => void;
+  onSave: () => void;
+}) {
+  return (
+    <div
+      className="modal-backdrop"
+      onMouseDown={(e) => e.target === e.currentTarget && onClose()}
+    >
+      <div
+        className="wish-modal spot-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Место игрушки на ёлке"
+      >
+        <h2 className="modal-title">Место игрушки</h2>
+        <p className="modal-sub">
+          {spotTarget.nickname}: «{spotTarget.text.slice(0, 90)}
+          {spotTarget.text.length > 90 ? '…' : ''}»
+        </p>
+        <div className="field-label spot-label">
+          Место на ёлке
+          <span className="spot-label-hint">перетащи шарик туда, куда хочется</span>
+        </div>
+        <SpotPicker
+          value={spotDraft}
+          preview={defaultSpotForSlot(spotTarget.slot)}
+          onChange={setSpotDraft}
+          color={spotTarget.color}
+          shape={spotTarget.shape}
+          badgeImage={badgeInfo(spotTarget.badge).image ?? null}
+        />
+        <div className="modal-actions">
+          <button
+            className="btn btn-ghost btn-tiny"
+            onClick={() => setSpotDraft(null)}
+            disabled={spotDraft === null}
+          >
+            По умолчанию
+          </button>
+          <span className="flex-spacer" />
+          <button className="btn btn-ghost" onClick={onClose}>
+            Отмена
+          </button>
+          <button
+            className="btn btn-primary"
+            onClick={onSave}
+            disabled={saving}
+          >
+            {saving ? 'Сохраняю…' : 'Сохранить место'}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,167 @@
+/* ------------------------------ Hover tooltip ------------------------------ */
+
+.wish-tip {
+  position: fixed;
+  z-index: 30;
+  padding: 14px 16px 12px;
+  border-radius: 16px;
+  background: linear-gradient(160deg, rgba(16, 28, 56, 0.93), rgba(7, 14, 30, 0.95));
+  border: 1px solid rgba(246, 196, 83, 0.36);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(0, 0, 0, 0.35) inset;
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  pointer-events: none;
+  animation: tip-in 0.16s ease both;
+  user-select: text;
+}
+
+@keyframes tip-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.wish-tip-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.09);
+}
+
+.wish-tip-names {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.wish-tip-name {
+  font-family: var(--font-display);
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--gold-soft);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wish-tip-meta {
+  margin-top: 2px;
+  font-size: 10.5px;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.wish-tip-text {
+  margin: 10px 0 0;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: #eef1f8;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 7;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.wish-tip-tail {
+  margin-top: 8px;
+  font-size: 10.5px;
+  color: rgba(159, 178, 212, 0.72);
+}
+
+/* ------------------------------ Pinned wish panel ------------------------------ */
+
+.wish-panel {
+  position: absolute;
+  right: 28px;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 25;
+  width: min(380px, calc(100vw - 32px));
+  max-height: min(62vh, 560px);
+  display: flex;
+  flex-direction: column;
+  padding: 24px 24px 18px;
+  border-radius: 22px;
+  background: linear-gradient(165deg, rgba(17, 30, 60, 0.93), rgba(6, 12, 28, 0.96));
+  border: 1px solid rgba(246, 196, 83, 0.4);
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6), 0 0 40px rgba(246, 196, 83, 0.08);
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
+  animation: panel-in 0.28s cubic-bezier(0.2, 0.9, 0.25, 1.05) both;
+  user-select: text;
+}
+
+@keyframes panel-in {
+  from {
+    opacity: 0;
+    transform: translateY(-46%) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(-50%) scale(1);
+  }
+}
+
+.wish-panel-close {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+}
+
+.wish-panel-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding-right: 30px;
+}
+
+.wish-panel-name {
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--gold-soft);
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+.wish-panel-meta {
+  margin-top: 5px;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.wish-panel-text {
+  margin: 18px 0 0;
+  padding: 16px 2px 4px 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  font-size: 16px;
+  line-height: 1.65;
+  color: #f4f6fb;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(246, 196, 83, 0.45) transparent;
+}
+
+.wish-panel-foot {
+  margin-top: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.wish-panel-hint {
+  font-size: 12px;
+  color: var(--muted);
+}

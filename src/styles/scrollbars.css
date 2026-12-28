@@ -1,0 +1,26 @@
+/* Thin dark scrollbars for modal cards */
+.wish-modal::-webkit-scrollbar,
+.wish-panel ::-webkit-scrollbar,
+.wish-detail-card::-webkit-scrollbar,
+.flat-collection::-webkit-scrollbar,
+.admin-page::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+.wish-modal::-webkit-scrollbar-thumb,
+.wish-panel ::-webkit-scrollbar-thumb,
+.wish-detail-card::-webkit-scrollbar-thumb,
+.flat-collection::-webkit-scrollbar-thumb,
+.admin-page::-webkit-scrollbar-thumb {
+  background: rgba(246, 196, 83, 0.35);
+  border-radius: 999px;
+}
+
+.wish-modal::-webkit-scrollbar-track,
+.wish-panel ::-webkit-scrollbar-track,
+.wish-detail-card::-webkit-scrollbar-track,
+.flat-collection::-webkit-scrollbar-track,
+.admin-page::-webkit-scrollbar-track {
+  background: transparent;
+}

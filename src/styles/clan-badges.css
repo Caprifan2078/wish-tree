@@ -1,0 +1,102 @@
+/* ------------------------------ Clan badges in UI ------------------------------ */
+
+.badge-options {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.badge-option {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 4px;
+  border-radius: 13px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: center;
+  transition: all 0.2s ease;
+}
+
+.badge-option:hover {
+  border-color: rgba(255, 255, 255, 0.28);
+  color: var(--ink);
+}
+
+.badge-option.selected {
+  border-color: rgba(246, 196, 83, 0.65);
+  background: rgba(246, 196, 83, 0.14);
+  color: #fff1ce;
+  box-shadow: 0 0 0 2px rgba(246, 196, 83, 0.12);
+}
+
+.badge-option img,
+.badge-none-glyph {
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.badge-option img {
+  object-fit: contain;
+  background: transparent;
+  display: block;
+  border-radius: 0;
+  filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.45)) drop-shadow(0 0 5px rgba(246, 196, 83, 0.35));
+}
+
+.badge-none-glyph {
+  border: 1px dashed rgba(255, 255, 255, 0.25);
+  font-size: 15px;
+  color: var(--muted);
+}
+
+.badge-option-label {
+  font-size: 10px;
+}
+
+.tip-badge {
+  width: 46px;
+  height: 46px;
+  object-fit: contain;
+  border-radius: 0;
+  background: transparent;
+  flex: 0 0 auto;
+  filter: drop-shadow(0 0 6px rgba(246, 196, 83, 0.55)) drop-shadow(0 2px 4px rgba(0, 0, 0, 0.45));
+}
+
+.panel-badge {
+  align-self: flex-start;
+  width: 116px;
+  height: 116px;
+  object-fit: contain;
+  border-radius: 0;
+  background: transparent;
+  padding: 0;
+  margin-top: 16px;
+  filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.45)) drop-shadow(0 0 12px rgba(246, 196, 83, 0.3));
+}
+
+.admin-badge-mini {
+  width: 24px;
+  height: 24px;
+  object-fit: contain;
+  border-radius: 0;
+  background: transparent;
+  vertical-align: middle;
+}
+
+.admin-wish-meta {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}

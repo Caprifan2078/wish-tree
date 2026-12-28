@@ -1,0 +1,14 @@
+/* Locked palette/shape when a clan symbol is selected */
+.swatches.is-locked,
+.shape-options.is-locked {
+  opacity: 0.32;
+  filter: grayscale(1) brightness(0.75);
+  pointer-events: none;
+}
+.field-label.is-locked {
+  opacity: 0.5;
+}
+.swatch:disabled,
+.shape-option:disabled {
+  cursor: not-allowed;
+}

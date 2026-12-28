@@ -1,0 +1,30 @@
+/* Nickname field in the wish modal */
+.wish-input {
+  width: 100%;
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(4, 9, 21, 0.7);
+  color: var(--ink);
+  font-size: 14.5px;
+  line-height: 1.4;
+  outline: none;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+.wish-input::placeholder {
+  color: rgba(159, 178, 212, 0.55);
+}
+.wish-input:focus {
+  border-color: rgba(246, 196, 83, 0.65);
+  box-shadow: 0 0 0 3px rgba(246, 196, 83, 0.14);
+}
+.wish-input.is-locked {
+  background: rgba(255, 255, 255, 0.04);
+  border-color: rgba(255, 255, 255, 0.08);
+  color: rgba(226, 233, 246, 0.82);
+  cursor: default;
+}
+.wish-input.is-locked:focus {
+  border-color: rgba(255, 255, 255, 0.08);
+  box-shadow: none;
+}

@@ -91,16 +91,20 @@ public/clan/               Символы клана: шары, развёртк
 src/data/clanShapes.json   Контуры маскотов для объёмных пряничных фигурок
 shared/placement.ts        Расстановка игрушек по умолчанию (3D и 2D)
 public/tree/               CC0-текстуры хвои и коры для 3D-ели
-src/components/Room.tsx    Каминный зал: камин, царский герб, окно, мебель, полки с игрушками
-src/components/MedievalSquare.tsx  Средневековая площадь: дома, башня, лавки, царь, рыцари
 shared/                    Типы, палитра, символы клана, валидация пожеланий (общие для фронтенда и API)
-src/App.tsx                Главная страница, переключатель 3D/2D и логика ёлки
-src/components/TreeScene.tsx  3D-сцена (Three.js/R3F): детализированная ёлка, снег, игрушки, hover/click
-src/components/FlatTree.tsx   2D-ёлка (SVG-иллюстрация) и витрина всех игрушек
-src/components/WishModal.tsx  Форма пожелания (цвет, форма, символ клана)
-src/components/AdminPage.tsx  Админ-панель
+src/App.tsx                Выбор главной страницы или админки
+src/components/home/      Главная страница, вход, кнопки сцены и просмотр пожеланий
+src/components/scene/     Сборка 3D-сцен, камера и управление мышью и касанием
+src/components/tree/      Геометрия ёлки, огни и игрушки
+src/components/square/    Здания и персонажи площади
+src/components/room/      Каминный зал, мебель и декор
+src/components/bar/       Интерьер, персонажи и интерактивные объекты бара
+src/components/petKnight/ Модель рыцаря и краба
+src/components/flatTree/  SVG-иллюстрация 2D-ёлки и витрина игрушек
+src/components/wish/      Поля формы пожелания и выбор оформления игрушки
+src/components/admin/     Вкладки админки, диалоги и логика модерации
 src/components/Avatar.tsx     Аватар с fallback на букву
-src/styles.css             Стили (тёмная зимняя тема, адаптив)
+src/styles/                Стили по областям интерфейса, порядок каскада задан в src/styles.css
 seed/dev-seed.sql          Демо-пожелания для локального запуска
 scripts/smoke.mjs          Смоук-тест API
 tests/wish.test.ts         Тесты валидации пожеланий

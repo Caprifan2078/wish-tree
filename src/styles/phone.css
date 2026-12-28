@@ -1,0 +1,113 @@
+/* Phones: compact top bar, safe-area paddings and thumb-friendly bottom controls */
+@media (max-width: 680px) {
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+  .home {
+    --safe-top: env(safe-area-inset-top, 0px);
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+    --safe-left: env(safe-area-inset-left, 0px);
+    --safe-right: env(safe-area-inset-right, 0px);
+  }
+  .topbar {
+    padding: calc(10px + var(--safe-top)) calc(12px + var(--safe-right)) 0
+      calc(12px + var(--safe-left));
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 8px;
+  }
+  .brand {
+    min-width: 0;
+    padding: 5px 12px 5px 6px;
+    gap: 7px;
+  }
+  .brand-mark {
+    width: 30px;
+    height: 30px;
+  }
+  .brand-title {
+    font-size: 15.5px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .auth-area {
+    flex: 0 0 auto;
+    margin-left: auto;
+    gap: 6px;
+  }
+  .user-chip {
+    padding: 5px 7px 5px 5px;
+    gap: 6px;
+  }
+  .user-chip .user-name {
+    display: none;
+  }
+  .ny-countdown {
+    top: calc(62px + var(--safe-top));
+  }
+  .top-notices,
+  .toast {
+    top: calc(144px + var(--safe-top));
+  }
+  .top-notices:has(.announcement) ~ .toast {
+    top: calc(208px + var(--safe-top));
+  }
+  .cta-dock {
+    left: calc(12px + var(--safe-left));
+    right: calc(12px + var(--safe-right));
+    bottom: calc(14px + var(--safe-bottom));
+  }
+  .controls {
+    right: calc(12px + var(--safe-right));
+    bottom: calc(94px + var(--safe-bottom));
+  }
+  .wish-panel {
+    left: calc(10px + var(--safe-left));
+    right: calc(10px + var(--safe-right));
+    bottom: calc(88px + var(--safe-bottom));
+    max-height: min(46vh, 420px);
+    animation: mobile-panel-in 0.26s cubic-bezier(0.2, 0.9, 0.25, 1.05) both;
+  }
+  .home:has(.wish-panel) .controls {
+    display: none;
+  }
+  .wish-panel-close {
+    top: 10px;
+    right: 10px;
+  }
+  .modal-backdrop {
+    padding-bottom: calc(10px + var(--safe-bottom));
+  }
+  .wish-modal {
+    max-height: calc(100vh - 20px);
+  }
+  .wish-textarea,
+  .wish-input,
+  .wish-modal input,
+  .wish-modal textarea,
+  .admin-page input,
+  .admin-page textarea,
+  .admin-page select {
+    /* 16px keeps iOS Safari from zooming the page on focus */
+    font-size: 16px;
+  }
+  .easter-banner {
+    top: calc(78px + var(--safe-top));
+  }
+  .room-exit {
+    left: calc(12px + var(--safe-left));
+    bottom: calc(86px + var(--safe-bottom));
+  }
+}
+@supports (height: 100dvh) {
+  @media (max-width: 680px) {
+    .wish-modal {
+      max-height: calc(100dvh - 20px);
+    }
+    .wish-panel {
+      max-height: min(46dvh, 420px);
+    }
+  }
+}

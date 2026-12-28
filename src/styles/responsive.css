@@ -1,0 +1,179 @@
+/* ------------------------------ Responsive ------------------------------ */
+
+@media (max-width: 900px) {
+  .stat-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .hint-bar {
+    display: none;
+  }
+  .wish-panel {
+    right: 14px;
+    width: min(340px, calc(100vw - 28px));
+  }
+}
+
+@media (max-width: 680px) {
+  .topbar {
+    padding: 12px;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .brand {
+    padding: 6px 12px 6px 8px;
+    gap: 8px;
+  }
+  .brand-mark {
+    width: 32px;
+    height: 32px;
+  }
+  .brand-title {
+    font-size: 16px;
+  }
+  .brand-sub {
+    display: none;
+  }
+  .auth-area {
+    margin-left: auto;
+  }
+  .user-name {
+    max-width: 90px;
+    font-size: 12px;
+  }
+  .dev-login {
+    padding: 4px;
+    gap: 5px;
+  }
+  .dev-badge {
+    display: none;
+  }
+  .announcement {
+    top: 68px;
+    font-size: 12px;
+    padding: 8px 14px;
+    border-radius: 14px;
+    line-height: 1.4;
+  }
+  .toast {
+    top: 68px;
+    font-size: 12.5px;
+    border-radius: 14px;
+  }
+  .announcement + .toast {
+    top: 126px;
+  }
+  .empty-hint {
+    top: 112px;
+    font-size: 11.5px;
+    max-width: calc(100vw - 24px);
+    white-space: normal;
+    text-align: center;
+  }
+  .cta-dock {
+    left: 12px;
+    right: 12px;
+    bottom: 16px;
+    transform: none;
+  }
+  .cta-dock .btn-cta {
+    width: 100%;
+    padding: 14px 20px;
+  }
+  .controls {
+    right: 12px;
+    bottom: 92px;
+    gap: 6px;
+  }
+  .chip {
+    padding: 7px 11px;
+    font-size: 11.5px;
+  }
+  .wish-panel {
+    left: 10px;
+    right: 10px;
+    top: auto;
+    bottom: 86px;
+    width: auto;
+    max-height: 46vh;
+    transform: none;
+    padding: 18px 18px 14px;
+    animation: mobile-panel-in 0.26s cubic-bezier(0.2, 0.9, 0.25, 1.05) both;
+  }
+  @keyframes mobile-panel-in {
+    from {
+      opacity: 0;
+      transform: translateY(16px) scale(0.98);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+  }
+  .wish-panel-name {
+    font-size: 19px;
+  }
+  .wish-panel-text {
+    font-size: 14.5px;
+    line-height: 1.55;
+  }
+  .modal-backdrop {
+    padding: 10px;
+    align-items: flex-end;
+  }
+  .wish-modal {
+    padding: 22px 18px 16px;
+    border-radius: 22px 22px 16px 16px;
+    max-height: calc(100vh - 20px);
+  }
+  .modal-title {
+    font-size: 23px;
+  }
+  .modal-actions {
+    gap: 8px;
+  }
+  .admin-shell {
+    padding: 20px 14px 56px;
+  }
+  .admin-header {
+    flex-direction: column;
+  }
+  .admin-title {
+    font-size: 27px;
+  }
+  .stat-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .stat-card {
+    padding: 12px 14px;
+  }
+  .stat-value {
+    font-size: 24px;
+  }
+  .admin-panel {
+    padding: 12px;
+    border-radius: 16px;
+  }
+  .settings-panel {
+    padding: 16px;
+  }
+  .admin-toolbar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .admin-search {
+    max-width: none;
+  }
+  .setting-row {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+  }
+  .audit-item {
+    flex-wrap: wrap;
+  }
+  .audit-time {
+    width: 100%;
+    padding-left: 28px;
+  }
+}

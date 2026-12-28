@@ -1,0 +1,7 @@
+/* Grab cursor for the 360° tree rotation */
+.scene-wrap canvas {
+  cursor: grab;
+}
+.scene-wrap:active canvas {
+  cursor: grabbing;
+}
