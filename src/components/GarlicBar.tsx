@@ -4018,26 +4018,26 @@ function NBackWall() {
   ];
   return (
     <group>
-      {/* black-painted patch behind the emblem */}
-      <mesh position={[-5.7, 3.45, -7.142]}>
-        <circleGeometry args={[2.18, 48]} />
+      {/* black-painted patch behind the emblem (clear of the corner and the MEAD board) */}
+      <mesh position={[-5.4, 3.45, -7.14]}>
+        <circleGeometry args={[1.72, 48]} />
         <meshStandardMaterial color="#14110e" roughness={0.92} />
       </mesh>
       {/* painted «ГОБЛИНСКИЕ РИФМЫ» roundel */}
-      <mesh position={[-5.7, 3.45, -7.09]}>
-        <planeGeometry args={[4.3, 4.3]} />
+      <mesh position={[-5.4, 3.45, -7.085]}>
+        <planeGeometry args={[3.4, 3.4]} />
         <meshBasicMaterial map={emblem} transparent alphaTest={0.01} toneMapped={false} />
       </mesh>
       {/* black iron hoop + bolts */}
-      <mesh position={[-5.7, 3.45, -7.04]}>
-        <torusGeometry args={[2.12, 0.048, 8, 60]} />
+      <mesh position={[-5.4, 3.45, -7.03]}>
+        <torusGeometry args={[1.66, 0.045, 8, 60]} />
         <meshStandardMaterial color="#17110d" roughness={0.42} metalness={0.55} />
       </mesh>
       {[0, 1, 2, 3, 4, 5].map((i) => {
         const a = (i / 6) * Math.PI * 2 + 0.5;
         return (
-          <mesh key={i} position={[-5.7 + Math.cos(a) * 2.12, 3.45 + Math.sin(a) * 2.12, -7.01]}>
-            <sphereGeometry args={[0.05, 8, 6]} />
+          <mesh key={i} position={[-5.4 + Math.cos(a) * 1.66, 3.45 + Math.sin(a) * 1.66, -7.0]}>
+            <sphereGeometry args={[0.045, 8, 6]} />
             <meshStandardMaterial color="#2a2018" metalness={0.6} roughness={0.4} />
           </mesh>
         );
@@ -4572,10 +4572,6 @@ function NHelmet({ helm, headY, plume }: { helm: 0 | 1 | 2; headY: number; plume
           <mesh position={[0, 0.15, -0.03]} rotation-x={-0.22}>
             <coneGeometry args={[0.06, 0.16, 12]} />
             <meshStandardMaterial {...steel} />
-          </mesh>
-          <mesh position={[0, -0.01, 0.118]} scale={[1, 1.25, 0.6]}>
-            <torusGeometry args={[0.103, 0.014, 8, 26]} />
-            <meshStandardMaterial {...steelDark} />
           </mesh>
           {plume && (
             <mesh position={[0, 0.2, -0.08]} rotation-x={-0.5}>
