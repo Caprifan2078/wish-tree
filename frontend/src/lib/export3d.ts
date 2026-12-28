@@ -36,7 +36,7 @@ export const OFFLINE_ASSET_PATHS: readonly string[] = [
   '/kaban.webp',
   '/bar/backwall.webp',
   '/bar/barback.webp',
-  '/bar/face-punch.mp3',
+  '/bar/goblin-bonk.mp3',
   '/bar/left.webp',
   '/bar/windows.webp',
   ...Object.values(BAR_PAINTINGS),

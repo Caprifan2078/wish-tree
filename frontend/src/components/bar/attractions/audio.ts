@@ -1,4 +1,6 @@
 type AudioCtor = typeof AudioContext;
+// Skip the silence at the start of the MP3 so the sound lands with the mallet.
+const GOBLIN_PUNCH_SOUND_OFFSET = 0.56;
 let sharedAudio: AudioContext | null = null;
 let goblinPunchBuffer: Promise<AudioBuffer> | null = null;
 
@@ -62,7 +64,7 @@ export async function playGoblinPunchSound(impactAt: number) {
     const ctx = getBarAudio();
     if (!ctx) return;
     const ready = ctx.resume();
-    goblinPunchBuffer ??= fetch('/bar/face-punch.mp3').then(async (response) => {
+    goblinPunchBuffer ??= fetch('/bar/goblin-bonk.mp3').then(async (response) => {
       if (!response.ok) throw new Error('Не удалось загрузить звук удара');
       return ctx.decodeAudioData(await response.arrayBuffer());
     });
@@ -70,7 +72,8 @@ export async function playGoblinPunchSound(impactAt: number) {
     const source = ctx.createBufferSource();
     source.buffer = buffer;
     source.connect(ctx.destination);
-    source.start(ctx.currentTime + Math.max(0, (impactAt - performance.now()) / 1000));
+    const startAt = ctx.currentTime + Math.max(0, (impactAt - performance.now()) / 1000);
+    source.start(startAt, GOBLIN_PUNCH_SOUND_OFFSET);
   } catch {
     goblinPunchBuffer = null;
   }
