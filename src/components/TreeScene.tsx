@@ -1441,6 +1441,28 @@ function ClanCookie({ badge }: { badge: BadgeId }) {
   );
 }
 
+const PLAIN_ORNAMENT_SCALE = 1.24;
+const PLAIN_ORNAMENT_TOP = { ball: 0.27, star: 0.195, crystal: 0.25 };
+const PLAIN_ORNAMENT_GEOMETRY = {
+  ball: new THREE.SphereGeometry(0.2, 32, 32),
+  star: makeStarGeometry(0.18, 0.082, 0.065),
+  crystal: new THREE.OctahedronGeometry(0.245),
+};
+const CRYSTAL_EDGES = new THREE.EdgesGeometry(PLAIN_ORNAMENT_GEOMETRY.crystal);
+const GOLD_ORNAMENT_TRIM_OPTIONS = {
+  color: '#f6c453',
+  metalness: 0.7,
+  roughness: 0.28,
+  emissive: '#865517',
+  emissiveIntensity: 0.4,
+};
+const GOLD_ORNAMENT_TRIM = new THREE.MeshStandardMaterial(GOLD_ORNAMENT_TRIM_OPTIONS);
+const ORNAMENT_OUTLINE = new THREE.MeshBasicMaterial({
+  color: '#442a26',
+  side: THREE.BackSide,
+  toneMapped: false,
+});
+
 interface OrnamentProps {
   wish: PublicWish;
   hovered: boolean;
@@ -1466,12 +1488,10 @@ function WishOrnament({
     () => ornamentPlacement(wish.slot, wish.spot, ornamentRadialInset(wish)),
     [wish.slot, wish.spot, wish.badge, wish.shape],
   );
-  const [starGeometry] = useState(() => makeStarGeometry(0.18, 0.082, 0.065));
   const groupRef = useRef<THREE.Group>(null);
   const glowRef = useRef<THREE.SpriteMaterial>(null);
   const materialRef = useRef<THREE.MeshPhysicalMaterial>(null);
-  const crystalRef = useRef<THREE.Mesh>(null);
-  const starRef = useRef<THREE.Mesh>(null);
+  const plainBodyRef = useRef<THREE.Mesh>(null);
   const faceRef = useRef<THREE.Group>(null);
   const bornAt = useRef<number>(performance.now() + Math.min(18, Math.max(0, wish.slot)) * 45);
   const currentScale = useRef(0.05);
@@ -1480,15 +1500,13 @@ function WishOrnament({
   const hasBadge = wish.badge !== 'none';
   const badgeKind = hasBadge ? badgeInfo(wish.badge).kind : 'none';
   const isFigurine = badgeKind === 'figurine';
-  const ornamentTop = isFigurine
-    ? 0.36
-    : hasBadge
-      ? 0.38
-      : wish.shape === 'star'
-        ? 0.195
-        : wish.shape === 'crystal'
-          ? 0.25
-          : 0.27;
+  const isStar = wish.shape === 'star';
+  const isCrystal = wish.shape === 'crystal';
+  const plainGeometry = PLAIN_ORNAMENT_GEOMETRY[wish.shape];
+  const plainTop = PLAIN_ORNAMENT_TOP[wish.shape];
+  const ornamentTop = hasBadge
+    ? (isFigurine ? 0.36 : 0.38)
+    : plainTop * PLAIN_ORNAMENT_SCALE;
 
   const hanger = useMemo(() => {
     const anchorY = Math.min(7.46, placement.y + 0.52);
@@ -1508,7 +1526,7 @@ function WishOrnament({
     return { mid, quat, len, anchor: to };
   }, [placement.x, placement.y, placement.z, placement.angle, ornamentTop]);
 
-  useFrame(({ clock, camera }, delta) => {
+  useFrame(({ camera }, delta) => {
     const now = performance.now();
     const p = Math.max(0, Math.min(1, (now - bornAt.current) / 850));
     const c1 = 1.70158;
@@ -1543,12 +1561,12 @@ function WishOrnament({
     if (materialRef.current) {
       materialRef.current.emissiveIntensity = THREE.MathUtils.lerp(
         materialRef.current.emissiveIntensity,
-        active ? 1.05 : 0.32,
+        active ? 0.78 : 0.2,
         Math.min(1, delta * 8),
       );
     }
-    if (starRef.current && !hasBadge && wish.shape === 'star') {
-      billboardToCamera(starRef.current, camera);
+    if (plainBodyRef.current && isStar) {
+      billboardToCamera(plainBodyRef.current, camera);
     }
     if (faceRef.current && hasBadge) {
       // Badges stay still at rest; only the inertia swing from tree dragging moves them.
@@ -1556,7 +1574,7 @@ function WishOrnament({
     }
   });
 
-  const orientY = hasBadge || wish.shape === 'star' ? 0 : Math.PI / 2 - placement.angle;
+  const orientY = hasBadge || isStar ? 0 : Math.PI / 2 - placement.angle;
 
   return (
     <group position={[placement.x, placement.y, placement.z]}>
@@ -1607,76 +1625,42 @@ function WishOrnament({
           />
         </sprite>
 
-        {!hasBadge && wish.shape === 'ball' && (
-          <group>
-            <mesh>
-              <sphereGeometry args={[0.2, 32, 32]} />
+        {!hasBadge && (
+          <group scale={PLAIN_ORNAMENT_SCALE}>
+            <mesh key={wish.shape} ref={plainBodyRef} geometry={plainGeometry} castShadow receiveShadow>
               <meshPhysicalMaterial
+                attach={isStar ? 'material-0' : 'material'}
                 ref={materialRef}
                 color={wish.color}
-                roughness={0.16}
+                roughness={0.22}
                 metalness={0.3}
-                clearcoat={1}
+                clearcoat={0.85}
                 clearcoatRoughness={0.12}
                 emissive={wish.color}
-                emissiveIntensity={0.32}
+                emissiveIntensity={0.2}
+                flatShading={isCrystal}
               />
+              {isStar && <meshStandardMaterial attach="material-1" {...GOLD_ORNAMENT_TRIM_OPTIONS} />}
+              {/* Only the back faces of the larger shell show around the silhouette. */}
+              <mesh geometry={plainGeometry} material={ORNAMENT_OUTLINE} scale={1.065} />
+              {isCrystal && (
+                <lineSegments geometry={CRYSTAL_EDGES} scale={1.005}>
+                  <lineBasicMaterial color="#ffe0a6" toneMapped={false} />
+                </lineSegments>
+              )}
             </mesh>
-            <mesh rotation-x={Math.PI / 2}>
-              <torusGeometry args={[0.2, 0.011, 8, 36]} />
-              <meshStandardMaterial color="#f6c453" metalness={0.85} roughness={0.25} />
-            </mesh>
-            <mesh position={[0, 0.2, 0]}>
-              <cylinderGeometry args={[0.055, 0.072, 0.07, 12]} />
-              <meshStandardMaterial
-                color="#f6c453"
-                metalness={0.9}
-                roughness={0.25}
-                emissive="#8a5a12"
-                emissiveIntensity={0.35}
-              />
-            </mesh>
-          </group>
-        )}
-
-        {!hasBadge && (
-          <mesh position={[0, ornamentTop - 0.005, 0]}>
-            <torusGeometry args={[0.03, 0.01, 8, 20]} />
-            <meshStandardMaterial color="#f6c453" metalness={0.9} roughness={0.25} />
-          </mesh>
-        )}
-
-        {!hasBadge && wish.shape === 'star' && (
-          <group>
-            <mesh ref={starRef} geometry={starGeometry}>
-              <meshPhysicalMaterial
-                ref={materialRef}
-                color={wish.color}
-                roughness={0.2}
-                metalness={0.55}
-                clearcoat={0.8}
-                emissive={wish.color}
-                emissiveIntensity={0.32}
-              />
-            </mesh>
-          </group>
-        )}
-
-        {!hasBadge && wish.shape === 'crystal' && (
-          <group>
-            <mesh ref={crystalRef}>
-              <octahedronGeometry args={[0.245, 0]} />
-              <meshPhysicalMaterial
-                ref={materialRef}
-                color={wish.color}
-                roughness={0.08}
-                metalness={0.5}
-                clearcoat={1}
-                clearcoatRoughness={0.08}
-                emissive={wish.color}
-                emissiveIntensity={0.32}
-                flatShading
-              />
+            {wish.shape === 'ball' && (
+              <>
+                <mesh rotation-x={Math.PI / 2} material={GOLD_ORNAMENT_TRIM}>
+                  <torusGeometry args={[0.2, 0.011, 8, 36]} />
+                </mesh>
+                <mesh position={[0, 0.2, 0]} material={GOLD_ORNAMENT_TRIM}>
+                  <cylinderGeometry args={[0.055, 0.072, 0.07, 12]} />
+                </mesh>
+              </>
+            )}
+            <mesh position={[0, plainTop - 0.005, 0]} material={GOLD_ORNAMENT_TRIM}>
+              <torusGeometry args={[0.03, 0.01, 8, 20]} />
             </mesh>
           </group>
         )}
