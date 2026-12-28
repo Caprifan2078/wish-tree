@@ -6,6 +6,7 @@ import type { SceneKind } from './types';
 
 interface SceneGesturesOptions {
   scene: SceneKind;
+  treeRotationLocked: boolean;
   treeRef: RefObject<THREE.Group | null>;
   swingRef: RefObject<OrnamentSwing>;
   interactRef: RefObject<number>;
@@ -18,6 +19,7 @@ interface SceneGesturesOptions {
 
 export function useSceneGestures({
   scene,
+  treeRotationLocked,
   treeRef,
   swingRef,
   interactRef,
@@ -31,6 +33,8 @@ export function useSceneGestures({
   onManualRotateRef.current = onManualRotate;
   const sceneRef = useRef(scene);
   sceneRef.current = scene;
+  const treeRotationLockedRef = useRef(treeRotationLocked);
+  treeRotationLockedRef.current = treeRotationLocked;
   const dragRef = useRef({
     mode: 'none' as 'none' | 'tree' | 'camera' | 'pan',
     pointerId: -1,
@@ -169,6 +173,7 @@ export function useSceneGestures({
       d.lastY = e.clientY;
       d.moved += Math.abs(dx) + Math.abs(dy);
       if (d.mode === 'tree') {
+        if (treeRotationLockedRef.current) return;
         const g = treeRef.current;
         const dRot = dx * 0.0085;
         if (g) g.rotation.y += dRot;

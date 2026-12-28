@@ -45,8 +45,15 @@ function SceneContent({
     const [x, y, z] = barCameraPosition();
     return Math.hypot(x, y - BAR_TARGET[1], z);
   }, []);
+  const selectedPlacement = useMemo(() => {
+    if (selectedId == null) return null;
+    const wish = wishes.find((w) => w.id === selectedId);
+    return wish ? ornamentPlacement(wish.slot, wish.spot, ornamentRadialInset(wish)) : null;
+  }, [wishes, selectedId]);
+
   const dragRef = useSceneGestures({
     scene,
+    treeRotationLocked: selectedPlacement !== null,
     treeRef,
     swingRef,
     interactRef,
@@ -56,12 +63,6 @@ function SceneContent({
     barHomeDistance,
     onManualRotate,
   });
-
-  const selectedPlacement = useMemo(() => {
-    if (selectedId == null) return null;
-    const wish = wishes.find((w) => w.id === selectedId);
-    return wish ? ornamentPlacement(wish.slot, wish.spot, ornamentRadialInset(wish)) : null;
-  }, [wishes, selectedId]);
 
   useEffect(() => {
     cameraOverrideRef.current = false;
