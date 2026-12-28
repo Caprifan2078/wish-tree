@@ -4521,72 +4521,264 @@ function NRightWallDecor() {
 
 /* ----------------------------- people ----------------------------- */
 
-function NHelmet({ helm, headY, plume }: { helm: 0 | 1 | 2; headY: number; plume?: string }) {
-  const steel = { color: '#8b98a8', roughness: 0.36, metalness: 0.78 } as const;
-  const steelDark = { color: '#67717f', roughness: 0.44, metalness: 0.7 } as const;
+type PatronHelm = 'great' | 'bascinet' | 'kettle';
+
+interface PatronSkin {
+  helm: PatronHelm;
+  plate: string;
+  trim: string;
+  cloth: string;
+  skin: string;
+  beard?: string;
+  plume?: boolean;
+}
+
+const PATRON_SKINS = {
+  crimson: { helm: 'great', plate: '#53565f', trim: '#d3a762', cloth: '#a93242', skin: '#bd8a68', plume: true },
+  cobalt: { helm: 'bascinet', plate: '#93a8c1', trim: '#d2deeb', cloth: '#3c75bc', skin: '#d6a57d', plume: true },
+  ivory: { helm: 'great', plate: '#9e9a98', trim: '#e5cda2', cloth: '#e1d4b8', skin: '#b67c5c' },
+  forest: { helm: 'kettle', plate: '#838e7f', trim: '#c4ae66', cloth: '#4d8a56', skin: '#b78460', beard: '#533525' },
+  copper: { helm: 'great', plate: '#a66f4c', trim: '#ebbf7a', cloth: '#317d75', skin: '#9b6248', plume: true },
+  violet: { helm: 'bascinet', plate: '#6f717f', trim: '#d5b6c8', cloth: '#8956a2', skin: '#9f684d', beard: '#262222' },
+  teal: { helm: 'kettle', plate: '#597b8a', trim: '#c4d7cf', cloth: '#42a2a3', skin: '#d9ac8e', beard: '#a56a45' },
+} satisfies Record<string, PatronSkin>;
+
+// The bascinet comes down behind the ears but stops at the brow in front.
+function buildPatronBascinet() {
+  const segments = 32;
+  const rings = 12;
+  const positions = [0, 0.204, -0.009];
+  const indices: number[] = [];
+  for (let ring = 1; ring <= rings; ring++) {
+    for (let i = 0; i < segments; i++) {
+      const angle = (i / segments) * Math.PI * 2;
+      const fromFront = Math.min(angle, Math.PI * 2 - angle);
+      const side = THREE.MathUtils.smoothstep(fromFront, 0.68, 1.65);
+      const theta = THREE.MathUtils.lerp(1.33, 2.45, side) * (ring / rings);
+      const radius = 0.143 * Math.sin(theta) * (1 - 0.16 * Math.max(0, Math.cos(theta)));
+      positions.push(
+        Math.sin(angle) * radius,
+        0.023 + 0.181 * Math.cos(theta),
+        Math.cos(angle) * radius - 0.009,
+      );
+      const index = 1 + (ring - 1) * segments + i;
+      const next = 1 + (ring - 1) * segments + (i + 1) % segments;
+      if (ring === 1) {
+        indices.push(0, index, next);
+      } else {
+        indices.push(index - segments, index, next, index - segments, next, next - segments);
+      }
+    }
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setIndex(indices);
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
+const CUIRASS_PROFILE = [
+  // Height from the shoulders, half-width, half-depth and center depth.
+  { y: -0.46, width: 0.166, depth: 0.126, center: 0.01 },
+  { y: -0.38, width: 0.172, depth: 0.132, center: 0.013 },
+  { y: -0.29, width: 0.187, depth: 0.151, center: 0.022 },
+  { y: -0.20, width: 0.205, depth: 0.178, center: 0.024 },
+  { y: -0.125, width: 0.205, depth: 0.173, center: 0.025 },
+  { y: -0.06, width: 0.191, depth: 0.15, center: 0.012 },
+  { y: -0.005, width: 0.155, depth: 0.114, center: 0 },
+  { y: 0.039, width: 0.086, depth: 0.069, center: 0 },
+];
+
+function buildPatronCuirass() {
+  const geometry = new THREE.LatheGeometry(
+    CUIRASS_PROFILE.map(({ width, y }) => new THREE.Vector2(width, y)),
+    28,
+    Math.PI,
+  );
+  const position = geometry.getAttribute('position');
+  for (let i = 0; i < position.count; i++) {
+    const section = CUIRASS_PROFILE[i % CUIRASS_PROFILE.length];
+    position.setZ(i, (position.getZ(i) * section.depth) / section.width + section.center);
+  }
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
+function buildPatronBadge(scale: number, lift: number) {
+  const outline = new THREE.Shape();
+  outline.moveTo(0, 0.076);
+  outline.lineTo(-0.063, 0.057);
+  outline.quadraticCurveTo(-0.059, -0.029, 0, -0.075);
+  outline.quadraticCurveTo(0.059, -0.029, 0.063, 0.057);
+  outline.closePath();
+
+  const points = outline.getPoints(8).slice(0, -1);
+  const positions = [0, -0.167, 0.202 + lift];
+  const indices: number[] = [];
+  // Subdivide the badge so it follows the curvature of the chest.
+  for (let ring = 1; ring <= 4; ring++) {
+    for (let i = 0; i < points.length; i++) {
+      const x = (points[i].x * scale * ring) / 4;
+      const y = (points[i].y * scale * ring) / 4 - 0.167;
+      const upperIndex = CUIRASS_PROFILE.findIndex((section) => section.y >= y);
+      const lower = CUIRASS_PROFILE[upperIndex - 1];
+      const upper = CUIRASS_PROFILE[upperIndex];
+      const t = (y - lower.y) / (upper.y - lower.y);
+      const width = THREE.MathUtils.lerp(lower.width, upper.width, t);
+      const depth = THREE.MathUtils.lerp(lower.depth, upper.depth, t);
+      const center = THREE.MathUtils.lerp(lower.center, upper.center, t);
+      positions.push(x, y, center + depth * Math.sqrt(1 - (x / width) ** 2) + lift);
+      const index = 1 + (ring - 1) * points.length + i;
+      const next = 1 + (ring - 1) * points.length + (i + 1) % points.length;
+      if (ring === 1) {
+        indices.push(0, index, next);
+      } else {
+        indices.push(index - points.length, index, next, index - points.length, next, next - points.length);
+      }
+    }
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setIndex(indices);
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
+function createPatronGeometry() {
+  const revolved = (profile: [number, number][]) => new THREE.LatheGeometry(
+    profile.map(([radius, y]) => new THREE.Vector2(radius, y)),
+    20,
+  );
+  const plume = new THREE.LatheGeometry(
+    [new THREE.Vector2(0, 0), new THREE.Vector2(0.024, 0.036),
+      new THREE.Vector2(0.041, 0.075), new THREE.Vector2(0.033, 0.118), new THREE.Vector2(0, 0.168)],
+    12,
+  );
+  const position = plume.getAttribute('position');
+  for (let i = 0; i < position.count; i++) {
+    const y = position.getY(i);
+    position.setXYZ(i, 0.82 * position.getX(i), y - 2 * y * y, position.getZ(i) - 5.3 * y * y);
+  }
+  plume.computeVertexNormals();
+
+  return {
+    round: new THREE.SphereGeometry(1, 16, 12),
+    box: new THREE.BoxGeometry(1, 1, 1),
+    cuirass: buildPatronCuirass(),
+    pauldron: revolved([[1, -0.10], [1, 0.03], [0.96, 0.28], [0.81, 0.56], [0.59, 0.79], [0.31, 0.94], [0, 1]]),
+    pauldronRim: revolved([[0.98, -0.25], [1.025, -0.18], [1, -0.10]]),
+    pauldronLining: revolved([[0.88, -0.65], [0.98, -0.52], [0.99, -0.37], [0.98, -0.25]]),
+    bascinet: buildPatronBascinet(),
+    kettleDome: new THREE.SphereGeometry(0.14, 24, 10, 0, Math.PI * 2, 0, Math.PI / 2),
+    kettleBrim: new THREE.LatheGeometry(
+      [[0.134, 0.009], [0.147, 0.015], [0.216, -0.016], [0.215, -0.025], [0.139, -0.004]]
+        .map(([radius, y]) => new THREE.Vector2(radius, y)),
+      28,
+    ),
+    greatBrow: new THREE.CylinderGeometry(0.132, 0.151, 0.096, 12),
+    greatCrown: new THREE.CylinderGeometry(0.103, 0.132, 0.033, 12),
+    greatChin: new THREE.CylinderGeometry(0.151, 0.142, 0.137, 12),
+    greatSlitSides: new THREE.CylinderGeometry(0.151, 0.151, 0.026, 8, 1, true, Math.PI / 3, Math.PI * 4 / 3),
+    greatLining: new THREE.CylinderGeometry(0.128, 0.128, 0.08, 12),
+    neck: new THREE.CylinderGeometry(0.074, 0.097, 0.064, 14),
+    badgeRim: buildPatronBadge(1, 0.005),
+    badgeField: buildPatronBadge(0.81, 0.01),
+    plume,
+  };
+}
+
+type PatronGeometry = ReturnType<typeof createPatronGeometry>;
+
+function NPatronHead({
+  headY,
+  skin,
+  geometry,
+  materials,
+}: {
+  headY: number;
+  skin: PatronSkin;
+  geometry: PatronGeometry;
+  materials: ReturnType<typeof createPatronMaterials>;
+}) {
+  const { plate, trim, leather, face, eyes, beard, cloth } = materials;
+
   return (
     <group position={[0, headY, 0]}>
-      {/* mail coif around the neck and cheeks */}
-      <mesh position={[0, -0.02, -0.01]} scale={[1.08, 1.02, 1.04]}>
-        <sphereGeometry args={[0.122, 16, 10, 0, Math.PI * 2, Math.PI * 0.3, Math.PI * 0.62]} />
-        <meshStandardMaterial color="#59616e" roughness={0.72} metalness={0.45} side={THREE.DoubleSide} />
-      </mesh>
-      {helm === 1 && (
-        <group position={[0, 0.035, 0]}>
-          {/* great helm: flat-topped bucket with an eye slit */}
-          <mesh>
-            <cylinderGeometry args={[0.132, 0.145, 0.25, 18]} />
-            <meshStandardMaterial {...steel} />
-          </mesh>
-          <mesh position={[0, 0.125, 0]}>
-            <sphereGeometry args={[0.132, 18, 10, 0, Math.PI * 2, 0, Math.PI * 0.5]} />
-            <meshStandardMaterial {...steel} />
-          </mesh>
-          <mesh position={[0, 0.04, 0]}>
-            <cylinderGeometry args={[0.139, 0.1405, 0.03, 14, 1, true, -0.72, 1.44]} />
-            <meshStandardMaterial color="#14110d" roughness={0.85} side={THREE.DoubleSide} />
-          </mesh>
-          <mesh position={[0, -0.02, 0.14]}>
-            <boxGeometry args={[0.022, 0.14, 0.022]} />
-            <meshStandardMaterial {...steelDark} />
-          </mesh>
-          <mesh position={[0, 0.095, 0.132]} rotation-x={Math.PI / 2}>
-            <torusGeometry args={[0.132, 0.008, 6, 24]} />
-            <meshStandardMaterial color="#b8893f" roughness={0.35} metalness={0.7} />
-          </mesh>
-          {plume && (
-            <mesh position={[0, 0.19, -0.07]} rotation-x={-0.55}>
-              <coneGeometry args={[0.05, 0.24, 8]} />
-              <meshStandardMaterial color={plume} roughness={0.85} />
-            </mesh>
+      <mesh position={[0, -0.13, 0]} geometry={geometry.neck} material={leather} />
+      {skin.helm === 'great' ? (
+        <>
+          <mesh position={[0, 0.102, 0]} geometry={geometry.greatBrow} material={[plate, plate, leather]} />
+          <mesh position={[0, 0.1665, 0]} geometry={geometry.greatCrown} material={plate} />
+          <mesh position={[0, -0.0405, 0]} geometry={geometry.greatChin} material={[plate, leather, plate]} />
+          <mesh position={[0, 0.041, 0]} geometry={geometry.greatSlitSides} material={plate} />
+          <mesh position={[0, 0.041, 0]} geometry={geometry.greatLining} material={leather} />
+          <mesh position={[0, 0.018, 0.149]} scale={[0.022, 0.17, 0.016]} geometry={geometry.box} material={trim} />
+          {[-1, 1].map((side) => (
+            <mesh
+              key={side}
+              position={[side * 0.066, -0.025, 0.133]}
+              scale={0.01}
+              geometry={geometry.round}
+              material={trim}
+            />
+          ))}
+        </>
+      ) : (
+        <>
+          <mesh scale={[0.111, 0.119, 0.117]} geometry={geometry.round} material={face} />
+          <mesh position={[0, -0.018, 0.107]} scale={[0.023, 0.027, 0.024]} geometry={geometry.round} material={face} />
+          {[-1, 1].map((side) => (
+            <mesh
+              key={side}
+              position={[side * 0.043, 0.013, 0.107]}
+              scale={[0.012, 0.01, 0.008]}
+              geometry={geometry.round}
+              material={eyes}
+            />
+          ))}
+          {beard ? (
+            <mesh position={[0, -0.077, 0.058]} scale={[0.082, 0.058, 0.059]} geometry={geometry.round} material={beard} />
+          ) : (
+            <mesh position={[0, -0.062, 0.099]} scale={[0.027, 0.006, 0.006]} geometry={geometry.round} material={leather} />
           )}
-        </group>
+          {skin.helm === 'bascinet' ? (
+            <>
+              <mesh geometry={geometry.bascinet} material={plate} />
+              {[-1, 1].map((side) => (
+                <mesh
+                  key={side}
+                  position={[side * 0.128, 0.028, 0.055]}
+                  scale={0.012}
+                  geometry={geometry.round}
+                  material={trim}
+                />
+              ))}
+            </>
+          ) : (
+            <group position={[0, 0.06, 0]} rotation-x={-0.1}>
+              <mesh scale={[1, 0.81, 1]} geometry={geometry.kettleDome} material={plate} />
+              <mesh geometry={geometry.kettleBrim} material={trim} />
+            </group>
+          )}
+        </>
       )}
-      {helm === 2 && (
-        <group position={[0, 0.04, 0]}>
-          {/* open-faced bascinet with a modest point and face frame */}
-          <mesh position={[0, 0.02, -0.008]} scale={[1, 1.06, 1.02]}>
-            <sphereGeometry args={[0.13, 18, 10, 0, Math.PI * 2, 0, Math.PI * 0.56]} />
-            <meshStandardMaterial {...steel} side={THREE.DoubleSide} />
-          </mesh>
-          <mesh position={[0, 0.15, -0.03]} rotation-x={-0.22}>
-            <coneGeometry args={[0.06, 0.16, 12]} />
-            <meshStandardMaterial {...steel} />
-          </mesh>
-          <mesh position={[0, -0.01, 0.118]} scale={[1, 1.25, 0.6]}>
-            <torusGeometry args={[0.103, 0.014, 8, 26]} />
-            <meshStandardMaterial {...steelDark} />
-          </mesh>
-          {plume && (
-            <mesh position={[0, 0.2, -0.08]} rotation-x={-0.5}>
-              <coneGeometry args={[0.045, 0.22, 8]} />
-              <meshStandardMaterial color={plume} roughness={0.85} />
-            </mesh>
-          )}
-        </group>
+      {skin.plume && (
+        <mesh position={[0, skin.helm === 'bascinet' ? 0.176 : 0.161, -0.03]} geometry={geometry.plume} material={cloth} />
       )}
     </group>
   );
+}
+
+function createPatronMaterials(skin: PatronSkin) {
+  return {
+    plate: new THREE.MeshStandardMaterial({ color: skin.plate, metalness: 0.71, roughness: 0.38, side: THREE.DoubleSide }),
+    trim: new THREE.MeshStandardMaterial({ color: skin.trim, metalness: 0.58, roughness: 0.47, side: THREE.DoubleSide }),
+    cloth: new THREE.MeshStandardMaterial({ color: skin.cloth, roughness: 0.82 }),
+    leather: new THREE.MeshStandardMaterial({ color: '#32271f', roughness: 0.88 }),
+    face: new THREE.MeshStandardMaterial({ color: skin.skin, roughness: 0.78 }),
+    eyes: new THREE.MeshBasicMaterial({ color: '#1e1510' }),
+    beard: skin.beard ? new THREE.MeshStandardMaterial({ color: skin.beard, roughness: 0.94 }) : null,
+  };
 }
 
 function NPatron({
@@ -4596,17 +4788,9 @@ function NPatron({
   seatY = 0.47,
   handY = 0.9,
   handZ = 0.46,
-  tunic = '#4f3b28',
-  skin = '#d6a57d',
-  hair = '#2f1d12',
-  hat = 0,
-  beard = false,
-  cloak,
   mug = false,
-  scale = 1,
-  armor = false,
-  helm = 0,
-  plume,
+  skin,
+  geometry,
 }: {
   x: number;
   z: number;
@@ -4614,166 +4798,70 @@ function NPatron({
   seatY?: number;
   handY?: number;
   handZ?: number;
-  tunic?: string;
-  skin?: string;
-  hair?: string;
-  hat?: number;
-  beard?: boolean;
-  cloak?: string;
   mug?: boolean;
-  scale?: number;
-  armor?: boolean;
-  helm?: 0 | 1 | 2;
-  plume?: string;
+  skin: PatronSkin;
+  geometry: PatronGeometry;
 }) {
-  const trouser = '#2a231d';
   const shoulderY = seatY + 0.53;
-  const headY = shoulderY + 0.2;
   const hipY = seatY + 0.06;
-  const steel = { color: '#8b98a8', roughness: 0.36, metalness: 0.76 } as const;
-  const steelDark = { color: '#67717f', roughness: 0.44, metalness: 0.7 } as const;
+  const materials = useMemo(() => createPatronMaterials(skin), [skin]);
+  const { plate, trim, cloth, leather } = materials;
+
   return (
-    <group position={[x, 0, z]} rotation-y={rotY} scale={scale}>
-      {/* seated legs */}
-      {[-1, 1].map((s) => (
-        <group key={s}>
-          <NCyl a={[s * 0.105, hipY, 0.04]} b={[s * 0.12, seatY + 0.05, 0.37]} r={0.085} color={trouser} rough={0.85} />
-          <NCyl a={[s * 0.12, seatY + 0.05, 0.37]} b={[s * 0.12, 0.06, 0.4]} r={0.066} color={trouser} rough={0.85} />
-          <mesh position={[s * 0.12, 0.045, 0.47]} scale={[1, 0.7, 1.8]}>
-            <sphereGeometry args={[0.06, 10, 8]} />
-            <meshStandardMaterial color="#1c130c" roughness={0.7} />
-          </mesh>
+    <group position={[x, 0, z]} rotation-y={rotY}>
+      {[-1, 1].map((side) => (
+        <group key={side}>
+          <NCyl a={[side * 0.105, hipY, 0.04]} b={[side * 0.12, seatY + 0.05, 0.37]} r={0.085} color={skin.cloth} rough={0.85} />
+          <NCyl a={[side * 0.12, seatY + 0.05, 0.37]} b={[side * 0.12, 0.06, 0.4]} r={0.066} color="#2a231d" rough={0.85} />
+          <mesh position={[side * 0.12, 0.045, 0.47]} scale={[0.06, 0.042, 0.108]} geometry={geometry.round} material={leather} />
         </group>
       ))}
-      {/* torso: cloth tunic or steel cuirass for armoured guests */}
-      <NCyl
-        a={[0, hipY, 0]}
-        b={[0, shoulderY, 0]}
-        r={0.2}
-        r2={0.175}
-        color={armor ? steel.color : tunic}
-        rough={armor ? steel.roughness : 0.88}
-        metal={armor ? steel.metalness : 0}
-      />
-      <mesh position={[0, shoulderY - 0.01, 0]} scale={[1.12, 0.6, 0.86]}>
-        <sphereGeometry args={[0.2, 14, 10]} />
-        <meshStandardMaterial
-          color={armor ? steel.color : tunic}
-          roughness={armor ? steel.roughness : 0.88}
-          metalness={armor ? steel.metalness : 0}
-        />
+      <group position={[0, shoulderY, 0]}>
+        <mesh geometry={geometry.cuirass} material={plate} />
+        <mesh geometry={geometry.badgeRim} material={trim} />
+        <mesh geometry={geometry.badgeField} material={cloth} />
+      </group>
+      <mesh position={[0, hipY + 0.08, 0]}>
+        <cylinderGeometry args={[0.185, 0.185, 0.034, 16, 1, true]} />
+        <meshStandardMaterial color="#302015" roughness={0.72} side={THREE.DoubleSide} />
       </mesh>
-      {armor && (
-        <>
-          {/* breastplate ridge and waist tasset */}
-          <mesh position={[0, shoulderY - 0.21, 0.115]} scale={[1.05, 1.12, 0.62]}>
-            <sphereGeometry args={[0.165, 16, 12]} />
-            <meshStandardMaterial {...steel} />
-          </mesh>
-          <mesh position={[0, hipY + 0.1, 0.02]}>
-            <cylinderGeometry args={[0.205, 0.215, 0.12, 16, 1, true]} />
-            <meshStandardMaterial {...steelDark} side={THREE.DoubleSide} />
-          </mesh>
-          {/* pauldrons */}
-          {[-1, 1].map((s) => (
-            <mesh key={`pauld-${s}`} position={[s * 0.205, shoulderY - 0.03, 0.01]} scale={[1.05, 0.82, 0.98]}>
-              <sphereGeometry args={[0.105, 14, 10]} />
-              <meshStandardMaterial {...steel} />
-            </mesh>
-          ))}
-        </>
-      )}
-      <mesh position={[0, hipY + 0.09, 0]} rotation-x={Math.PI / 2}>
-        <torusGeometry args={[0.198, 0.022, 6, 18]} />
-        <meshStandardMaterial color="#24160c" roughness={0.6} />
-      </mesh>
-      {cloak && (
-        <mesh position={[0, hipY + 0.34, -0.11]} scale={[1, 1, 0.72]}>
-          <cylinderGeometry args={[0.19, 0.3, 0.78, 12, 1, true]} />
-          <meshStandardMaterial color={cloak} roughness={0.92} side={THREE.DoubleSide} />
-        </mesh>
-      )}
-      {/* neck + head */}
-      <mesh position={[0, shoulderY + 0.07, 0]}>
-        <cylinderGeometry args={[0.052, 0.06, 0.1, 10]} />
-        <meshStandardMaterial color={skin} roughness={0.75} />
-      </mesh>
-      <mesh position={[0, headY, 0]} scale={[0.95, 1.06, 1]}>
-        <sphereGeometry args={[0.118, 18, 14]} />
-        <meshStandardMaterial color={skin} roughness={0.72} />
-      </mesh>
-      <mesh position={[0, headY - 0.02, 0.108]}>
-        <sphereGeometry args={[0.026, 8, 8]} />
-        <meshStandardMaterial color={skin} roughness={0.72} />
-      </mesh>
-      {[-0.045, 0.045].map((ex) => (
-        <mesh key={ex} position={[ex, headY + 0.015, 0.102]}>
-          <sphereGeometry args={[0.013, 8, 6]} />
-          <meshBasicMaterial color="#17110c" />
-        </mesh>
-      ))}
-      {/* hair (hidden under armour: it used to poke through the closed helm) */}
-      {!armor && (
-        <mesh position={[0, headY + 0.03, -0.022]} scale={[1.02, 0.82, 1.02]}>
-          <sphereGeometry args={[0.122, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.62]} />
-          <meshStandardMaterial color={hair} roughness={0.92} side={THREE.DoubleSide} />
-        </mesh>
-      )}
-      {beard && (
-        <mesh position={[0, headY - 0.085, 0.055]} scale={[1.0, 0.95, 0.75]}>
-          <sphereGeometry args={[0.09, 12, 8]} />
-          <meshStandardMaterial color={hair} roughness={0.95} />
-        </mesh>
-      )}
-      {!armor && hat === 1 && (
-        <group position={[0, headY + 0.1, 0]}>
-          <mesh>
-            <cylinderGeometry args={[0.105, 0.125, 0.07, 14]} />
-            <meshStandardMaterial color="#3a2a1a" roughness={0.85} />
-          </mesh>
-          <mesh position={[0, -0.03, 0.1]} rotation-x={0.15}>
-            <boxGeometry args={[0.18, 0.015, 0.12]} />
-            <meshStandardMaterial color="#2e2114" roughness={0.85} />
-          </mesh>
-        </group>
-      )}
-      {!armor && hat === 2 && (
-        <mesh position={[0, headY + 0.12, -0.02]}>
-          <coneGeometry args={[0.17, 0.26, 14]} />
-          <meshStandardMaterial color={cloak ?? '#4a3a2a'} roughness={0.92} />
-        </mesh>
-      )}
-      {!armor && hat === 3 && (
-        <group position={[0, headY + 0.09, 0]}>
-          <mesh>
-            <cylinderGeometry args={[0.24, 0.25, 0.022, 18]} />
-            <meshStandardMaterial color="#2c2014" roughness={0.85} />
-          </mesh>
-          <mesh position={[0, 0.06, 0]}>
-            <cylinderGeometry args={[0.105, 0.125, 0.13, 14]} />
-            <meshStandardMaterial color="#3a2a1a" roughness={0.85} />
-          </mesh>
-        </group>
-      )}
-      {armor && <NHelmet helm={helm} headY={headY} plume={plume} />}
-      {/* arms resting on the table */}
-      {[-1, 1].map((s) => {
-        const sh: [number, number, number] = [s * 0.21, shoulderY - 0.04, 0.02];
-        const el: [number, number, number] = [s * 0.27, seatY + 0.33, 0.16];
-        const hand: [number, number, number] = [s * 0.14, handY, handZ];
+
+      <NPatronHead headY={shoulderY + 0.2} skin={skin} geometry={geometry} materials={materials} />
+
+      {[-1, 1].map((side) => {
+        const shoulder: [number, number, number] = [side * 0.21, shoulderY - 0.04, 0.02];
+        const elbow: [number, number, number] = [side * 0.27, seatY + 0.33, 0.16];
+        const hand: [number, number, number] = [side * 0.14, handY, handZ];
         return (
-          <group key={s}>
-            <NCyl a={sh} b={el} r={0.072} r2={0.06} color={armor ? steel.color : tunic} rough={armor ? steel.roughness : 0.88} metal={armor ? steel.metalness : 0} />
-            <NCyl a={el} b={hand} r={0.058} r2={0.05} color={armor ? steelDark.color : skin} rough={armor ? steelDark.roughness : 0.75} metal={armor ? steelDark.metalness : 0} />
-            <mesh position={[hand[0] + s * 0.015, handY + 0.015, handZ + 0.03]}>
-              <sphereGeometry args={[0.048, 10, 8]} />
-              <meshStandardMaterial color={armor ? steelDark.color : skin} roughness={armor ? steelDark.roughness : 0.75} metalness={armor ? steelDark.metalness : 0} />
-            </mesh>
+          <group key={side}>
+            <NCyl a={shoulder} b={elbow} r={0.072} r2={0.06} color={skin.plate} rough={plate.roughness} metal={plate.metalness} />
+            <NCyl a={elbow} b={hand} r={0.058} r2={0.05} color={skin.plate} rough={plate.roughness} metal={plate.metalness} />
+            <group position={[side * 0.209, shoulderY - 0.065, 0.026]} rotation-z={side * -0.22} scale={[0.109, 0.109, 0.092]}>
+              <mesh geometry={geometry.pauldron} material={plate} />
+              <mesh geometry={geometry.pauldronRim} material={trim} />
+              <mesh geometry={geometry.pauldronLining} material={cloth} />
+            </group>
+            <mesh position={[hand[0] + side * 0.015, handY + 0.015, handZ + 0.03]} scale={0.048} geometry={geometry.round} material={leather} />
           </group>
         );
       })}
       {mug && <NMug x={0.14} y={handY - 0.06} z={handZ + 0.14} rotY={0.4} />}
     </group>
+  );
+}
+
+function NPatrons() {
+  const geometry = useMemo(createPatronGeometry, []);
+  return (
+    <>
+      <NPatron x={0.4} z={1.62} rotY={Math.PI} mug skin={PATRON_SKINS.crimson} geometry={geometry} />
+      <NPatron x={-0.7} z={0.18} mug skin={PATRON_SKINS.cobalt} geometry={geometry} />
+      <NPatron x={5.15} z={2.7} rotY={Math.PI} skin={PATRON_SKINS.ivory} geometry={geometry} />
+      <NPatron x={3.65} z={1.3} mug skin={PATRON_SKINS.forest} geometry={geometry} />
+      <NPatron x={6.42} z={2.25} rotY={Math.PI / 2} mug handZ={0.5} skin={PATRON_SKINS.copper} geometry={geometry} />
+      <NPatron x={-6.35} z={2.42} rotY={-Math.PI / 2} handZ={0.5} skin={PATRON_SKINS.violet} geometry={geometry} />
+      <NPatron x={5.85} z={-3.98} rotY={Math.PI} seatY={0.78} handY={1.27} handZ={0.6} skin={PATRON_SKINS.teal} geometry={geometry} />
+    </>
   );
 }
 
@@ -5103,14 +5191,7 @@ function NHall() {
       <NBarrelTable x={5.55} z={3.65} scale={0.85} />
       <NBarrelTable x={-7.9} z={-6.15} scale={0.72} crate={false} />
 
-      {/* seated guests: men-at-arms in plate armour with steel helmets (bartender stays in cloth) */}
-      <NPatron x={0.4} z={1.62} rotY={Math.PI} tunic="#4f3b28" beard mug armor helm={1} plume="#8e1c2a" />
-      <NPatron x={-0.7} z={0.18} rotY={0} tunic="#3f4d5c" mug armor helm={2} plume="#2b5d9c" />
-      <NPatron x={5.15} z={2.7} rotY={Math.PI} tunic="#5a2f35" hair="#8a8a8a" beard armor helm={1} />
-      <NPatron x={3.65} z={1.3} rotY={0} tunic="#3d5236" mug armor helm={2} />
-      <NPatron x={6.42} z={2.25} rotY={Math.PI / 2} tunic="#6a5030" beard mug handZ={0.5} armor helm={1} plume="#2e6b4f" />
-      <NPatron x={-6.35} z={2.42} rotY={-Math.PI / 2} tunic="#472f45" cloak="#2e2a33" handZ={0.5} armor helm={2} plume="#6d3b32" />
-      <NPatron x={5.85} z={-3.98} rotY={Math.PI} seatY={0.78} handY={1.27} handZ={0.6} tunic="#3a4a5a" armor helm={2} />
+      <NPatrons />
 
       {/* bartender in a waistcoat and rolled sleeves */}
       <NBartender x={5.65} z={-5.92} />
