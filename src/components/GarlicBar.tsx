@@ -867,7 +867,7 @@ function drawPoster(ctx: CanvasRenderingContext2D, w: number, h: number) {
   ctx.fillRect(w * 0.25, h - 28, w * 0.5, 3);
 }
 
-function drawPinballBack(ctx: CanvasRenderingContext2D, w: number, h: number) {
+function drawGoblinPunchMarquee(ctx: CanvasRenderingContext2D, w: number, h: number) {
   const g = ctx.createLinearGradient(0, 0, 0, h);
   g.addColorStop(0, '#3a0b08');
   g.addColorStop(0.5, '#8f1c15');
@@ -878,12 +878,11 @@ function drawPinballBack(ctx: CanvasRenderingContext2D, w: number, h: number) {
   ctx.lineWidth = 12;
   ctx.strokeRect(8, 8, w - 16, h - 16);
   const lights = ['#ff5a3a', '#ffd24a', '#5ad0ff', '#7dff8a', '#ff7ad9'];
-  for (let i = 0; i < 10; i++) {
-    ctx.fillStyle = lights[i % lights.length];
-    const x = 34 + (i % 5) * ((w - 68) / 4);
-    const y = i < 5 ? 34 : h - 34;
+  for (let i = 0; i < lights.length; i++) {
+    ctx.fillStyle = lights[i];
+    const x = 34 + i * ((w - 68) / (lights.length - 1));
     ctx.beginPath();
-    ctx.arc(x, y, 11, 0, Math.PI * 2);
+    ctx.arc(x, 34, 11, 0, Math.PI * 2);
     ctx.fill();
   }
   ctx.fillStyle = '#ffe27a';
@@ -901,88 +900,6 @@ function drawPinballBack(ctx: CanvasRenderingContext2D, w: number, h: number) {
   ctx.fillStyle = '#ffe27a';
   ctx.fillText('GOBLIN', w / 2, h * 0.43);
   ctx.fillText('PUNCH', w / 2, h * 0.62);
-}
-
-function drawPinballPlay(ctx: CanvasRenderingContext2D, w: number, h: number) {
-  const g = ctx.createLinearGradient(0, 0, 0, h);
-  g.addColorStop(0, '#16321c');
-  g.addColorStop(0.55, '#1d4a28');
-  g.addColorStop(1, '#0e2213');
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, w, h);
-  ctx.strokeStyle = '#caa25a';
-  ctx.lineWidth = 10;
-  ctx.strokeRect(6, 6, w - 12, h - 12);
-  // lane chevrons
-  ctx.fillStyle = '#ffd24a';
-  for (const cy of [0.34, 0.46]) {
-    const cx = w / 2;
-    ctx.beginPath();
-    ctx.moveTo(cx, cy * h - 26);
-    ctx.lineTo(cx + 26, cy * h + 4);
-    ctx.lineTo(cx + 12, cy * h + 4);
-    ctx.lineTo(cx, cy * h - 12);
-    ctx.lineTo(cx - 12, cy * h + 4);
-    ctx.lineTo(cx - 26, cy * h + 4);
-    ctx.closePath();
-    ctx.fill();
-  }
-  // bumpers
-  const bumpers: Array<[number, number, string]> = [
-    [0.28, 0.22, '#ff5a3a'],
-    [0.72, 0.22, '#5ad0ff'],
-    [0.5, 0.36, '#ffd24a'],
-  ];
-  for (const [bx, by, color] of bumpers) {
-    ctx.fillStyle = '#0d1c10';
-    ctx.beginPath();
-    ctx.arc(w * bx, h * by, 30, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = color;
-    ctx.beginPath();
-    ctx.arc(w * bx, h * by, 22, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#fff6d8';
-    ctx.beginPath();
-    ctx.arc(w * bx, h * by, 8, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  // slingshots
-  ctx.fillStyle = '#e8e2cf';
-  ctx.beginPath();
-  ctx.moveTo(w * 0.16, h * 0.6);
-  ctx.lineTo(w * 0.34, h * 0.68);
-  ctx.lineTo(w * 0.16, h * 0.72);
-  ctx.closePath();
-  ctx.fill();
-  ctx.beginPath();
-  ctx.moveTo(w * 0.84, h * 0.6);
-  ctx.lineTo(w * 0.66, h * 0.68);
-  ctx.lineTo(w * 0.84, h * 0.72);
-  ctx.closePath();
-  ctx.fill();
-  // headline
-  ctx.fillStyle = '#ffe27a';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  let size = 52;
-  ctx.font = `900 ${size}px Georgia, "Times New Roman", serif`;
-  while (ctx.measureText('PUNCH!').width > w - 44 && size > 16) {
-    size -= 2;
-    ctx.font = `900 ${size}px Georgia, "Times New Roman", serif`;
-  }
-  ctx.fillText('PUNCH!', w / 2, h * 0.83);
-  // flippers
-  ctx.fillStyle = '#f0ead6';
-  for (const s of [-1, 1]) {
-    const bx = w / 2 + s * 16;
-    ctx.beginPath();
-    ctx.moveTo(bx, h * 0.93);
-    ctx.lineTo(bx + s * 62, h * 0.88);
-    ctx.lineTo(bx + s * 66, h * 0.95);
-    ctx.closePath();
-    ctx.fill();
-  }
 }
 
 /* ------------------------------------------------------------------ */
@@ -1346,46 +1263,212 @@ function WindowView({ z }: { z: number }) {
   );
 }
 
-function Pinball({ x, z, rotY = 0.14 }: { x: number; z: number; rotY?: number }) {
-  const playTex = useMemo(() => canvasTexture('pinball-play', 256, 384, drawPinballPlay), []);
-  const backTex = useMemo(() => canvasTexture('pinball-back', 384, 320, drawPinballBack), []);
+const GOBLIN_DECK_HEIGHT = 1.16;
+const GOBLIN_OPENING = { x: -0.17, z: 0.025, radius: 0.315 };
+const GOBLIN_HEAD_HEIGHT = 1.33;
+const GOBLIN_HEAD_RADIUS_Y = 0.208;
+const MALLET_HEAD_OFFSET = 0.39;
+const MALLET_END = { offset: 0.118, thickness: 0.047 };
+const MALLET_REST_POSITION: [number, number, number] = [0.315, 1.26, 0.45];
+const MALLET_REST_ROTATION: [number, number, number] = [0.2, -0.68, 0];
+
+function GoblinPunchHead() {
   return (
-    <group position={[x, 0, z]} rotation-y={rotY}>
-      <mesh position={[0, 0.42, 0]}>
-        <boxGeometry args={[0.9, 0.72, 1.35]} />
-        <meshStandardMaterial color="#2a140b" roughness={0.55} />
+    <>
+      <mesh scale={[0.2, GOBLIN_HEAD_RADIUS_Y, 0.152]}>
+        <sphereGeometry args={[1, 16, 12]} />
+        <meshStandardMaterial color="#80aa38" roughness={0.75} />
       </mesh>
-      {/* tilted playfield, sloping down toward the player like a real pinball table */}
-      <mesh position={[0, 0.83, 0.12]} rotation-x={-Math.PI / 2 + 0.33}>
-        <planeGeometry args={[0.76, 1.12]} />
-        <meshBasicMaterial map={playTex} toneMapped={false} />
+      <mesh position={[0, -0.068, 0.077]} scale={[0.148, 0.108, 0.1]}>
+        <sphereGeometry args={[1, 16, 10]} />
+        <meshStandardMaterial color="#92ae43" roughness={0.76} />
       </mesh>
-      {/* backbox */}
-      <mesh position={[0, 1.14, -0.56]}>
-        <boxGeometry args={[0.94, 0.86, 0.3]} />
-        <meshStandardMaterial color="#33140a" roughness={0.5} />
+      <mesh position={[0, -0.078, 0.16]} scale={[0.11, 0.046, 0.024]}>
+        <sphereGeometry args={[1, 16, 8]} />
+        <meshStandardMaterial color="#34221d" roughness={0.9} />
       </mesh>
-      <mesh position={[0, 1.16, -0.4]}>
-        <planeGeometry args={[0.82, 0.7]} />
+      <mesh position={[0, 0.004, 0.166]} scale={[0.068, 0.065, 0.072]}>
+        <sphereGeometry args={[1, 14, 10]} />
+        <meshStandardMaterial color="#a8bd45" roughness={0.68} />
+      </mesh>
+      {[-1, 1].map((side) => (
+        <group key={side}>
+          <group position={[side * 0.217, 0.08, -0.024]} rotation-z={side * -1.05}>
+            <mesh scale={[1, 1, 0.56]}>
+              <coneGeometry args={[0.091, 0.23, 12]} />
+              <meshStandardMaterial color="#71963b" roughness={0.75} />
+            </mesh>
+            <mesh position={[0, -0.018, 0.028]} scale={[0.042, 0.072, 0.018]}>
+              <sphereGeometry args={[1, 10, 8]} />
+              <meshStandardMaterial color="#b4a253" roughness={0.83} />
+            </mesh>
+          </group>
+          <mesh position={[side * 0.083, 0.055, 0.125]} scale={[0.049, 0.054, 0.031]}>
+            <sphereGeometry args={[1, 12, 8]} />
+            <meshStandardMaterial color="#fff0b7" roughness={0.49} />
+          </mesh>
+          <mesh position={[side * 0.075, 0.052, 0.154]} scale={[0.019, 0.023, 0.012]}>
+            <sphereGeometry args={[1, 10, 8]} />
+            <meshStandardMaterial color="#211a12" roughness={0.46} />
+          </mesh>
+          <mesh position={[side * 0.087, 0.103, 0.128]} rotation-z={side * 0.29} scale={[0.06, 0.018, 0.021]}>
+            <sphereGeometry args={[1, 12, 8]} />
+            <meshStandardMaterial color="#436024" roughness={0.9} />
+          </mesh>
+          <mesh position={[side * 0.071, -0.091, 0.178]} rotation-z={side * 0.18}>
+            <coneGeometry args={[0.018, 0.049, 8]} />
+            <meshStandardMaterial color="#fff0c7" roughness={0.62} />
+          </mesh>
+        </group>
+      ))}
+    </>
+  );
+}
+
+function GoblinPunch({ x, z, rotY }: { x: number; z: number; rotY: number }) {
+  const { x: openingX, z: openingZ, radius } = GOBLIN_OPENING;
+  const backTex = useMemo(() => canvasTexture('goblin-punch-marquee', 384, 320, drawGoblinPunchMarquee), []);
+  const deckShape = useMemo(() => {
+    const shape = new THREE.Shape();
+    shape.moveTo(-0.6, -0.57);
+    shape.lineTo(0.6, -0.57);
+    shape.lineTo(0.6, 0.57);
+    shape.lineTo(-0.6, 0.57);
+    shape.closePath();
+
+    const opening = new THREE.Path();
+    opening.absarc(openingX, -openingZ, radius, 0, Math.PI * 2, true);
+    shape.holes.push(opening);
+    return shape;
+  }, [openingX, openingZ, radius]);
+  const head = useRef<THREE.Group>(null);
+  const mallet = useRef<THREE.Group>(null);
+  const strikeStarted = useRef<number | null>(null);
+
+  useFrame(() => {
+    if (strikeStarted.current === null || !head.current || !mallet.current) return;
+    const seconds = (performance.now() - strikeStarted.current) / 1000;
+    const { lerp, smoothstep } = THREE.MathUtils;
+    const impactTime = 0.28;
+    const swing = smoothstep(seconds, 0.05, impactTime) * (1 - smoothstep(seconds, 0.33, 0.66));
+    const lift = smoothstep(seconds, 0, 0.15) * (1 - smoothstep(seconds, 0.15, impactTime));
+    const drop = smoothstep(seconds, impactTime, 0.4) * (1 - smoothstep(seconds, 0.65, 0.95));
+
+    const [restX, restY, restZ] = MALLET_REST_POSITION;
+    const [restPitch, restYaw] = MALLET_REST_ROTATION;
+    const impactHeight = GOBLIN_HEAD_HEIGHT + GOBLIN_HEAD_RADIUS_Y + MALLET_END.offset + MALLET_END.thickness / 2;
+    const followThrough = Math.min(0.055, 0.43 * drop) * swing;
+    mallet.current.position.set(
+      lerp(restX, openingX, swing),
+      lerp(restY, impactHeight, swing) + 0.16 * lift - followThrough,
+      lerp(restZ, openingZ + MALLET_HEAD_OFFSET, swing),
+    );
+    // Roll around the handle so a flat striking face points down at contact.
+    mallet.current.rotation.set(
+      lerp(restPitch, 0, swing) + 0.88 * lift,
+      lerp(restYaw, 0, swing),
+      (Math.PI / 2) * swing,
+    );
+    head.current.position.y = GOBLIN_HEAD_HEIGHT - 0.43 * drop;
+    head.current.visible = drop < 1;
+    if (seconds >= 0.95) strikeStarted.current = null;
+  });
+
+  const hit = (event: ThreeEvent<MouseEvent>) => {
+    if (event.delta > 9 || strikeStarted.current !== null) return;
+    event.stopPropagation();
+    strikeStarted.current = performance.now();
+  };
+
+  return (
+    <group name="Goblin Punch" position={[x, 0, z]} rotation-y={rotY}>
+      <NContactShadow x={0} z={0.13} sx={1.9} sz={1.9} opacity={0.58} />
+      <mesh position={[0, 0.4, 0]}>
+        <boxGeometry args={[1.16, 0.8, 1.1]} />
+        <meshStandardMaterial color="#3b241a" roughness={0.66} />
+      </mesh>
+      {[-1, 1].map((side) => (
+        <group key={side}>
+          <mesh position={[side * 0.543, 0.95, 0]}>
+            <boxGeometry args={[0.075, 0.31, 1.1]} />
+            <meshStandardMaterial color="#3b241a" roughness={0.66} />
+          </mesh>
+          <mesh position={[0, 0.95, side * 0.525]}>
+            <boxGeometry args={[1.02, 0.31, 0.05]} />
+            <meshStandardMaterial color="#4d2d1f" roughness={0.66} />
+          </mesh>
+        </group>
+      ))}
+      <mesh position={[0, 0.49, 0.555]}>
+        <boxGeometry args={[0.96, 0.72, 0.032]} />
+        <meshStandardMaterial color="#513124" roughness={0.72} />
+      </mesh>
+      <mesh position={[0, GOBLIN_DECK_HEIGHT - 0.06, 0]} rotation-x={-Math.PI / 2}>
+        <extrudeGeometry args={[deckShape, { depth: 0.06, bevelEnabled: false, curveSegments: 16 }]} />
+        <meshStandardMaterial color="#2e6342" roughness={0.74} />
+      </mesh>
+      {[-1, 1].map((side) => (
+        <group key={side}>
+          <mesh position={[side * 0.59, GOBLIN_DECK_HEIGHT, 0]}>
+            <boxGeometry args={[0.065, 0.073, 1.2]} />
+            <meshStandardMaterial color="#693e28" roughness={0.66} />
+          </mesh>
+          <mesh position={[0, GOBLIN_DECK_HEIGHT, side * 0.57]}>
+            <boxGeometry args={[1.12, 0.073, 0.064]} />
+            <meshStandardMaterial color="#693e28" roughness={0.66} />
+          </mesh>
+        </group>
+      ))}
+      <mesh position={[openingX, 0.975, openingZ]}>
+        <cylinderGeometry args={[radius, radius, 0.365, 32, 1, true]} />
+        <meshBasicMaterial color="#1e1712" side={THREE.BackSide} />
+      </mesh>
+      <mesh position={[openingX, 0.806, openingZ]} rotation-x={-Math.PI / 2}>
+        <circleGeometry args={[radius, 32]} />
+        <meshBasicMaterial color="#181410" />
+      </mesh>
+      <mesh position={[openingX, GOBLIN_DECK_HEIGHT + 0.009, openingZ]} rotation-x={-Math.PI / 2}>
+        <torusGeometry args={[radius + 0.018, 0.022, 8, 40]} />
+        <meshStandardMaterial color="#c89d50" metalness={0.38} roughness={0.46} />
+      </mesh>
+      <group ref={head} name="Goblin head" position={[openingX, GOBLIN_HEAD_HEIGHT, openingZ]} onClick={hit}>
+        <GoblinPunchHead />
+      </group>
+
+      <mesh position={[0, 1.57, -0.51]}>
+        <boxGeometry args={[1.23, 0.85, 0.22]} />
+        <meshStandardMaterial color="#542b1a" roughness={0.61} />
+      </mesh>
+      <mesh position={[0, 1.596, -0.396]}>
+        <planeGeometry args={[1.08, 0.74]} />
         <meshBasicMaterial map={backTex} toneMapped={false} />
       </mesh>
-      <mesh position={[0, 1.62, -0.56]}>
-        <boxGeometry args={[0.98, 0.08, 0.34]} />
-        <meshStandardMaterial color="#17100b" roughness={0.6} />
+      <mesh position={[0, 2.013, -0.51]}>
+        <boxGeometry args={[1.28, 0.072, 0.27]} />
+        <meshStandardMaterial color="#282019" roughness={0.68} />
       </mesh>
-      {/* legs */}
-      {[
-        [-0.36, 0.42],
-        [0.36, 0.42],
-        [-0.36, -0.5],
-        [0.36, -0.5],
-      ].map(([lx, lz]) => (
-        <mesh key={`${lx}-${lz}`} position={[lx, 0.09, lz]}>
-          <boxGeometry args={[0.08, 0.18, 0.08]} />
-          <meshStandardMaterial color="#15100c" roughness={0.7} />
+
+      <mesh position={[0.45, 1.192, 0.29]} rotation-y={-0.68}>
+        <boxGeometry args={[0.245, 0.042, 0.54]} />
+        <meshStandardMaterial color="#5c3624" roughness={0.68} />
+      </mesh>
+      <group ref={mallet} name="Rubber mallet" position={MALLET_REST_POSITION} rotation={MALLET_REST_ROTATION} onClick={hit}>
+        <mesh position={[0, 0, -0.17]} rotation-x={Math.PI / 2}>
+          <cylinderGeometry args={[0.038, 0.047, 0.4, 12]} />
+          <meshStandardMaterial color="#e18338" roughness={0.72} />
         </mesh>
-      ))}
-      <pointLight position={[0.1, 1.5, 0.65]} color="#ff8a3c" intensity={5} distance={4.5} decay={2} />
+        <mesh position={[0, 0, -MALLET_HEAD_OFFSET]} rotation-z={Math.PI / 2}>
+          <cylinderGeometry args={[0.088, 0.088, 0.24, 16]} />
+          <meshStandardMaterial color="#303034" roughness={0.92} />
+        </mesh>
+        {[-1, 1].map((side) => (
+          <mesh key={side} position={[side * MALLET_END.offset, 0, -MALLET_HEAD_OFFSET]} rotation-z={Math.PI / 2}>
+            <cylinderGeometry args={[0.102, 0.102, MALLET_END.thickness, 16]} />
+            <meshStandardMaterial color="#444246" roughness={0.9} />
+          </mesh>
+        ))}
+      </group>
+      <pointLight position={[0.06, 2.02, 1.07]} color="#ffd3a0" intensity={4} distance={3.2} decay={2} />
     </group>
   );
 }
@@ -2102,8 +2185,8 @@ function Hall() {
       <BentChair x={5.1} z={-1.2} rotY={Math.PI / 2} />
       <TableCaddy x={5.86} y={0.85} z={-1.7} rotY={Math.PI / 2} />
 
-      {/* pinball machine by the right wall nearer the entrance */}
-      <Pinball x={7.15} z={1.15} rotY={-0.3} />
+      {/* arcade cabinet by the right wall nearer the entrance */}
+      <GoblinPunch x={7.15} z={1.15} rotY={-0.3} />
 
       {/* tall stools along the bar */}
       {[2.85, 4.05, 5.25, 6.45, 7.65].map((x) => (
@@ -4447,7 +4530,7 @@ function NRightWallDecor() {
       {/* pictures between the windows */}
       <NFramedArt x={8.55} y={2.6} z={0.4} rotY={-Math.PI / 2} w={0.58} h={0.74} variant="wanted" frame="#4a2f1a" trim="#c8a45e" />
       <NFramedArt x={8.55} y={3.55} z={0.4} rotY={-Math.PI / 2} w={0.62} h={0.78} variant="pink" />
-      {/* menu chalkboard near the pinball corner */}
+      {/* menu chalkboard beside the windows */}
       <group position={[8.57, 2.35, -2.9]} rotation-y={-Math.PI / 2}>
         <mesh>
           <boxGeometry args={[0.74, 0.96, 0.06]} />
@@ -5031,7 +5114,6 @@ function NHall() {
       <NContactShadow x={7.25} z={-1.1} sx={1.55} sz={2.0} opacity={0.45} />
       <NContactShadow x={8.2} z={1.9} sx={1.45} sz={3.0} opacity={0.5} />
       <NContactShadow x={8.2} z={-1.1} sx={1.45} sz={3.0} opacity={0.5} />
-      <NContactShadow x={6.75} z={-2.65} sx={1.6} sz={2.7} opacity={0.5} rot={-0.42} />
       <NContactShadow x={5.55} z={3.65} sx={1.6} sz={1.6} opacity={0.5} />
       <NContactShadow x={-7.9} z={-6.15} sx={1.35} sz={1.35} opacity={0.45} />
       {[3.35, 4.6, 5.85, 7.1].map((x) => (
@@ -5136,9 +5218,6 @@ function NHall() {
       {[3.35, 4.6, 5.85, 7.1].map((x) => (
         <BentChair key={`barstool-${x}`} x={x} z={-3.98} rotY={Math.PI} tall color="#3a2414" />
       ))}
-
-      {/* pinball machine */}
-      <Pinball x={6.75} z={-2.65} rotY={-0.42} />
 
       {/* barrel tables */}
       <NBarrelTable x={5.55} z={3.65} scale={0.85} />
@@ -5278,6 +5357,7 @@ export default function GarlicBar({ onKaban }: { onKaban?: () => void }) {
       <NLightingV2 />
       <NDust />
       <Kaban onKaban={onKaban} position={[-2.3, 0, -6.5]} />
+      <GoblinPunch x={-0.55} z={-6.26} rotY={0} />
     </group>
   );
 }
