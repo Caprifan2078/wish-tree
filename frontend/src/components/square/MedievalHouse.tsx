@@ -2,6 +2,7 @@ import { useFrame } from '@react-three/fiber';
 import { useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { glowTexture } from '../scene/glowTexture';
+import { DoorCanopy } from './DoorCanopy';
 import { HouseFacade } from './HouseFacade';
 import { getEntranceSignTexture } from './textures';
 
@@ -58,7 +59,7 @@ export function MedievalHouse({
   floors = 2,
   doorAction,
   doorX,
-  canopy = false,
+  canopy,
 }: {
   position: [number, number, number];
   rotationY?: number;
@@ -70,13 +71,20 @@ export function MedievalHouse({
   floors?: number;
   doorAction?: () => void;
   doorX?: number;
-  canopy?: boolean;
+  canopy?: 'entrance' | 'rain';
 }) {
   const roofH = Math.min(width * 0.58, 2.8);
   const gable = useMemo(() => gableGeometry(width, roofH, 0.26), [width, roofH]);
   const roofLen = Math.sqrt((width / 2 + 0.35) ** 2 + (roofH + 0.12) ** 2);
   const angle = Math.atan2(roofH, width / 2 + 0.25);
   const entranceX = doorX ?? width * 0.24;
+  const doorWidth = 0.62;
+  const archedFrame = canopy === 'entrance';
+  const frameThickness = 0.05;
+  // Seat the flat frame slightly into the door edges to hide the plaster at oblique angles.
+  const frameInnerWidth = doorWidth - 0.01;
+  const framePostX = archedFrame ? 0.35 : (frameInnerWidth + frameThickness) / 2;
+  const frameZ = archedFrame ? 0.085 : 0.075;
   return (
     <group position={position} rotation-y={rotationY}>
       {/* plaster body */}
@@ -91,7 +99,7 @@ export function MedievalHouse({
       <mesh position={[0, height, -depth / 2 + 0.13]} geometry={gable}>
         <meshStandardMaterial color={plaster} roughness={0.9} />
       </mesh>
-      <HouseFacade width={width} height={height} frontZ={depth / 2} roofH={roofH} floors={floors} doorX={entranceX} canopy={canopy} />
+      <HouseFacade width={width} height={height} frontZ={depth / 2} roofH={roofH} floors={floors} doorX={entranceX} canopy={canopy === 'entrance'} />
       {/* door */}
       <group position={[entranceX, 0.7, depth / 2 + 0.06]}>
         {doorAction && (
@@ -108,7 +116,7 @@ export function MedievalHouse({
           </sprite>
         )}
         <mesh>
-          <boxGeometry args={[0.62, 1.32, 0.1]} />
+          <boxGeometry args={[doorWidth, 1.32, 0.1]} />
           <meshStandardMaterial
             color={doorAction ? '#6a2f1c' : '#4a2a14'}
             roughness={0.7}
@@ -119,14 +127,18 @@ export function MedievalHouse({
         {doorAction ? (
           <>
             {/* magical golden door frame, Christmas wreath and glowing knob */}
-            {[-0.35, 0.35].map((x) => (
-              <mesh key={x} position={[x, 0, 0.085]}>
-                <boxGeometry args={[0.05, 1.4, 0.06]} />
+            {[-framePostX, framePostX].map((x) => (
+              <mesh key={x} position={[x, 0, frameZ]}>
+                <boxGeometry args={[frameThickness, 1.4, 0.06]} />
                 <meshStandardMaterial color="#e2b04a" metalness={0.8} roughness={0.28} emissive="#6b3f07" emissiveIntensity={0.35} />
               </mesh>
             ))}
-            <mesh position={[0, 0.68, 0.085]}>
-              <torusGeometry args={[0.33, 0.035, 8, 26, Math.PI]} />
+            <mesh position={[0, archedFrame ? 0.68 : 0.675, frameZ]}>
+              {archedFrame ? (
+                <torusGeometry args={[0.33, 0.035, 8, 26, Math.PI]} />
+              ) : (
+                <boxGeometry args={[frameInnerWidth, frameThickness, 0.06]} />
+              )}
               <meshStandardMaterial color="#e2b04a" metalness={0.8} roughness={0.28} emissive="#6b3f07" emissiveIntensity={0.35} />
             </mesh>
             <mesh position={[0, 0.28, 0.12]}>
@@ -182,28 +194,9 @@ export function MedievalHouse({
             <meshBasicMaterial transparent opacity={0} depthWrite={false} />
           </mesh>
         )}
-        {canopy && (
-          <group>
-            {/* timber brackets */}
-            {[-0.44, 0.44].map((x) => (
-              <mesh key={x} position={[x, 0.78, 0.16]}>
-                <boxGeometry args={[0.07, 0.07, 0.44]} />
-                <meshStandardMaterial color="#3a2111" roughness={0.8} />
-              </mesh>
-            ))}
-            {/* snow-topped porch roof */}
-            <mesh position={[0, 0.86, 0.3]} rotation-x={0.34}>
-              <boxGeometry args={[1.16, 0.07, 0.66]} />
-              <meshStandardMaterial color="#5a2a22" roughness={0.82} />
-            </mesh>
-            <mesh position={[0, 0.905, 0.3]} rotation-x={0.34}>
-              <boxGeometry args={[1.18, 0.045, 0.68]} />
-              <meshStandardMaterial color="#e4eefb" roughness={0.88} />
-            </mesh>
-            <mesh position={[0, 0.8, 0.63]} rotation-x={0.34}>
-              <boxGeometry args={[1.16, 0.09, 0.03]} />
-              <meshStandardMaterial color="#3a2111" roughness={0.8} />
-            </mesh>
+        {canopy && <DoorCanopy compact={canopy === 'rain'} />}
+        {canopy === 'entrance' && (
+          <>
             {/* hanging «ВХОД» board */}
             <mesh position={[0, 0.6, 0.3]}>
               <planeGeometry args={[0.74, 0.22]} />
@@ -222,7 +215,7 @@ export function MedievalHouse({
                 </mesh>
               </group>
             ))}
-          </group>
+          </>
         )}
       </group>
       {/* roof panels */}

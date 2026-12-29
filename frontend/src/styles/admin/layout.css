@@ -41,6 +41,18 @@
   color: var(--gold-soft);
 }
 
+.admin-back-button {
+  min-height: 44px;
+  color: var(--gold-soft);
+  background: rgba(246, 196, 83, 0.12);
+  border-color: var(--gold-deep);
+}
+
+.admin-back-button:hover {
+  background: rgba(246, 196, 83, 0.22);
+  border-color: var(--gold);
+}
+
 .admin-title {
   margin: 10px 0 0;
   font-family: var(--font-display);

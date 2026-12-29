@@ -40,8 +40,9 @@ export function AdminHeader({ wishes, onLogout, showToast }: {
   return (
     <header className="admin-header">
       <div>
-        <a className="back-link" href="/">
-          ← На ёлку
+        <a className="btn admin-back-button" href="/">
+          <span aria-hidden="true">←</span>
+          На ёлку
         </a>
         <h1 className="admin-title">Админ-панель</h1>
         <p className="admin-subtitle">Управление пожеланиями, пользователями и порядком на ёлке</p>
