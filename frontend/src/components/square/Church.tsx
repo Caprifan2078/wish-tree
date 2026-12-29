@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
-import { gableGeometry, LitWindow } from './MedievalHouse';
+import { LitWindow } from './LitWindow';
+import { gableGeometry } from './MedievalHouse';
 import { makeCanvasTexture } from './textures';
 
 export function Church() {

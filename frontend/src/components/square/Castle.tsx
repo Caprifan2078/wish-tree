@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { CrestBanner } from './CrestBanner';
-import { LitWindow } from './MedievalHouse';
+import { LitWindow } from './LitWindow';
 
 export function Castle() {
   return (

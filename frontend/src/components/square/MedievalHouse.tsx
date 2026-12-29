@@ -2,6 +2,7 @@ import { useFrame } from '@react-three/fiber';
 import { useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { glowTexture } from '../scene/glowTexture';
+import { HouseFacade } from './HouseFacade';
 import { getEntranceSignTexture } from './textures';
 
 export function gableGeometry(width: number, roofHeight: number, depth: number): THREE.ExtrudeGeometry {
@@ -46,40 +47,6 @@ function ChimneySmoke({ position }: { position: [number, number, number] }) {
   );
 }
 
-export function LitWindow({ position, w = 0.62, h = 0.8 }: { position: [number, number, number]; w?: number; h?: number }) {
-  return (
-    <group position={position}>
-      <mesh position={[0, 0, 0.025]}>
-        <planeGeometry args={[w, h]} />
-        <meshBasicMaterial color="#ffd27a" toneMapped={false} />
-      </mesh>
-      <mesh position={[0, 0, 0.052]}>
-        <boxGeometry args={[0.05, h, 0.04]} />
-        <meshStandardMaterial color="#2c1a0e" roughness={0.7} />
-      </mesh>
-      <mesh position={[0, 0, 0.052]}>
-        <boxGeometry args={[w, 0.05, 0.04]} />
-        <meshStandardMaterial color="#2c1a0e" roughness={0.7} />
-      </mesh>
-      {[
-        [0, h / 2 + 0.04, w + 0.16, 0.1],
-        [0, -h / 2 - 0.04, w + 0.16, 0.1],
-        [-w / 2 - 0.04, 0, 0.1, h + 0.16],
-        [w / 2 + 0.04, 0, 0.1, h + 0.16],
-      ].map(([x, y, bw, bh], i) => (
-        <mesh key={i} position={[x, y, 0.06]}>
-          <boxGeometry args={[bw, bh, 0.09]} />
-          <meshStandardMaterial color="#3a2212" roughness={0.7} />
-        </mesh>
-      ))}
-      <mesh position={[0, -h / 2 - 0.1, 0.14]}>
-        <boxGeometry args={[w + 0.24, 0.07, 0.2]} />
-        <meshStandardMaterial color="#e7f0fb" roughness={0.9} />
-      </mesh>
-    </group>
-  );
-}
-
 export function MedievalHouse({
   position,
   rotationY = 0,
@@ -109,8 +76,7 @@ export function MedievalHouse({
   const gable = useMemo(() => gableGeometry(width, roofH, 0.26), [width, roofH]);
   const roofLen = Math.sqrt((width / 2 + 0.35) ** 2 + (roofH + 0.12) ** 2);
   const angle = Math.atan2(roofH, width / 2 + 0.25);
-  const floorH = (height - 0.5) / floors;
-  const windowRows = Array.from({ length: floors }, (_, i) => 0.65 + i * floorH + floorH * 0.45);
+  const entranceX = doorX ?? width * 0.24;
   return (
     <group position={position} rotation-y={rotationY}>
       {/* plaster body */}
@@ -125,46 +91,9 @@ export function MedievalHouse({
       <mesh position={[0, height, -depth / 2 + 0.13]} geometry={gable}>
         <meshStandardMaterial color={plaster} roughness={0.9} />
       </mesh>
-      {/* timber frame on facade */}
-      {[-width / 2 + 0.1, -width * 0.17, width * 0.17, width / 2 - 0.1].map((x) => (
-        <mesh key={x} position={[x, height / 2, depth / 2 + 0.035]}>
-          <boxGeometry args={[0.16, height, 0.08]} />
-          <meshStandardMaterial color="#3a2111" roughness={0.8} />
-        </mesh>
-      ))}
-      {[0.12, height * 0.33, height * 0.66, height - 0.08].map((y) => (
-        <mesh key={y} position={[0, y, depth / 2 + 0.035]}>
-          <boxGeometry args={[width, 0.15, 0.08]} />
-          <meshStandardMaterial color="#3a2111" roughness={0.8} />
-        </mesh>
-      ))}
-      {floors > 1 &&
-        [0, 1].map((side) => (
-          <mesh
-            key={side}
-            position={[side === 0 ? -width * 0.34 : width * 0.34, height * 0.5, depth / 2 + 0.035]}
-            rotation-z={side === 0 ? 0.55 : -0.55}
-          >
-            <boxGeometry args={[0.13, floorH * 0.9, 0.08]} />
-            <meshStandardMaterial color="#3a2111" roughness={0.8} />
-          </mesh>
-        ))}
-      {/* gable timber */}
-      <mesh position={[0, height + roofH * 0.45, depth / 2 + 0.03]}>
-        <boxGeometry args={[0.14, roofH * 0.78, 0.08]} />
-        <meshStandardMaterial color="#3a2111" roughness={0.8} />
-      </mesh>
-      {/* windows */}
-      {windowRows.map((y, fi) =>
-        [-width * 0.24, width * 0.24].map((x, wi) =>
-          fi === 0 && wi === ((doorX ?? width * 0.24) < 0 ? 0 : 1) ? null : (
-            <LitWindow key={`${fi}-${wi}`} position={[x, y, depth / 2 + 0.05]} w={0.55} h={floorH * 0.48} />
-          ),
-        ),
-      )}
-      {height > 5.4 && <LitWindow position={[0, height + roofH * 0.36, depth / 2 + 0.06]} w={0.44} h={0.55} />}
+      <HouseFacade width={width} height={height} frontZ={depth / 2} roofH={roofH} floors={floors} doorX={entranceX} canopy={canopy} />
       {/* door */}
-      <group position={[doorX ?? width * 0.24, 0.7, depth / 2 + 0.06]}>
+      <group position={[entranceX, 0.7, depth / 2 + 0.06]}>
         {doorAction && (
           <sprite position={[0, 0.25, 0.14]} scale={[2.1, 2.5, 1]} raycast={() => null}>
             <spriteMaterial

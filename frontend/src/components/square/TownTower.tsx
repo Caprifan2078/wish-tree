@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import * as THREE from 'three';
 import { useMoscowClockHands } from '../scene/useMoscowClockHands';
 import { CrestBadgeMaterial } from './CrestBanner';
-import { LitWindow } from './MedievalHouse';
+import { LitWindow } from './LitWindow';
 import { makeCanvasTexture } from './textures';
 
 export function TownTower() {
