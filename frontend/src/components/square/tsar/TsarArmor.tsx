@@ -5,6 +5,8 @@ import { getTsarChestTexture } from './chestTexture';
 import { GOLD, LEATHER, RED, RED_DARK, STEEL, STEEL_DARK } from './materials';
 import { TsarPoleaxe } from './TsarPoleaxe';
 
+const ARMED_ELBOW: [number, number, number] = [0.48, 1.28, 0.16];
+
 export function TsarArmor() {
   // bevelled gold buckle frame on the belt over the tabard
   const buckleGeo = useMemo(
@@ -205,19 +207,19 @@ export function TsarArmor() {
         </mesh>
       </group>
 
-      {/* armed forearm raised over the armrest */}
-      <Limb a={[0.35, 1.44, -0.03]} b={[0.44, 1.34, 0.1]} r0={0.095} r1={0.082}>
+      {/* armed arm bent above the armrest */}
+      <Limb a={[0.35, 1.44, -0.03]} b={ARMED_ELBOW} r0={0.095} r1={0.082}>
         <meshPhysicalMaterial {...STEEL_DARK} />
       </Limb>
-      <mesh position={[0.44, 1.34, 0.1]}>
+      <mesh position={ARMED_ELBOW}>
         <sphereGeometry args={[0.095, 14, 12]} />
         <meshPhysicalMaterial {...STEEL} />
       </mesh>
-      <Limb a={[0.44, 1.34, 0.1]} b={[0.78, 1.37, 0.48]} r0={0.088} r1={0.075}>
+      <Limb a={ARMED_ELBOW} b={[0.64, 1.35, 0.49]} r0={0.088} r1={0.075}>
         <meshPhysicalMaterial {...STEEL} />
       </Limb>
       {/* armed gauntlet gripping the poleaxe */}
-      <group position={[0.805, 1.35, 0.54]}>
+      <group position={[0.68, 1.35, 0.56]}>
         <mesh scale={[1, 0.85, 1.05]}>
           <sphereGeometry args={[0.082, 16, 12]} />
           <meshPhysicalMaterial color="#9aa6b6" roughness={0.34} metalness={0.78} />

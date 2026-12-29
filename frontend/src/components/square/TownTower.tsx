@@ -119,14 +119,16 @@ export function TownTower() {
         <meshStandardMaterial color="#e2b04a" metalness={0.8} roughness={0.3} />
       </mesh>
       {/* spire */}
-      <mesh position={[0, 13.2, 0]}>
-        <coneGeometry args={[2.1, 3.4, 4]} />
-        <meshStandardMaterial color="#3a465c" roughness={0.7} />
-      </mesh>
-      <mesh position={[0, 13.3, 0]}>
-        <coneGeometry args={[1.45, 2.3, 4]} />
-        <meshStandardMaterial color="#dce8f7" roughness={0.85} />
-      </mesh>
+      <group rotation-y={Math.PI / 4}>
+        <mesh position={[0, 13.2, 0]}>
+          <coneGeometry args={[2.1, 3.4, 4]} />
+          <meshStandardMaterial color="#3a465c" roughness={0.7} />
+        </mesh>
+        <mesh position={[0, 13.3, 0]}>
+          <coneGeometry args={[1.45, 2.3, 4]} />
+          <meshStandardMaterial color="#dce8f7" roughness={0.85} />
+        </mesh>
+      </group>
       <mesh position={[0, 15.1, 0]}>
         <sphereGeometry args={[0.16, 12, 10]} />
         <meshStandardMaterial color="#f0c04e" metalness={0.9} roughness={0.22} emissive="#7a4a10" emissiveIntensity={0.4} />
