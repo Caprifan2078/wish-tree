@@ -60,7 +60,7 @@ export function UsersPanel({
         <div className="admin-empty">Ничего не найдено.</div>
       ) : (
         <div className="table-wrap">
-          <table className="admin-table">
+          <table className="admin-table admin-users-table">
             <thead>
               <tr>
                 <th>Пользователь</th>
@@ -87,11 +87,7 @@ export function UsersPanel({
                   <td>
                     <div className="badge-row">
                       {user.isAdmin && <span className="badge badge-gold">админ</span>}
-                      {user.banned ? (
-                        <span className="badge badge-danger">забанен</span>
-                      ) : (
-                        <span className="badge badge-ok">активен</span>
-                      )}
+                      {user.banned && <span className="badge badge-danger">забанен</span>}
                     </div>
                     {user.banned && user.banReason && (
                       <div className="cell-sub">Причина: {user.banReason}</div>

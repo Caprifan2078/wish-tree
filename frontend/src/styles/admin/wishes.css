@@ -9,6 +9,7 @@
 }
 
 .admin-wishes-table {
+  --wish-action-height: 30px;
   table-layout: fixed;
   min-width: 0;
 }
@@ -99,9 +100,21 @@
 }
 
 .admin-wishes-table .btn-tiny {
-  min-height: 30px;
+  min-height: var(--wish-action-height);
   padding-inline: 4px;
   border-radius: 8px;
+}
+
+@media (width > 1040px) {
+  .admin-wishes-table .wish-status-cell .badge-row {
+    display: grid;
+    grid-template-rows: minmax(var(--wish-action-height), auto);
+    place-items: center start;
+  }
+
+  .admin-wishes-table .cell-date {
+    line-height: var(--wish-action-height);
+  }
 }
 
 @media (max-width: 1040px) {
@@ -159,8 +172,8 @@
     padding-top: 10px;
   }
 
-  .admin-wishes-table .btn-tiny {
-    min-height: 36px;
+  .admin-wishes-table {
+    --wish-action-height: 36px;
   }
 }
 
@@ -181,8 +194,11 @@
     font-size: 16px;
   }
 
-  .admin-wish-toggle,
-  .admin-wishes-table .btn-tiny {
+  .admin-wishes-table {
+    --wish-action-height: 44px;
+  }
+
+  .admin-wish-toggle {
     min-height: 44px;
   }
 }
