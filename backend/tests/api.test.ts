@@ -4,6 +4,7 @@ import { afterAll, afterEach, beforeAll, expect, test, vi } from "vitest";
 import { handleRequest } from "../server/api.ts";
 import { authConfig } from "../server/config.ts";
 import { writeTransaction } from "../server/database.ts";
+import type { AdminOverview } from "../shared/types.ts";
 
 const db = createClient({ url: ":memory:" });
 const appOrigin = "https://wish-tree.example";
@@ -243,6 +244,43 @@ test("admin can move an ornament on the tree and reset it", async () => {
     config,
   );
   expect(missing.status).toBe(404);
+});
+
+test("an administrator cannot ban themselves or another administrator", async () => {
+  const base = "http://127.0.0.1:5173";
+  const config = {
+    ...authConfig({ DEV_AUTH: "1", APP_ORIGIN: base }, true),
+    getDatabase: () => db,
+  };
+  const otherAdmin = await db.execute(
+    `INSERT INTO users (discord_id, username, display_name, is_admin)
+     VALUES ('ban-target-admin', 'other-admin', 'Другой администратор', 1)`,
+  );
+  const otherAdminId = Number(otherAdmin.lastInsertRowid);
+  const login = await handleRequest(new Request(`${base}/api/auth/dev?as=admin`), config);
+  expect(login.status).toBe(302);
+  const cookie = login.headers.getSetCookie()[0].split(";")[0];
+  const request = (path: string, init?: RequestInit) => handleRequest(new Request(base + path, {
+    ...init,
+    headers: { Cookie: cookie, Origin: base },
+  }), config);
+  const readOverview = async (): Promise<AdminOverview> => {
+    const response = await request("/api/admin/overview");
+    expect(response.status).toBe(200);
+    return response.json();
+  };
+  const before = await readOverview();
+  expect(before.currentUserId).toBe(before.users.find((user) => user.discordId === "dev-admin")?.id);
+  const ban = (id: number) => request(`/api/admin/users/${id}/ban`, {
+    method: "POST",
+    body: JSON.stringify({ ban: true }),
+  });
+  expect((await ban(before.currentUserId)).status).toBe(400);
+  expect((await ban(otherAdminId)).status).toBe(403);
+
+  const after = await readOverview();
+  expect(after.users).toEqual(before.users);
+  expect(after.audit).toEqual(before.audit);
 });
 
 test("a failed SQL script rolls back its schema changes", async () => {

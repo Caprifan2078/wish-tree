@@ -10,6 +10,7 @@ export function AdminSearch({ search, onSearch, placeholder, shown, total }: {
       <input
         className="admin-search"
         type="search"
+        aria-label={placeholder}
         placeholder={placeholder}
         value={search}
         onChange={(e) => onSearch(e.target.value)}

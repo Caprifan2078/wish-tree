@@ -12,6 +12,11 @@ const MANTEL_Y = 3.08;
 const MANTEL_THICKNESS = 0.26;
 const MANTEL_TOP = MANTEL_Y + MANTEL_THICKNESS / 2;
 const HEARTH_HEIGHT = 0.18;
+const CHIMNEY_WIDTH = 2.45;
+const CHIMNEY_HEIGHT = 6.1;
+const PILLAR_WIDTH = 0.56;
+const PILLAR_HEIGHT = 3;
+const PILLAR_DEPTH = 0.72;
 
 const STOCKING_OUTLINE = new THREE.Shape();
 STOCKING_OUTLINE.moveTo(-0.12, -0.08);
@@ -30,6 +35,24 @@ const STOCKING_EXTRUSION = { depth: STOCKING_THICKNESS, bevelEnabled: false, cur
 
 function garlandDepth(x: number) {
   return 0.9 - 0.1 * Math.cos((x / 2.6) * Math.PI);
+}
+
+function makePillarGeometry() {
+  const geometry = new THREE.BoxGeometry(PILLAR_WIDTH, PILLAR_HEIGHT, PILLAR_DEPTH);
+  const { normal, uv } = geometry.attributes;
+
+  // Match the chimney's brick scale and wrap the front courses around the corners.
+  for (let i = 0; i < uv.count; i++) {
+    const faceU = uv.getX(i);
+    const side = normal.getX(i);
+    let u = faceU * PILLAR_WIDTH;
+    if (side === 1) u = PILLAR_WIDTH + faceU * PILLAR_DEPTH;
+    if (side === -1) u = (faceU - 1) * PILLAR_DEPTH;
+    const faceHeight = normal.getY(i) === 0 ? PILLAR_HEIGHT : PILLAR_DEPTH;
+    uv.setXY(i, u / CHIMNEY_WIDTH, (uv.getY(i) * faceHeight) / CHIMNEY_HEIGHT);
+  }
+
+  return geometry;
 }
 
 function Stocking({ x, color }: { x: number; color: string }) {
@@ -61,6 +84,7 @@ function Stocking({ x, color }: { x: number; color: string }) {
 
 export function Fireplace({ crest }: { crest: THREE.Texture }) {
   const brick = useMemo(getBrickTexture, []);
+  const pillarGeometry = useMemo(makePillarGeometry, []);
   const fireLight = useRef<THREE.PointLight>(null);
   const glowRef = useRef<THREE.SpriteMaterial>(null);
   const sparksRef = useRef<THREE.Group>(null);
@@ -98,12 +122,11 @@ export function Fireplace({ crest }: { crest: THREE.Texture }) {
     <group position={[4.75, 0, -6.95]}>
       {/* chimney breast + pillars */}
       <mesh position={[0, 6.15, 0.22]}>
-        <boxGeometry args={[2.45, 6.1, 0.48]} />
+        <boxGeometry args={[CHIMNEY_WIDTH, CHIMNEY_HEIGHT, 0.48]} />
         <meshStandardMaterial map={brick} roughness={0.92} metalness={0.02} />
       </mesh>
       {[-0.98, 0.98].map((x) => (
-        <mesh key={x} position={[x, 1.5, 0.36]}>
-          <boxGeometry args={[0.56, 3.0, 0.72]} />
+        <mesh key={x} position={[x, PILLAR_HEIGHT / 2, 0.36]} geometry={pillarGeometry}>
           <meshStandardMaterial map={brick} roughness={0.92} metalness={0.02} />
         </mesh>
       ))}

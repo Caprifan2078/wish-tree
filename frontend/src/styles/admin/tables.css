@@ -129,20 +129,6 @@
   white-space: nowrap;
 }
 
-.admin-wish-text {
-  max-width: 430px;
-  min-width: 200px;
-  max-height: 132px;
-  overflow-y: auto;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  font-size: 13px;
-  line-height: 1.5;
-  color: #eef2fa;
-  padding-right: 6px;
-  scrollbar-width: thin;
-}
-
 .badge-row {
   display: flex;
   flex-wrap: wrap;

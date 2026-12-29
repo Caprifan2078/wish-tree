@@ -6,6 +6,7 @@ import { formatDate } from './formatDate';
 
 interface UsersPanelProps {
   users: AdminUser[];
+  currentUserId: number;
   search: string;
   onSearch: (value: string) => void;
   busyKey: string | null;
@@ -13,7 +14,7 @@ interface UsersPanelProps {
   unban: (user: AdminUser) => void;
 }
 
-export function UsersPanel({ users, search, onSearch, busyKey, openBan, unban }: UsersPanelProps) {
+export function UsersPanel({ users, currentUserId, search, onSearch, busyKey, openBan, unban }: UsersPanelProps) {
   const q = search.trim().toLowerCase();
   const filteredUsers = useMemo(
     () =>
@@ -88,7 +89,7 @@ export function UsersPanel({ users, search, onSearch, busyKey, openBan, unban }:
                       >
                         Разбанить
                       </button>
-                    ) : (
+                    ) : !user.isAdmin && user.id !== currentUserId && (
                       <button
                         className="btn btn-danger-ghost btn-tiny"
                         onClick={() => openBan(user)}

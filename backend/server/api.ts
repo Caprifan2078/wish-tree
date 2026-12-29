@@ -611,7 +611,7 @@ async function handleDeleteOwnRoomWish(env: Env, auth: { user: UserRow }): Promi
   return json({ ok: true });
 }
 
-async function handleAdminOverview(env: Env): Promise<Response> {
+async function handleAdminOverview(env: Env, actor: UserRow): Promise<Response> {
   const db = env.getDatabase();
   const [wishRows, userRows, settings, auditRows] = await Promise.all([
     all<WishRow & { created_at: string }>(db, `${publicWishSelect()} ORDER BY w.slot ASC`),
@@ -678,6 +678,7 @@ async function handleAdminOverview(env: Env): Promise<Response> {
   }));
 
   const overview: AdminOverview = {
+    currentUserId: actor.id,
     wishes,
     users,
     settings,
@@ -787,6 +788,9 @@ async function handleAdminBan(
     if (target.discord_id === actor.discord_id) {
       return json({ error: 'Нельзя забанить самого себя' }, 400);
     }
+    if (ban && hasAdminAccess(target, env)) {
+      return json({ error: 'Нельзя забанить администратора' }, 403);
+    }
     await tx.execute(statement(
       'UPDATE users SET banned_at = ?, ban_reason = ? WHERE id = ?',
       ban ? new Date().toISOString() : null, ban ? reason || null : null, userId,
@@ -895,7 +899,7 @@ async function handleApi(request: Request, env: Env, url: URL): Promise<Response
     if (!hasAdminAccess(auth.user, env)) return json({ error: 'Недостаточно прав' }, 403);
     const actor = auth.user;
 
-    if (overview) return handleAdminOverview(env);
+    if (overview) return handleAdminOverview(env, actor);
     if (settings) return handleAdminSettings(request, env, actor);
     if (hide) return handleAdminHide(env, actor, Number(hide[1]), request);
     if (spot) return handleAdminSpot(env, actor, Number(spot[1]), request);

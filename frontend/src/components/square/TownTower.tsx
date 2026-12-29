@@ -5,6 +5,8 @@ import { CrestBadgeMaterial } from './CrestBanner';
 import { LitWindow } from './LitWindow';
 import { makeCanvasTexture } from './textures';
 
+const TOWER_BASE_HEIGHT = 8.6;
+
 export function TownTower() {
   const { hourRef, minuteRef, secondRef } = useMoscowClockHands();
   const clockTex = useMemo(
@@ -58,12 +60,12 @@ export function TownTower() {
   );
   return (
     <group position={[7.45, 0, -11.2]}>
-      <mesh position={[0, 4.2, 0]}>
-        <boxGeometry args={[3.0, 8.4, 3.0]} />
+      <mesh position={[0, TOWER_BASE_HEIGHT / 2, 0]}>
+        <boxGeometry args={[3.0, TOWER_BASE_HEIGHT, 3.0]} />
         <meshStandardMaterial color="#c9b28c" roughness={0.9} />
       </mesh>
-      <mesh position={[0, 4.2, 1.52]}>
-        <boxGeometry args={[0.26, 8.4, 0.1]} />
+      <mesh position={[0, TOWER_BASE_HEIGHT / 2, 1.52]}>
+        <boxGeometry args={[0.26, TOWER_BASE_HEIGHT, 0.1]} />
         <meshStandardMaterial color="#4a2f18" roughness={0.8} />
       </mesh>
       {[2.0, 4.2, 6.4].map((y) => (

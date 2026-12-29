@@ -149,6 +149,7 @@ export interface AuditEntry {
 }
 
 export interface AdminOverview {
+  currentUserId: number;
   wishes: AdminWish[];
   users: AdminUser[];
   settings: PublicSettings;

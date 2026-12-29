@@ -70,6 +70,7 @@ export default function AdminPage() {
         {tab === 'users' && (
           <UsersPanel
             users={overview.users}
+            currentUserId={overview.currentUserId}
             search={search}
             onSearch={setSearch}
             busyKey={busyKey}
