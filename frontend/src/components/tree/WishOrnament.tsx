@@ -7,6 +7,7 @@ import { glowTexture } from '../scene/glowTexture';
 import { ClanCookie } from './ClanCookie';
 import { ClanOrb } from './ClanOrb';
 import { ornamentPlacement, ornamentRadialInset, type OrnamentSwing } from './ornamentPlacement';
+import { advanceOrnamentSway } from './ornamentSway';
 import { makeStarGeometry } from './starGeometry';
 import { treeSurfaceRadius } from './treeProfile';
 
@@ -64,7 +65,7 @@ function WishOrnament({
   const faceRef = useRef<THREE.Group>(null);
   const bornAt = useRef<number>(performance.now() + Math.min(18, Math.max(0, wish.slot)) * 45);
   const currentScale = useRef(0.05);
-  const swayRef = useRef({ angle: 0, vel: 0 });
+  const swayRef = useRef({ angle: 0, velocity: 0 });
   const active = hovered || selected;
   const hasBadge = wish.badge !== 'none';
   const badgeKind = hasBadge ? badgeInfo(wish.badge).kind : 'none';
@@ -111,8 +112,7 @@ function WishOrnament({
     // At rest the ornament hangs still; dragging the tree adds an inertia impulse.
     const sway = swayRef.current;
     const swingTarget = THREE.MathUtils.clamp(-swingRef.current.velocity * 0.032, -0.34, 0.34);
-    sway.vel += ((swingTarget - sway.angle) * 32 - sway.vel * 4.1) * delta;
-    sway.angle += sway.vel * delta;
+    advanceOrnamentSway(sway, swingTarget, delta);
     if (groupRef.current) {
       groupRef.current.scale.setScalar(appear * currentScale.current);
       const drop = p < 1 ? (1 - p) * 0.65 : 0;
