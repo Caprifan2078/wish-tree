@@ -70,7 +70,7 @@ export function TsarPoleaxe() {
         <meshPhysicalMaterial {...STEEL_DARK} />
       </mesh>
 
-      <group position={[0, 1.31, 0]}>
+      <group position={[0, 1.31, 0]} rotation-y={Math.PI}>
         <group scale={0.6}>
           <mesh geometry={blade}>
             <meshPhysicalMaterial attach="material-0" {...STEEL} />
