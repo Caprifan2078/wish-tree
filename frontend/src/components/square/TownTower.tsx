@@ -1,27 +1,12 @@
-import { useFrame } from '@react-three/fiber';
-import { useMemo, useRef } from 'react';
+import { useMemo } from 'react';
 import * as THREE from 'three';
+import { useMoscowClockHands } from '../scene/useMoscowClockHands';
 import { CrestBadgeMaterial } from './CrestBanner';
 import { LitWindow } from './MedievalHouse';
 import { makeCanvasTexture } from './textures';
 
 export function TownTower() {
-  // Moscow has been UTC+3 year-round since 2014, so real MSK time is UTC+3.
-  const hourRef = useRef<THREE.Group>(null);
-  const minuteRef = useRef<THREE.Group>(null);
-  const secondRef = useRef<THREE.Group>(null);
-  useFrame(() => {
-    const msk = new Date(Date.now() + 3 * 3600 * 1000);
-    const h = msk.getUTCHours() % 12;
-    const m = msk.getUTCMinutes();
-    const s = msk.getUTCSeconds() + msk.getUTCMilliseconds() / 1000;
-    const secTurn = s / 60;
-    const minTurn = (m + secTurn) / 60;
-    const hourTurn = (h + minTurn) / 12;
-    if (hourRef.current) hourRef.current.rotation.z = -hourTurn * Math.PI * 2;
-    if (minuteRef.current) minuteRef.current.rotation.z = -minTurn * Math.PI * 2;
-    if (secondRef.current) secondRef.current.rotation.z = -secTurn * Math.PI * 2;
-  });
+  const { hourRef, minuteRef, secondRef } = useMoscowClockHands();
   const clockTex = useMemo(
     () =>
       makeCanvasTexture(256, 256, (ctx, w, h) => {

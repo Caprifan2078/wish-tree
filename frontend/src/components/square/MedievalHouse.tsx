@@ -223,16 +223,10 @@ export function MedievalHouse({
             <pointLight position={[0, 0.75, 0.65]} color="#ffc978" intensity={5} distance={4.5} decay={2} />
           </>
         ) : (
-          <>
-            <mesh position={[0, 0.68, 0.02]}>
-              <cylinderGeometry args={[0.31, 0.31, 0.1, 20, 1, false, 0, Math.PI]} />
-              <meshStandardMaterial color="#4a2a14" roughness={0.7} />
-            </mesh>
-            <mesh position={[0.18, 0, 0.08]}>
-              <sphereGeometry args={[0.035, 8, 8]} />
-              <meshStandardMaterial color="#e2b04a" metalness={0.85} roughness={0.25} />
-            </mesh>
-          </>
+          <mesh position={[0.18, 0, 0.08]}>
+            <sphereGeometry args={[0.035, 8, 8]} />
+            <meshStandardMaterial color="#e2b04a" metalness={0.85} roughness={0.25} />
+          </mesh>
         )}
         <mesh position={[0, -0.7, 0.27]}>
           <boxGeometry args={[0.95, 0.1, 0.55]} />
