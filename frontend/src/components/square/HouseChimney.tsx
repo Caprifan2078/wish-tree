@@ -1,7 +1,5 @@
-import { useRef } from 'react';
 import * as THREE from 'three';
-import { glowTexture } from '../scene/glowTexture';
-import { useAttachedFrame } from '../scene/useAttachedFrame';
+import { ChimneySmoke } from './ChimneySmoke';
 
 export type ChimneyCapStyle = 'gable' | 'hip' | 'stone';
 
@@ -72,48 +70,16 @@ const FLUE_RIM = new THREE.ExtrudeGeometry(rimProfile, { depth: 0.1, bevelEnable
   .rotateX(-Math.PI / 2)
   .translate(0, -0.1, 0);
 
-function ChimneySmoke({ eave }: { eave: number }) {
-  const group = useRef<THREE.Group>(null);
-  useAttachedFrame(({ clock }) => {
-    group.current?.children.forEach((child, i) => {
-      const t = (clock.elapsedTime * 0.11 + i * 0.25) % 1;
-      const exit = Math.min(t / 0.22, 1);
-      const rise = Math.max(0, (t - 0.18) / 0.82);
-      const side = i % 2 === 0 ? 1 : -1;
-      child.position.set(
-        side * (exit * (eave + 0.12) + rise * 0.24),
-        0.1 + rise * 1.5,
-        Math.sin(rise * 4 + i) * rise * 0.18,
-      );
-      const size = 0.22 + rise * 0.83;
-      child.scale.set(size, size, 1);
-      const material = (child as THREE.Sprite).material as THREE.SpriteMaterial;
-      material.opacity = Math.min(t / 0.12, 1) * (1 - t) * 0.34;
-    });
-  });
-  return (
-    <group ref={group}>
-      {[0, 1, 2, 3].map((i) => (
-        <sprite key={i}>
-          <spriteMaterial
-            map={glowTexture()}
-            color="#cdd6e4"
-            transparent
-            opacity={0}
-            depthWrite={false}
-          />
-        </sprite>
-      ))}
-    </group>
-  );
-}
-
 export function HouseChimney({
   position,
   style,
+  houseRotation,
+  smokeStrength,
 }: {
   position: [number, number, number];
   style: ChimneyCapStyle;
+  houseRotation: number;
+  smokeStrength: number;
 }) {
   const cap = CAPS[style];
   return (
@@ -142,7 +108,7 @@ export function HouseChimney({
       <mesh position={[0, CAP_GAP + 0.048, 0]} geometry={cap.geometry}>
         <meshStandardMaterial color={cap.color} roughness={0.72} metalness={cap.metalness} />
       </mesh>
-      <ChimneySmoke eave={cap.width / 2} />
+      <ChimneySmoke capWidth={cap.width} capDepth={cap.depth} houseRotation={houseRotation} strength={smokeStrength} />
     </group>
   );
 }

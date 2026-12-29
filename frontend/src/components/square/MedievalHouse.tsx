@@ -44,6 +44,7 @@ export function MedievalHouse({
   doorX,
   canopy,
   chimneyCap = 'gable',
+  smokeStrength,
 }: HousePlacement & {
   plaster?: string;
   roof?: string;
@@ -52,6 +53,7 @@ export function MedievalHouse({
   doorX?: number;
   canopy?: 'entrance' | 'rain';
   chimneyCap?: ChimneyCapStyle;
+  smokeStrength: number;
 }) {
   const roofH = houseRoofHeight(width);
   const gable = useMemo(() => gableGeometry(width, roofH, 0.26), [width, roofH]);
@@ -212,7 +214,12 @@ export function MedievalHouse({
           </mesh>
         </group>
       ))}
-      <HouseChimney position={[width * 0.24, height + roofH * 0.62 + 0.775, -depth * 0.1]} style={chimneyCap} />
+      <HouseChimney
+        position={[width * 0.24, height + roofH * 0.62 + 0.775, -depth * 0.1]}
+        style={chimneyCap}
+        houseRotation={rotationY}
+        smokeStrength={smokeStrength}
+      />
       {/* icicles */}
       {[-width * 0.38, -width * 0.12, width * 0.14, width * 0.4].map((x, i) => (
         <mesh key={i} position={[x, height - 0.14, depth / 2 + 0.42]} rotation-x={Math.PI}>
