@@ -19,6 +19,7 @@ import { useWishModalFocus } from './wish/useWishModalFocus';
 
 interface WishModalProps {
   myWish: PublicWish | null;
+  wishes: readonly PublicWish[];
   isAdmin: boolean;
   slot?: number;
   variant?: 'main' | 'room';
@@ -30,6 +31,7 @@ interface WishModalProps {
 
 export default function WishModal({
   myWish,
+  wishes,
   isAdmin,
   slot,
   variant = 'main',
@@ -78,7 +80,7 @@ export default function WishModal({
     }
   };
 
-  const previewSpot = spot ?? defaultSpotForSlot(myWish?.slot ?? slot ?? 0);
+  const previewSpot = defaultSpotForSlot(myWish?.slot ?? slot ?? 0);
   const chosenBadge = badgeInfo(badge);
   const outfitLocked = badge !== 'none';
 
@@ -161,13 +163,11 @@ export default function WishModal({
         />
         <ClanBadgeOptions badge={badge} setBadge={setBadge} />
 
-        <div className="field-label spot-label">
-          Место на ёлке
-          <span className="spot-label-hint">перетащи шарик туда, куда хочется</span>
-        </div>
         <SpotPicker
           value={spot}
           preview={previewSpot}
+          wishes={wishes}
+          editingId={myWish?.id}
           onChange={setSpot}
           color={color}
           shape={shape}

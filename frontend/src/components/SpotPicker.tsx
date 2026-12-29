@@ -1,143 +1,173 @@
-import { useId, useRef, useState } from 'react';
-import type { Shape, WishSpot } from '../../../backend/shared/types';
+import { useEffect, useId, useMemo, useRef, useState, type PointerEvent } from 'react';
+import { defaultSpotForSlot } from '../../../backend/shared/placement';
+import type { PublicWish, Shape, WishSpot } from '../../../backend/shared/types';
 import { normalizeAngle } from '../../../backend/shared/wish';
+import { SpotTreeArt, SpotTreeCrown, SpotTreeMarker } from './spotPicker/SpotTreeArt';
+import {
+  isOnTree, MAP_HEIGHT, MAP_WIDTH, projectSpot, sideForAngle, spotAtPoint, TREE_SIDES, type MapPoint,
+} from './spotPicker/treeMap';
 
-const SPOT_TOP = 18;
-const SPOT_BOTTOM = 208;
-const SPOT_TIERS = [
-  { top: 146, bottom: 208, half: 84, fill: '#14513a' },
-  { top: 108, bottom: 168, half: 68, fill: '#196246' },
-  { top: 74, bottom: 130, half: 52, fill: '#1f7453' },
-  { top: 44, bottom: 94, half: 36, fill: '#268560' },
-  { top: 18, bottom: 60, half: 22, fill: '#2f966e' },
-];
+type MapPointerEvent = PointerEvent<SVGSVGElement>;
 
-function spotHalfWidth(y: number): number {
-  let w = 0;
-  for (const tier of SPOT_TIERS) {
-    if (y >= tier.top && y <= tier.bottom) {
-      w = Math.max(w, tier.half * ((y - tier.top) / (tier.bottom - tier.top)));
-    }
-  }
-  return Math.max(w, 3);
+interface PointerGesture {
+  id: number;
+  startX: number;
+  startY: number;
+  startAngle: number;
+  width: number;
+  grabOffset: MapPoint | null;
+  moved: boolean;
 }
 
-function spotToPoint(spot: WishSpot): { x: number; y: number } {
-  const t = Math.max(0, Math.min(1, spot.t));
-  const y = SPOT_BOTTOM - t * (SPOT_BOTTOM - SPOT_TOP);
-  const x = 180 + Math.cos(spot.angle) * spotHalfWidth(y) * 0.86;
-  return { x, y };
-}
-
-function markerStarPoints(outer = 16, inner = 7): string {
-  const pts: string[] = [];
-  for (let i = 0; i < 10; i++) {
-    const r = i % 2 === 0 ? outer : inner;
-    const a = -Math.PI / 2 + (i * Math.PI) / 5;
-    pts.push(`${(Math.cos(a) * r).toFixed(2)},${(Math.sin(a) * r).toFixed(2)}`);
-  }
-  return pts.join(' ');
-}
-
-export interface SpotPickerProps {
-  /** Currently saved spot; null shows the preview position. */
+interface SpotPickerProps {
   value: WishSpot | null;
-  /** Position shown when value is null (default spread spot). */
   preview: WishSpot;
+  wishes: readonly Pick<PublicWish, 'id' | 'slot' | 'spot'>[];
+  editingId: number | undefined;
   onChange: (spot: WishSpot) => void;
   color: string;
   shape: Shape;
   badgeImage?: string | null | undefined;
-  idleStatus?: string;
-  selectedStatus?: string;
 }
 
-/** Draggable tree map for choosing where an ornament hangs. */
+function mapPoint(event: MapPointerEvent, rect = event.currentTarget.getBoundingClientRect()): MapPoint {
+  return {
+    x: (event.clientX - rect.left) * MAP_WIDTH / rect.width,
+    y: (event.clientY - rect.top) * MAP_HEIGHT / rect.height,
+  };
+}
+
 export default function SpotPicker({
-  value,
-  preview,
-  onChange,
-  color,
-  shape,
-  badgeImage = null,
-  idleStatus = 'Перетащи игрушку в удобное место',
-  selectedStatus = 'Место выбрано — можно ещё подвинуть',
+  value, preview, wishes, editingId, onChange, color, shape, badgeImage = null,
 }: SpotPickerProps) {
+  const [viewAngle, setViewAngle] = useState<number | null>(null);
   const [dragging, setDragging] = useState(false);
-  const draggingRef = useRef(false);
-  const svgRef = useRef<SVGSVGElement>(null);
+  const gestureRef = useRef<PointerGesture | null>(null);
   const uid = useId().replace(/[^a-zA-Z0-9_-]/g, '');
   const bgId = `spot-bg-${uid}`;
   const glowId = `spot-glow-${uid}`;
+  const shown = value ?? preview;
+  const angle = viewAngle ?? sideForAngle(shown.angle).angle;
+  const side = sideForAngle(angle);
+  const marker = projectSpot(shown, angle);
+  const occupied = useMemo(
+    () => wishes
+      .filter((wish) => wish.id !== editingId)
+      .map((wish) => ({ id: wish.id, spot: wish.spot ?? defaultSpotForSlot(wish.slot) })),
+    [wishes, editingId],
+  );
 
-  const moveFromPointer = (clientX: number, clientY: number) => {
-    const svg = svgRef.current;
-    if (!svg) return;
-    const rect = svg.getBoundingClientRect();
-    if (rect.width <= 0 || rect.height <= 0) return;
-    const px = ((clientX - rect.left) / rect.width) * 360;
-    const py = ((clientY - rect.top) / rect.height) * 240;
-    const t = Math.max(0, Math.min(1, (SPOT_BOTTOM - py) / (SPOT_BOTTOM - SPOT_TOP)));
-    const y = SPOT_BOTTOM - t * (SPOT_BOTTOM - SPOT_TOP);
-    const half = spotHalfWidth(y) * 0.86;
-    const f = Math.max(-1, Math.min(1, (px - 180) / half));
-    // Keep the ornament on the visible front half of the tree.
-    const angle = normalizeAngle(Math.PI / 2 - f * Math.PI * 0.46);
-    onChange({ t, angle });
+  useEffect(() => {
+    if (value === null) setViewAngle(null);
+  }, [value]);
+
+  const place = (spot: WishSpot, view = angle) => {
+    setViewAngle(view);
+    onChange(spot);
   };
 
-  const shown = value ?? preview;
-  const marker = spotToPoint(shown);
+  const startGesture = (event: MapPointerEvent) => {
+    if (!event.isPrimary || event.button !== 0 || gestureRef.current) return;
+    const svg = event.currentTarget;
+    const rect = svg.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return;
+    const point = mapPoint(event, rect);
+    const grabOffset = marker && event.target instanceof Element && event.target.closest('.spot-marker')
+      ? { x: marker.x - point.x, y: marker.y - point.y }
+      : null;
+    gestureRef.current = {
+      id: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+      startAngle: angle,
+      width: rect.width,
+      grabOffset,
+      moved: false,
+    };
+    event.preventDefault();
+    svg.focus({ preventScroll: true });
+    svg.setPointerCapture(event.pointerId);
+  };
+
+  const moveGesture = (event: MapPointerEvent) => {
+    const gesture = gestureRef.current;
+    if (gesture?.id !== event.pointerId) return;
+    const dx = event.clientX - gesture.startX;
+    if (!gesture.moved && Math.hypot(dx, event.clientY - gesture.startY) >= 5) {
+      gesture.moved = true;
+      setDragging(true);
+    }
+    if (gesture.moved) {
+      if (gesture.grabOffset) {
+        const point = mapPoint(event);
+        place(spotAtPoint({
+          x: point.x + gesture.grabOffset.x,
+          y: point.y + gesture.grabOffset.y,
+        }, gesture.startAngle), gesture.startAngle);
+      } else {
+        setViewAngle(normalizeAngle(gesture.startAngle + (dx / gesture.width) * Math.PI * 2));
+      }
+    }
+    return gesture;
+  };
+
+  const endGesture = (event: MapPointerEvent) => {
+    if (gestureRef.current?.id !== event.pointerId) return;
+    gestureRef.current = null;
+    setDragging(false);
+  };
 
   return (
-    <div className="spot-picker">
+    <div className="spot-picker" role="group" aria-labelledby={`spot-label-${uid}`}>
+      <div id={`spot-label-${uid}`} className="field-label spot-label">
+        Место на ёлке
+        <span className="spot-label-hint">Потяни ёлку вбок, затем нажми на ветку</span>
+      </div>
+      <div className="spot-sides" role="group" aria-label="Сторона ёлки">
+        {TREE_SIDES.map((option) => (
+          <button
+            key={option.label}
+            type="button"
+            className={`shape-option spot-side ${option === side ? 'selected' : ''}`}
+            aria-pressed={option === side}
+            onClick={() => setViewAngle(option.angle)}
+          >
+            {option.label}
+          </button>
+        ))}
+      </div>
       <svg
-        ref={svgRef}
         className={`spot-svg ${dragging ? 'is-dragging' : ''}`}
-        viewBox="0 0 360 240"
+        viewBox={`0 0 ${MAP_WIDTH} ${MAP_HEIGHT}`}
         role="img"
         tabIndex={0}
-        aria-label="Выбери место для игрушки на ёлке. Стрелки сдвигают игрушку."
-        onKeyDown={(e) => {
-          let next: WishSpot | null = null;
-          if (e.key === 'ArrowUp') next = { t: Math.min(1, shown.t + 0.04), angle: shown.angle };
-          else if (e.key === 'ArrowDown') next = { t: Math.max(0, shown.t - 0.04), angle: shown.angle };
-          else if (e.key === 'ArrowLeft') next = { t: shown.t, angle: normalizeAngle(shown.angle + 0.08) };
-          else if (e.key === 'ArrowRight') next = { t: shown.t, angle: normalizeAngle(shown.angle - 0.08) };
-          if (!next) return;
-          e.preventDefault();
-          onChange(next);
-        }}
-        onPointerDown={(e) => {
-          e.preventDefault();
-          try {
-            e.currentTarget.setPointerCapture(e.pointerId);
-          } catch {
-            /* synthetic or cancelled pointer */
+        aria-label="Перетащи ёлку, чтобы повернуть. Нажми на ветку или Enter, чтобы повесить игрушку. Стрелки сдвигают игрушку."
+        onKeyDown={(event) => {
+          let next: WishSpot;
+          const visibleAngle = marker ? shown.angle : angle;
+          switch (event.key) {
+            case 'Enter': next = { t: shown.t, angle }; break;
+            case 'ArrowUp': next = { t: Math.min(1, shown.t + 0.04), angle: visibleAngle }; break;
+            case 'ArrowDown': next = { t: Math.max(0, shown.t - 0.04), angle: visibleAngle }; break;
+            case 'ArrowLeft': next = { t: shown.t, angle: normalizeAngle(visibleAngle + 0.08) }; break;
+            case 'ArrowRight': next = { t: shown.t, angle: normalizeAngle(visibleAngle - 0.08) }; break;
+            default: return;
           }
-          draggingRef.current = true;
-          setDragging(true);
-          moveFromPointer(e.clientX, e.clientY);
+          event.preventDefault();
+          place(next, projectSpot(next, angle) ? angle : next.angle);
         }}
-        onPointerMove={(e) => {
-          if (!draggingRef.current) return;
-          moveFromPointer(e.clientX, e.clientY);
-        }}
-        onPointerUp={(e) => {
-          try {
-            if (e.currentTarget.hasPointerCapture(e.pointerId)) {
-              e.currentTarget.releasePointerCapture(e.pointerId);
-            }
-          } catch {
-            /* pointer capture was not acquired */
+        onPointerDown={startGesture}
+        onPointerMove={moveGesture}
+        onPointerUp={(event) => {
+          const gesture = moveGesture(event);
+          if (gesture && !gesture.moved && !gesture.grabOffset) {
+            const point = mapPoint(event);
+            if (isOnTree(point)) place(spotAtPoint(point, gesture.startAngle));
           }
-          draggingRef.current = false;
-          setDragging(false);
+          endGesture(event);
         }}
-        onPointerCancel={() => {
-          draggingRef.current = false;
-          setDragging(false);
-        }}
+        onPointerCancel={endGesture}
+        onLostPointerCapture={endGesture}
       >
         <defs>
           <linearGradient id={bgId} x1="0" y1="0" x2="0" y2="1">
@@ -149,93 +179,21 @@ export default function SpotPicker({
             <stop offset="100%" stopColor="#ffe3a0" stopOpacity="0" />
           </radialGradient>
         </defs>
-        <rect x="0" y="0" width="360" height="240" rx="14" fill={`url(#${bgId})`} />
-        {[
-          [28, 30, 1.4],
-          [330, 44, 1.1],
-          [306, 190, 1.5],
-          [48, 186, 1.2],
-          [70, 76, 1],
-          [292, 96, 1.1],
-          [154, 196, 1.2],
-          [210, 88, 1],
-        ].map(([x, y, r], i) => (
-          <circle key={i} cx={x} cy={y} r={r} fill="#dbe8ff" opacity={0.65} />
-        ))}
-        <ellipse cx="180" cy="216" rx="95" ry="16" fill="#060c1a" opacity="0.6" />
-        <rect x="169" y="198" width="22" height="24" rx="4" fill="#5a351c" />
-        <polygon points="180,8 188,42 172,42" fill="#f6c453" />
-        <polygon points="180,8 188,42 180,42" fill="#fff2bd" />
-        {SPOT_TIERS.map((tier, i) => (
-          <polygon
-            key={i}
-            points={`180,${tier.top} ${180 - tier.half},${tier.bottom} ${180 + tier.half},${tier.bottom}`}
-            fill={tier.fill}
-            stroke="#0b3224"
-            strokeWidth="2"
-            strokeLinejoin="round"
-          />
-        ))}
-        {[
-          [122, 194, 5],
-          [144, 172, 4],
-          [228, 186, 5],
-          [246, 152, 4],
-          [156, 124, 3.5],
-          [214, 112, 3.5],
-          [164, 78, 3],
-          [202, 66, 3],
-          [176, 40, 2.5],
-          [90, 90, 1.6],
-          [66, 126, 1.4],
-          [284, 76, 1.6],
-          [300, 120, 1.4],
-          [40, 152, 1.2],
-          [326, 158, 1.2],
-        ].map(([x, y, r], i) => (
-          <circle key={i} cx={x} cy={y} r={r} fill="#f6c453" opacity={0.85} />
-        ))}
-        <g transform={`translate(${marker.x} ${marker.y})`} pointerEvents="none">
-          <circle r="26" fill={`url(#${glowId})`} />
-          <line x1="0" y1="-27" x2="0" y2="-16" stroke="#f6c453" strokeWidth="2" />
-          {badgeImage ? (
-            <image
-              href={badgeImage}
-              x="-16"
-              y="-16"
-              width="32"
-              height="32"
-              preserveAspectRatio="xMidYMid meet"
-            />
-          ) : shape === 'star' ? (
-            <polygon
-              points={markerStarPoints(17, 7.4)}
-              fill={color}
-              stroke="#fff3c4"
-              strokeWidth="2"
-              strokeLinejoin="round"
-            />
-          ) : shape === 'crystal' ? (
-            <g>
-              <polygon
-                points="0,-17 11,0 0,17 -11,0"
-                fill={color}
-                stroke="#fff3c4"
-                strokeWidth="2"
-                strokeLinejoin="round"
-              />
-              <polygon points="0,-17 11,0 0,0 -11,0" fill="#ffffff" opacity="0.28" />
-            </g>
-          ) : (
-            <g>
-              <circle r="13" fill={color} stroke="#fff3c4" strokeWidth="2.2" />
-              <ellipse cx="-4" cy="-4" rx="4" ry="2.6" fill="#ffffff" opacity="0.55" />
-            </g>
-          )}
+        <SpotTreeArt bgId={bgId} />
+        <SpotTreeCrown viewAngle={angle} />
+        <g pointerEvents="none">
+          {occupied.map(({ id, spot }) => {
+            const point = projectSpot(spot, angle);
+            return point && <circle key={id} className="spot-occupied" cx={point.x} cy={point.y} r="4" />;
+          })}
         </g>
+        {marker && <SpotTreeMarker point={marker} color={color} shape={shape} badgeImage={badgeImage} glowId={glowId} />}
       </svg>
       <div className="spot-meta">
-        <span className="spot-status">{value ? selectedStatus : idleStatus}</span>
+        <span className="spot-status">
+          {value ? (marker ? 'Место выбрано' : 'Игрушка на другой стороне') : 'Место подберётся автоматически'}
+        </span>
+        {occupied.length > 0 && <span className="spot-legend">Занятые места</span>}
       </div>
     </div>
   );

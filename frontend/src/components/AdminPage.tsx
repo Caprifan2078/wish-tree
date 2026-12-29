@@ -93,6 +93,7 @@ export default function AdminPage() {
       {wishes.spotTarget && (
         <SpotDialog
           spotTarget={wishes.spotTarget}
+          wishes={overview.wishes}
           spotDraft={wishes.spotDraft}
           setSpotDraft={wishes.setSpotDraft}
           saving={busyKey === `spot-${wishes.spotTarget.id}`}

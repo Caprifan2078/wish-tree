@@ -1,15 +1,18 @@
+import { useMemo } from 'react';
 import { defaultSpotForSlot } from '../../../../backend/shared/placement';
 import { badgeInfo, type AdminWish, type WishSpot } from '../../../../backend/shared/types';
 import SpotPicker from '../SpotPicker';
 
-export function SpotDialog({ spotTarget, spotDraft, setSpotDraft, saving, onClose, onSave }: {
+export function SpotDialog({ spotTarget, wishes, spotDraft, setSpotDraft, saving, onClose, onSave }: {
   spotTarget: AdminWish;
+  wishes: readonly AdminWish[];
   spotDraft: WishSpot | null;
   setSpotDraft: (spot: WishSpot | null) => void;
   saving: boolean;
   onClose: () => void;
   onSave: () => void;
 }) {
+  const visibleWishes = useMemo(() => wishes.filter((wish) => !wish.hidden && !wish.banned), [wishes]);
   return (
     <div
       className="modal-backdrop"
@@ -26,13 +29,11 @@ export function SpotDialog({ spotTarget, spotDraft, setSpotDraft, saving, onClos
           {spotTarget.nickname}: «{spotTarget.text.slice(0, 90)}
           {spotTarget.text.length > 90 ? '…' : ''}»
         </p>
-        <div className="field-label spot-label">
-          Место на ёлке
-          <span className="spot-label-hint">перетащи шарик туда, куда хочется</span>
-        </div>
         <SpotPicker
           value={spotDraft}
           preview={defaultSpotForSlot(spotTarget.slot)}
+          wishes={visibleWishes}
+          editingId={spotTarget.id}
           onChange={setSpotDraft}
           color={spotTarget.color}
           shape={spotTarget.shape}

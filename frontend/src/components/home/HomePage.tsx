@@ -223,6 +223,7 @@ export default function HomePage() {
       {modalOpen && user && canWrite && scene === 'square' && (
         <WishModal
           myWish={activeMyWish}
+          wishes={activeWishes}
           isAdmin={user.isAdmin}
           slot={activeMyWish?.slot ?? suggestedSlot}
           variant="main"
