@@ -151,8 +151,9 @@ export function Church() {
         <meshStandardMaterial color="#3a2a1a" roughness={0.7} />
       </mesh>
       {/* spire: regular octagonal slate roof with a fitted snow cap and golden cross */}
+      {/* Keep the upper corners of the square cornice inside the spire. */}
       <mesh position={[-3.25, 7.92, 1.0]}>
-        <boxGeometry args={[2.28, 0.16, 2.28]} />
+        <boxGeometry args={[2.16, 0.16, 2.16]} />
         <meshStandardMaterial color="#8f8676" roughness={0.85} />
       </mesh>
       <mesh position={[-3.25, 9.4, 1.0]}>

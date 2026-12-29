@@ -49,9 +49,9 @@ export function TsarPoleaxe() {
   }, [blade, fluke, inlay]);
 
   return (
-    // The local origin is the centre of the gauntlet's grip.
+    // The grip sits at the local origin, with the shaft reaching the dais.
     <group rotation-z={0.04}>
-      <mesh position={[0, 0.16, 0]}>
+      <mesh position={[0, -0.06, 0]}>
         <cylinderGeometry args={[0.029, 0.035, 2.4, 12]} />
         <meshStandardMaterial color="#93623c" roughness={0.72} />
       </mesh>
@@ -59,18 +59,18 @@ export function TsarPoleaxe() {
         <cylinderGeometry args={[0.037, 0.037, 0.22, 12]} />
         <meshStandardMaterial {...LEATHER} />
       </mesh>
-      {[-0.11, 0.11, 0.88, 1.17].map((y) => (
+      {[-0.11, 0.11, 0.66, 0.95].map((y) => (
         <mesh key={y} position={[0, y, 0]}>
           <cylinderGeometry args={[0.042, 0.042, 0.026, 12]} />
           <meshPhysicalMaterial {...GOLD_INLAY} />
         </mesh>
       ))}
-      <mesh position={[0, -1.062, 0]}>
+      <mesh position={[0, -1.282, 0]}>
         <cylinderGeometry args={[0.04, 0.019, 0.122, 8]} />
         <meshPhysicalMaterial {...STEEL_DARK} />
       </mesh>
 
-      <group position={[0, 1.31, 0]} rotation-y={Math.PI}>
+      <group position={[0, 1.09, 0]} rotation-y={Math.PI}>
         <group scale={0.6}>
           <mesh geometry={blade}>
             <meshPhysicalMaterial attach="material-0" {...STEEL} />

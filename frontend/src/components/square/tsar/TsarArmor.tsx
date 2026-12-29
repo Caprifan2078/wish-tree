@@ -128,8 +128,8 @@ export function TsarArmor() {
         <boxGeometry args={[0.062, 0.012, 0.012]} />
         <meshPhysicalMaterial {...GOLD} />
       </mesh>
-      {/* red tabard with gold trim, the golden crown and the silver cross at the collar */}
-      <mesh position={[0, 1.22, 0.235]}>
+      {/* red tabard with gold trim, sitting in front of the gorget rivets */}
+      <mesh position={[0, 1.22, 0.248]}>
         <boxGeometry args={[0.35, 0.64, 0.04]} />
         <meshStandardMaterial {...RED} />
       </mesh>
@@ -139,9 +139,8 @@ export function TsarArmor() {
           <meshPhysicalMaterial {...GOLD} />
         </mesh>
       ))}
-      {/* painted tabard front (Chivalry 2 reference): embroidered double-headed eagle,
-          white square-notch neckline trim, gilt crown over crossed sabres */}
-      <mesh position={[0, 1.25, 0.2565]} renderOrder={1}>
+      {/* gilt crown and crossed sabres painted on the chest */}
+      <mesh position={[0, 1.25, 0.2695]} renderOrder={1}>
         <planeGeometry args={[0.36, 0.6]} />
         <meshStandardMaterial
           map={chestTex}
@@ -173,19 +172,19 @@ export function TsarArmor() {
         </group>
       ))}
 
-      {/* left arm resting on the armrest */}
-      <Limb a={[-0.35, 1.44, -0.03]} b={[-0.44, 1.18, 0.1]} r0={0.095} r1={0.082}>
+      {/* resting arm bent above the armrest */}
+      <Limb a={[-0.35, 1.44, -0.03]} b={[-0.44, 1.28, 0.1]} r0={0.095} r1={0.082}>
         <meshPhysicalMaterial {...STEEL_DARK} />
       </Limb>
-      <mesh position={[-0.44, 1.18, 0.1]}>
+      <mesh position={[-0.44, 1.28, 0.1]}>
         <sphereGeometry args={[0.095, 14, 12]} />
         <meshPhysicalMaterial {...STEEL} />
       </mesh>
-      <Limb a={[-0.44, 1.18, 0.1]} b={[-0.56, 1.27, 0.34]} r0={0.088} r1={0.075}>
+      <Limb a={[-0.44, 1.28, 0.1]} b={[-0.56, 1.34, 0.34]} r0={0.088} r1={0.075}>
         <meshPhysicalMaterial {...STEEL} />
       </Limb>
       {/* articulated gauntlet resting on top of the armrest */}
-      <group position={[-0.56, 1.29, 0.36]}>
+      <group position={[-0.56, 1.35, 0.36]}>
         <mesh scale={[1, 0.72, 1.15]}>
           <sphereGeometry args={[0.084, 16, 12]} />
           <meshPhysicalMaterial color="#9aa6b6" roughness={0.34} metalness={0.78} />
@@ -206,19 +205,19 @@ export function TsarArmor() {
         </mesh>
       </group>
 
-      {/* right arm holding the poleaxe */}
-      <Limb a={[0.35, 1.44, -0.03]} b={[0.44, 1.2, 0.1]} r0={0.095} r1={0.082}>
+      {/* armed forearm raised over the armrest */}
+      <Limb a={[0.35, 1.44, -0.03]} b={[0.44, 1.34, 0.1]} r0={0.095} r1={0.082}>
         <meshPhysicalMaterial {...STEEL_DARK} />
       </Limb>
-      <mesh position={[0.44, 1.2, 0.1]}>
+      <mesh position={[0.44, 1.34, 0.1]}>
         <sphereGeometry args={[0.095, 14, 12]} />
         <meshPhysicalMaterial {...STEEL} />
       </mesh>
-      <Limb a={[0.44, 1.2, 0.1]} b={[0.78, 1.14, 0.48]} r0={0.088} r1={0.075}>
+      <Limb a={[0.44, 1.34, 0.1]} b={[0.78, 1.37, 0.48]} r0={0.088} r1={0.075}>
         <meshPhysicalMaterial {...STEEL} />
       </Limb>
       {/* armed gauntlet gripping the poleaxe */}
-      <group position={[0.805, 1.13, 0.54]}>
+      <group position={[0.805, 1.35, 0.54]}>
         <mesh scale={[1, 0.85, 1.05]}>
           <sphereGeometry args={[0.082, 16, 12]} />
           <meshPhysicalMaterial color="#9aa6b6" roughness={0.34} metalness={0.78} />

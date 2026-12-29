@@ -1,10 +1,24 @@
-import { useMemo, useRef } from 'react';
+import { useMemo } from 'react';
 import * as THREE from 'three';
 import { glowTexture } from '../scene/glowTexture';
-import { useAttachedFrame } from '../scene/useAttachedFrame';
 import { DoorCanopy } from './DoorCanopy';
+import { HouseChimney, type ChimneyCapStyle } from './HouseChimney';
 import { HouseFacade } from './HouseFacade';
 import { getEntranceSignTexture } from './textures';
+
+export const DEFAULT_HOUSE_DEPTH = 3.2;
+
+export type HousePlacement = {
+  position: [number, number, number];
+  rotationY?: number;
+  width: number;
+  height: number;
+  depth?: number;
+};
+
+export function houseRoofHeight(width: number) {
+  return Math.min(width * 0.58, 2.8);
+}
 
 export function gableGeometry(width: number, roofHeight: number, depth: number): THREE.ExtrudeGeometry {
   const shape = new THREE.Shape();
@@ -17,74 +31,39 @@ export function gableGeometry(width: number, roofHeight: number, depth: number):
   return geo;
 }
 
-function ChimneySmoke({ position }: { position: [number, number, number] }) {
-  const group = useRef<THREE.Group>(null);
-  useAttachedFrame(({ clock }) => {
-    if (!group.current) return;
-    group.current.children.forEach((child, i) => {
-      const t = (clock.elapsedTime * 0.11 + i * 0.25) % 1;
-      child.position.y = t * 1.5;
-      child.position.x = Math.sin(t * 4 + i) * 0.14;
-      const sc = 0.32 + t * 0.75;
-      child.scale.set(sc, sc, 1);
-      const mat = (child as THREE.Sprite).material as THREE.SpriteMaterial;
-      mat.opacity = Math.sin(Math.PI * t) * 0.26;
-    });
-  });
-  return (
-    <group ref={group} position={position}>
-      {[0, 1, 2, 3].map((i) => (
-        <sprite key={i} position={[0, 0, 0]} scale={[0.4, 0.4, 1]}>
-          <spriteMaterial
-            map={glowTexture()}
-            color="#cdd6e4"
-            transparent
-            opacity={0}
-            depthWrite={false}
-          />
-        </sprite>
-      ))}
-    </group>
-  );
-}
-
 export function MedievalHouse({
   position,
   rotationY = 0,
   width,
   height,
-  depth = 3.2,
+  depth = DEFAULT_HOUSE_DEPTH,
   plaster = '#d6bf9a',
   roof = '#552822',
   floors = 2,
   doorAction,
   doorX,
   canopy,
-}: {
-  position: [number, number, number];
-  rotationY?: number;
-  width: number;
-  height: number;
-  depth?: number;
+  chimneyCap = 'gable',
+}: HousePlacement & {
   plaster?: string;
   roof?: string;
   floors?: number;
   doorAction?: () => void;
   doorX?: number;
   canopy?: 'entrance' | 'rain';
+  chimneyCap?: ChimneyCapStyle;
 }) {
-  const roofH = Math.min(width * 0.58, 2.8);
+  const roofH = houseRoofHeight(width);
   const gable = useMemo(() => gableGeometry(width, roofH, 0.26), [width, roofH]);
   const roofLen = Math.sqrt((width / 2 + 0.35) ** 2 + (roofH + 0.12) ** 2);
   const angle = Math.atan2(roofH, width / 2 + 0.25);
   const entranceX = doorX ?? width * 0.24;
   const doorWidth = 0.62;
-  const archedFrame = canopy === 'entrance';
   const frameThickness = 0.05;
   // Seat the flat frame slightly into the door edges to hide the plaster at oblique angles.
   const frameInnerWidth = doorWidth - 0.01;
-  const framePostX = archedFrame ? 0.35 : (frameInnerWidth + frameThickness) / 2;
-  const frameZ = archedFrame ? 0.085 : 0.075;
+  const framePostX = (frameInnerWidth + frameThickness) / 2;
+  const frameZ = 0.075;
   return (
     <group position={position} rotation-y={rotationY}>
       {/* plaster body */}
@@ -133,12 +112,8 @@ export function MedievalHouse({
                 <meshStandardMaterial color="#e2b04a" metalness={0.8} roughness={0.28} emissive="#6b3f07" emissiveIntensity={0.35} />
               </mesh>
             ))}
-            <mesh position={[0, archedFrame ? 0.68 : 0.675, frameZ]}>
-              {archedFrame ? (
-                <torusGeometry args={[0.33, 0.035, 8, 26, Math.PI]} />
-              ) : (
-                <boxGeometry args={[frameInnerWidth, frameThickness, 0.06]} />
-              )}
+            <mesh position={[0, 0.675, frameZ]}>
+              <boxGeometry args={[frameInnerWidth, frameThickness, 0.06]} />
               <meshStandardMaterial color="#e2b04a" metalness={0.8} roughness={0.28} emissive="#6b3f07" emissiveIntensity={0.35} />
             </mesh>
             <mesh position={[0, 0.28, 0.12]}>
@@ -237,16 +212,7 @@ export function MedievalHouse({
           </mesh>
         </group>
       ))}
-      {/* chimney */}
-      <mesh position={[width * 0.24, height + roofH * 0.62, -depth * 0.1]}>
-        <boxGeometry args={[0.46, 1.35, 0.46]} />
-        <meshStandardMaterial color="#7c4534" roughness={0.9} />
-      </mesh>
-      <mesh position={[width * 0.24, height + roofH * 0.62 + 0.72, -depth * 0.1]}>
-        <boxGeometry args={[0.56, 0.1, 0.56]} />
-        <meshStandardMaterial color="#e4eefb" roughness={0.88} />
-      </mesh>
-      <ChimneySmoke position={[width * 0.24, height + roofH * 0.62 + 0.85, -depth * 0.1]} />
+      <HouseChimney position={[width * 0.24, height + roofH * 0.62 + 0.775, -depth * 0.1]} style={chimneyCap} />
       {/* icicles */}
       {[-width * 0.38, -width * 0.12, width * 0.14, width * 0.4].map((x, i) => (
         <mesh key={i} position={[x, height - 0.14, depth / 2 + 0.42]} rotation-x={Math.PI}>

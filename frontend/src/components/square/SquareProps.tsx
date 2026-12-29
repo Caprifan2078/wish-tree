@@ -78,7 +78,6 @@ export function SquareProps() {
       <Crate position={[8.75, 0, 0.35]} size={0.48} rotationY={0.5} />
       <SnowPine position={[-15.3, 0, 2.2]} scale={1.25} />
       <SnowPine position={[15.4, 0, 2.1]} scale={1.15} />
-      <SnowPine position={[-15.8, 0, -10.6]} scale={1.55} />
       <SnowPine position={[16.0, 0, -10.5]} scale={1.45} />
     </group>
   );
