@@ -1,6 +1,6 @@
-import { useFrame } from '@react-three/fiber';
 import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
+import { useAttachedFrame } from '../scene/useAttachedFrame';
 import StaticMerge from '../StaticMerge';
 import { getFeatherTexture } from './feather';
 import { latheGeo } from './geometry';
@@ -46,7 +46,7 @@ export function Head({ bump, featherGeo }: { bump: THREE.Texture; featherGeo: TH
 
   const featherTex = getFeatherTexture();
   const plumeRef = useRef<THREE.Group>(null);
-  useFrame(({ clock }) => {
+  useAttachedFrame(({ clock }) => {
     if (plumeRef.current) plumeRef.current.rotation.z = Math.sin(clock.elapsedTime * 1.5 + 0.6) * 0.035;
   });
 

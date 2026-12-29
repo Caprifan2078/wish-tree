@@ -1,14 +1,16 @@
 import { useTexture } from '@react-three/drei';
-import { useEffect } from 'react';
+import { useLayoutEffect } from 'react';
 import * as THREE from 'three';
 
+export const BARK_TEXTURES = [
+  '/tree/bark-diff.webp',
+  '/tree/bark-nor.webp',
+  '/tree/bark-arm.webp',
+];
+
 export function TreeTrunk() {
-  const [diff, normal, arm] = useTexture([
-    '/tree/bark-diff.webp',
-    '/tree/bark-nor.webp',
-    '/tree/bark-arm.webp',
-  ]);
-  useEffect(() => {
+  const [diff, normal, arm] = useTexture(BARK_TEXTURES);
+  useLayoutEffect(() => {
     diff.colorSpace = THREE.SRGBColorSpace;
     for (const texture of [diff, normal, arm]) {
       texture.wrapS = THREE.RepeatWrapping;

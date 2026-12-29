@@ -1,4 +1,4 @@
-import { memo, type ComponentProps, type RefObject } from 'react';
+import { memo, Suspense, type ComponentProps, type RefObject } from 'react';
 import type * as THREE from 'three';
 import { ShadowFlags } from '../StaticMerge';
 import { DetailedTree } from '../tree/DetailedTree';
@@ -35,17 +35,21 @@ interface SceneTreeProps extends ComponentProps<typeof WishOrnaments> {
 export function SceneTree({ inRoom, mobile, treeRef, ...ornaments }: SceneTreeProps) {
   return (
     <SceneResources>
-      <ShadowFlags version={ornaments.wishes.length}>
+      <ShadowFlags version={inRoom}>
         <group ref={treeRef} scale={inRoom ? ROOM_TREE_SCALE : 1}>
           <TreeTrunkMemo />
-          <DetailedTreeMemo />
+          <DetailedTreeMemo needleDetailDistance={12} />
           <FrostDustMemo count={mobile ? 260 : 520} />
           <FairyLightsMemo />
           <LightHalosMemo step={mobile ? 7 : 4} />
           {!inRoom && <SpiralGarlandMemo />}
           <TreeStarMemo />
           <StaticDecorationsMemo />
-          <WishOrnamentsMemo {...ornaments} />
+          <Suspense fallback={null}>
+            <ShadowFlags version={ornaments.wishes}>
+              <WishOrnamentsMemo {...ornaments} />
+            </ShadowFlags>
+          </Suspense>
         </group>
         <group scale={inRoom ? ROOM_TREE_SCALE : 1}>
           <GiftsMemo />

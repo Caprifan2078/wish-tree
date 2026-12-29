@@ -1,11 +1,13 @@
-import { useTexture } from '@react-three/drei';
-import { useEffect, useMemo, useRef } from 'react';
+import { Detailed, useTexture } from '@react-three/drei';
+import { useLayoutEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { type CardInstance, getCachedBranchData, TWIG_VARIANTS } from './branchCards';
 
+export const TWIG_TEXTURES = Array.from({ length: TWIG_VARIANTS }, (_, i) => `/tree/twig-${i + 1}.webp`);
+
 function CardVariantMesh({ texture, items }: { texture: THREE.Texture; items: CardInstance[] }) {
   const ref = useRef<THREE.InstancedMesh>(null);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const mesh = ref.current;
     if (!mesh) return;
     items.forEach((item, i) => {
@@ -50,14 +52,43 @@ function TreeCore() {
   );
 }
 
-export function DetailedTree({ withNeedles = true }: { withNeedles?: boolean }) {
-  const data = useMemo(getCachedBranchData, []);
-  const urls = useMemo(
-    () => Array.from({ length: TWIG_VARIANTS }, (_, i) => `/tree/twig-${i + 1}.webp`),
-    [],
+function Needles({ items }: { items: CardInstance[] }) {
+  const meshRef = useRef<THREE.InstancedMesh>(null);
+  useLayoutEffect(() => {
+    const mesh = meshRef.current;
+    if (!mesh) return;
+    items.forEach((needle, i) => {
+      mesh.setMatrixAt(i, needle.matrix);
+      mesh.setColorAt(i, needle.color);
+    });
+    mesh.instanceMatrix.needsUpdate = true;
+    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+  }, [items]);
+
+  return (
+    <instancedMesh ref={meshRef} args={[undefined, undefined, items.length]} frustumCulled={false}>
+      <coneGeometry args={[0.016, 0.2, 4, 1]} />
+      <meshStandardMaterial
+        color="#ffffff"
+        roughness={0.78}
+        metalness={0.02}
+        emissive="#031810"
+        emissiveIntensity={0.26}
+      />
+    </instancedMesh>
   );
-  const textures = useTexture(urls);
-  useEffect(() => {
+}
+
+export function DetailedTree({
+  withNeedles = true,
+  needleDetailDistance,
+}: {
+  withNeedles?: boolean;
+  needleDetailDistance?: number;
+}) {
+  const textures = useTexture(TWIG_TEXTURES);
+  const data = useMemo(getCachedBranchData, []);
+  useLayoutEffect(() => {
     for (const texture of textures) {
       texture.colorSpace = THREE.SRGBColorSpace;
       texture.anisotropy = 4;
@@ -65,19 +96,8 @@ export function DetailedTree({ withNeedles = true }: { withNeedles?: boolean }) 
   }, [textures]);
 
   const clumpsRef = useRef<THREE.InstancedMesh>(null);
-  const needlesRef = useRef<THREE.InstancedMesh>(null);
   const dummy = useMemo(() => new THREE.Object3D(), []);
-  useEffect(() => {
-    const mesh = needlesRef.current;
-    if (!mesh) return;
-    data.needles.forEach((needle, i) => {
-      mesh.setMatrixAt(i, needle.matrix);
-      mesh.setColorAt(i, needle.color);
-    });
-    mesh.instanceMatrix.needsUpdate = true;
-    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-  }, [data]);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const mesh = clumpsRef.current;
     if (!mesh) return;
     data.clumps.forEach((clump, i) => {
@@ -96,22 +116,14 @@ export function DetailedTree({ withNeedles = true }: { withNeedles?: boolean }) 
       {textures.map((texture, i) => (
         <CardVariantMesh key={i} texture={texture} items={data.variants[i]} />
       ))}
-      {withNeedles && (
-        <instancedMesh
-          ref={needlesRef}
-          args={[undefined, undefined, data.needles.length]}
-          frustumCulled={false}
-        >
-          <coneGeometry args={[0.016, 0.2, 4, 1]} />
-          <meshStandardMaterial
-            color="#ffffff"
-            roughness={0.78}
-            metalness={0.02}
-            emissive="#031810"
-            emissiveIntensity={0.26}
-          />
-        </instancedMesh>
-      )}
+      {withNeedles && (needleDetailDistance === undefined ? (
+        <Needles items={data.needles} />
+      ) : (
+        <Detailed distances={[0, needleDetailDistance]} hysteresis={0.1}>
+          <Needles items={data.needles} />
+          <group />
+        </Detailed>
+      ))}
       <instancedMesh
         ref={clumpsRef}
         args={[undefined, undefined, data.clumps.length]}

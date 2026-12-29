@@ -1,6 +1,6 @@
-import { useFrame } from '@react-three/fiber';
 import { useRef } from 'react';
 import type { Group } from 'three';
+import { useAttachedFrame } from './useAttachedFrame';
 
 const MOSCOW_OFFSET_MS = 3 * 60 * 60 * 1000;
 const FULL_TURN = Math.PI * 2;
@@ -10,7 +10,7 @@ export function useMoscowClockHands() {
   const minuteRef = useRef<Group>(null);
   const secondRef = useRef<Group>(null);
 
-  useFrame(() => {
+  useAttachedFrame(() => {
     const moscowTime = new Date(Date.now() + MOSCOW_OFFSET_MS);
     const secondTurn = (moscowTime.getUTCSeconds() + moscowTime.getUTCMilliseconds() / 1000) / 60;
     const minuteTurn = (moscowTime.getUTCMinutes() + secondTurn) / 60;

@@ -1,5 +1,5 @@
 import { useFrame, useThree } from '@react-three/fiber';
-import { useEffect, useMemo, useRef } from 'react';
+import { useLayoutEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import type { OrnamentPlacement } from '../tree/ornamentPlacement';
 import { BAR_TARGET, barCameraPosition, HOME_TARGET, homeCameraPosition, ROOM_TREE_SCALE } from './cameraPositions';
@@ -56,6 +56,7 @@ export function CameraDirector({
     [],
   );
   const flight = useRef<CameraFlight | null>(null);
+  const previousScene = useRef(scene);
   const goTo = useRef<{ pos: THREE.Vector3; target: THREE.Vector3; duration: number } | null>(null);
   const c1 = useMemo(() => new THREE.Vector3(), []);
   const c2 = useMemo(() => new THREE.Vector3(), []);
@@ -69,7 +70,9 @@ export function CameraDirector({
     }
   };
 
-  useEffect(() => {
+  useLayoutEffect(() => {
+    const returningToSquare = scene === 'square' && previousScene.current !== 'square';
+    previousScene.current = scene;
     wasFocused.current = false;
     needsRestore.current = false;
     flight.current = null;
@@ -77,7 +80,7 @@ export function CameraDirector({
     goTo.current = {
       pos: homePos.clone(),
       target: new THREE.Vector3(...(scene === 'bar' ? BAR_TARGET : HOME_TARGET)),
-      duration: reduceMotion ? 0 : scene === 'square' ? 2.05 : 1.75,
+      duration: reduceMotion || returningToSquare ? 0 : scene === 'square' ? 0.65 : 0.8,
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [homePos, reduceMotion, scene]);
@@ -87,6 +90,15 @@ export function CameraDirector({
     const now = performance.now();
     const activeNow = now - interactRef.current < 120;
     const focused = selectedPlacement !== null;
+
+    const immediate = goTo.current;
+    if (immediate?.duration === 0) {
+      goTo.current = null;
+      camera.position.copy(immediate.pos);
+      controls.target.copy(immediate.target);
+      camera.lookAt(controls.target);
+      controls.update?.();
+    }
 
     if (focused && selectedPlacement) {
       if (!wasFocused.current) {
@@ -191,7 +203,7 @@ export function CameraDirector({
         p1: c1.clone(),
         p2: c2.clone(),
         start: now,
-        dur: g.duration <= 0 ? 0.001 : g.duration,
+        dur: g.duration,
       };
     }
 

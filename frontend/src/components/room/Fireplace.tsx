@@ -1,4 +1,3 @@
-import { useTexture } from '@react-three/drei';
 import { type ThreeEvent, useFrame } from '@react-three/fiber';
 import { useMemo, useRef } from 'react';
 import * as THREE from 'three';
@@ -60,7 +59,7 @@ function Stocking({ x, color }: { x: number; color: string }) {
   );
 }
 
-export function Fireplace() {
+export function Fireplace({ crest }: { crest: THREE.Texture }) {
   const brick = useMemo(getBrickTexture, []);
   const fireLight = useRef<THREE.PointLight>(null);
   const glowRef = useRef<THREE.SpriteMaterial>(null);
@@ -292,10 +291,7 @@ export function Fireplace() {
             />
           </mesh>
         ))}
-        <mesh position={[0, 0, 0.06]}>
-          <planeGeometry args={[1.68, 1.68]} />
-          <CrestPainting />
-        </mesh>
+        <CrestPainting texture={crest} />
         {/* corner rosettes */}
         {[
           [-0.9, 0.93],
@@ -348,16 +344,18 @@ export function Fireplace() {
   );
 }
 
-function CrestPainting() {
-  const texture = useTexture('/clan/crest-festive.webp');
+function CrestPainting({ texture }: { texture: THREE.Texture }) {
   return (
-    <meshStandardMaterial
-      map={texture}
-      roughness={0.5}
-      metalness={0.15}
-      emissive="#ffffff"
-      emissiveMap={texture}
-      emissiveIntensity={0.22}
-    />
+    <mesh position={[0, 0, 0.06]}>
+      <planeGeometry args={[1.68, 1.68]} />
+      <meshStandardMaterial
+        map={texture}
+        roughness={0.5}
+        metalness={0.15}
+        emissive="#ffffff"
+        emissiveMap={texture}
+        emissiveIntensity={0.22}
+      />
+    </mesh>
   );
 }

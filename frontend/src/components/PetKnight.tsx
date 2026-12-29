@@ -1,5 +1,4 @@
-import { useFrame } from '@react-three/fiber';
-import { Suspense, useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { Arm, Pauldron } from './petKnight/Arm';
 import { chestLift, CrabPet } from './petKnight/CrabPet';
@@ -17,6 +16,7 @@ import {
   getTabardTexture,
   getTassetTexture,
 } from './petKnight/textures';
+import { useAttachedFrame } from './scene/useAttachedFrame';
 import StaticMerge from './StaticMerge';
 
 export default function PetKnight({
@@ -39,7 +39,7 @@ export default function PetKnight({
 
   // gentle idle: breathing chest
   const chest = useRef<THREE.Group>(null);
-  useFrame(({ clock }) => {
+  useAttachedFrame(({ clock }) => {
     const t = clock.elapsedTime;
     if (chest.current) chest.current.position.y = chestLift(t);
   });
@@ -245,9 +245,7 @@ export default function PetKnight({
       <Head bump={bump} featherGeo={featherGeo} />
 
       <Spear position={[handL[0], 0, handL[2]]} />
-      <Suspense fallback={null}>
-        <CrabPet leashStart={[handR[0] - 0.01, handR[1] - 0.06, handR[2] + 0.037]} />
-      </Suspense>
+      <CrabPet leashStart={[handR[0] - 0.01, handR[1] - 0.06, handR[2] + 0.037]} />
       </StaticMerge>
     </group>
   );

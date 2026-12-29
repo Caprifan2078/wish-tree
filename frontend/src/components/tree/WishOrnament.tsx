@@ -1,9 +1,10 @@
-import { type ThreeEvent, useFrame } from '@react-three/fiber';
+import type { ThreeEvent } from '@react-three/fiber';
 import { memo, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { badgeInfo, type PublicWish } from '../../../../backend/shared/types';
 import { billboardToCamera } from '../scene/billboard';
 import { glowTexture } from '../scene/glowTexture';
+import { useAttachedFrame } from '../scene/useAttachedFrame';
 import { ClanCookie } from './ClanCookie';
 import { ClanOrb } from './ClanOrb';
 import { ornamentPlacement, ornamentRadialInset, type OrnamentSwing } from './ornamentPlacement';
@@ -35,6 +36,7 @@ const ORNAMENT_OUTLINE = new THREE.MeshBasicMaterial({
 
 interface OrnamentProps {
   wish: PublicWish;
+  animateEntrance: boolean;
   hovered: boolean;
   selected: boolean;
   swingRef: { current: OrnamentSwing };
@@ -46,6 +48,7 @@ interface OrnamentProps {
 
 function WishOrnament({
   wish,
+  animateEntrance,
   hovered,
   selected,
   swingRef,
@@ -63,8 +66,8 @@ function WishOrnament({
   const materialRef = useRef<THREE.MeshPhysicalMaterial>(null);
   const plainBodyRef = useRef<THREE.Mesh>(null);
   const faceRef = useRef<THREE.Group>(null);
-  const bornAt = useRef<number>(performance.now() + Math.min(18, Math.max(0, wish.slot)) * 45);
-  const currentScale = useRef(0.05);
+  const bornAt = useRef(animateEntrance ? performance.now() + Math.min(18, Math.max(0, wish.slot)) * 45 : null);
+  const currentScale = useRef(animateEntrance ? 0.05 : 1);
   const swayRef = useRef({ angle: 0, velocity: 0 });
   const active = hovered || selected;
   const hasBadge = wish.badge !== 'none';
@@ -96,9 +99,9 @@ function WishOrnament({
     return { mid, quat, len, anchor: to };
   }, [placement.x, placement.y, placement.z, placement.angle, ornamentTop]);
 
-  useFrame(({ camera }, delta) => {
+  useAttachedFrame(({ camera }, delta) => {
     const now = performance.now();
-    const p = Math.max(0, Math.min(1, (now - bornAt.current) / 850));
+    const p = bornAt.current === null ? 1 : Math.max(0, Math.min(1, (now - bornAt.current) / 850));
     const c1 = 1.70158;
     const c3 = c1 + 1;
     const ease = 1 + c3 * Math.pow(p - 1, 3) + c1 * Math.pow(p - 1, 2);

@@ -8,7 +8,7 @@
   align-items: center;
   justify-content: center;
   background: radial-gradient(120% 90% at 50% 10%, #0d1b3a 0%, #050a18 60%, #03060f 100%);
-  transition: opacity 0.65s ease, visibility 0.65s ease;
+  transition: opacity 0.25s ease, visibility 0.25s ease;
 }
 
 .scene-loader.is-hidden {

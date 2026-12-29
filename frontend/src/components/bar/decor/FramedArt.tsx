@@ -1,5 +1,4 @@
-import { useMemo } from 'react';
-import * as THREE from 'three';
+import type { Texture } from 'three';
 import { canvasTexture } from '../textures/canvasTexture';
 import { type BarPrint, nDrawPrint } from '../textures/prints';
 
@@ -20,16 +19,13 @@ export function NFramedArt({
   w: number;
   h: number;
   rotY?: number;
-  art: THREE.Texture | BarPrint;
+  art: BarPrint | Texture;
   wood?: string;
   brass?: string;
 }) {
-  const texture = useMemo(
-    () => typeof art === 'string'
-      ? canvasTexture(`n-print-${art}`, 288, 384, (ctx, width, height) => nDrawPrint(ctx, width, height, art))
-      : art,
-    [art],
-  );
+  const texture = typeof art === 'string'
+    ? canvasTexture(`n-print-${art}`, 288, 384, (ctx, width, height) => nDrawPrint(ctx, width, height, art))
+    : art;
   const border = 0.06;
   const inset = border + 0.014;
   return (

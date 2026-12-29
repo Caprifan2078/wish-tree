@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import * as THREE from 'three';
-import { BAR_PAINTINGS } from '../../../lib/barPaintings';
+import type { BAR_PAINTINGS } from '../../../lib/barPaintings';
 import { NWindow } from '../architecture/Window';
 import { Banquette } from '../furniture/Banquette';
 import { NPiano } from '../furniture/Piano';
@@ -69,9 +69,7 @@ function NBanner({
   );
 }
 
-type BarPaintings = Record<keyof typeof BAR_PAINTINGS, THREE.Texture>;
-
-export function NLeftWallDecor({ paintings }: { paintings: BarPaintings }) {
+export function NLeftWallDecor({ paintings }: { paintings: Record<keyof typeof BAR_PAINTINGS, THREE.Texture> }) {
   return (
     <group>
       {/* green tufted banquette under the gallery wall */}

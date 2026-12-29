@@ -1,22 +1,15 @@
-import { useCursor, useTexture } from '@react-three/drei';
+import { useCursor } from '@react-three/drei';
 import { useThree } from '@react-three/fiber';
-import { useMemo, useState } from 'react';
-import * as THREE from 'three';
+import { useState } from 'react';
+import type { Texture } from 'three';
 import { CandleSconce } from './CandleSconce';
-import { MEETUP_PHOTO_SRC } from './meetupPhoto';
 
 /** Framed meetup photo on the right wall. */
-export function MeetupPainting({ onOpen }: { onOpen?: () => void }) {
+export function MeetupPainting({ photo, onOpen }: { photo: Texture; onOpen?: () => void }) {
   const [hovered, setHovered] = useState(false);
   const canvas = useThree((state) => state.gl.domElement);
   useCursor(hovered, 'zoom-in', '', canvas);
 
-  const loaded = useTexture(MEETUP_PHOTO_SRC);
-  const texture = useMemo(() => {
-    loaded.colorSpace = THREE.SRGBColorSpace;
-    loaded.anisotropy = 8;
-    return loaded;
-  }, [loaded]);
   const w = 5.6;
   const h = (w * 3) / 4;
   return (
@@ -42,7 +35,7 @@ export function MeetupPainting({ onOpen }: { onOpen?: () => void }) {
       </mesh>
       <mesh position={[0, 0, 0.075]}>
         <planeGeometry args={[w, h]} />
-        <meshBasicMaterial map={texture} toneMapped={false} />
+        <meshBasicMaterial map={photo} toneMapped={false} />
       </mesh>
       <CandleSconce x={-1.22} y={h / 2 + 0.48} />
       <CandleSconce x={1.22} y={h / 2 + 0.48} />

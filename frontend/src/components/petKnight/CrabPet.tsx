@@ -1,11 +1,12 @@
 import { useGLTF } from '@react-three/drei';
-import { useFrame } from '@react-three/fiber';
 import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
+import { useAttachedFrame } from '../scene/useAttachedFrame';
 import { seg, type V3 } from './geometry';
 import { BRASS, GOLD, LEATHER } from './materials';
 
 // The Realistic Crab GLB by Pigcraft (CC BY) has its claws on the local +X side.
+export const CRAB_MODEL_SRC = '/crab/crab.glb';
 const CRAB_SCALE = 0.62;
 const CRAB_POS: V3 = [-0.88, 0.39 * CRAB_SCALE, 1.08];
 const CRAB_YAW = 0.13 - Math.PI / 2;
@@ -87,7 +88,7 @@ export function chestLift(time: number) {
 }
 
 export function CrabPet({ leashStart }: { leashStart: V3 }) {
-  const { scene } = useGLTF('/crab/crab.glb');
+  const { scene } = useGLTF(CRAB_MODEL_SRC);
   const crab = useRef<THREE.Group>(null);
   const leash = useRef<THREE.Mesh>(null);
   const harness = useMemo(makeCrabHarness, []);
@@ -134,7 +135,7 @@ export function CrabPet({ leashStart }: { leashStart: V3 }) {
   }, [harness, girth, ring]);
   useEffect(() => () => rope.geometry.dispose(), [rope]);
 
-  useFrame(({ clock }) => {
+  useAttachedFrame(({ clock }) => {
     if (!crab.current || !leash.current) return;
     const time = clock.elapsedTime;
     crab.current.rotation.y = CRAB_YAW + Math.sin(time * 0.9) * 0.035;

@@ -1,14 +1,14 @@
-import { useFrame } from '@react-three/fiber';
 import { useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { billboardToCamera } from '../scene/billboard';
 import { glowTexture } from '../scene/glowTexture';
+import { useAttachedFrame } from '../scene/useAttachedFrame';
 import { makeStarGeometry } from './starGeometry';
 
 export function TreeStar() {
   const geometry = useMemo(() => makeStarGeometry(0.62, 0.26, 0.2), []);
   const ref = useRef<THREE.Group>(null);
-  useFrame(({ clock, camera }) => {
+  useAttachedFrame(({ clock, camera }) => {
     if (!ref.current) return;
     // Billboards the star toward the camera so it never turns edge-on while the tree spins.
     billboardToCamera(ref.current, camera);

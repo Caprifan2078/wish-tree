@@ -1,5 +1,5 @@
 import { useTexture } from '@react-three/drei';
-import { useEffect, useMemo } from 'react';
+import { useEffect, useLayoutEffect, useMemo } from 'react';
 import * as THREE from 'three';
 import { type BadgeId, badgeInfo } from '../../../../backend/shared/types';
 import clanShapesJson from '../../data/clanShapes.json';
@@ -12,12 +12,15 @@ interface CookieShapeData {
 }
 const COOKIE_SHAPES = clanShapesJson as Record<string, CookieShapeData>;
 
+export function cookieTextureUrls(image: string) {
+  return [image, image.replace('.webp', '-rough.webp')];
+}
+
 /** 3D gingerbread cookie ornaments for the mascot symbols (puffed baked cookie + icing artwork + hanging ribbon). */
 export function ClanCookie({ badge }: { badge: BadgeId }) {
   const info = badgeInfo(badge);
-  const mapUrl = info.image!;
-  const [texture, rough] = useTexture([mapUrl, mapUrl.replace('.webp', '-rough.webp')]);
-  useEffect(() => {
+  const [texture, rough] = useTexture(cookieTextureUrls(info.image!));
+  useLayoutEffect(() => {
     texture.colorSpace = THREE.SRGBColorSpace;
     texture.anisotropy = 8;
     rough.colorSpace = THREE.NoColorSpace;

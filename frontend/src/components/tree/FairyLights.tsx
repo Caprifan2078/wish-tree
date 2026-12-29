@@ -1,7 +1,7 @@
-import { useFrame } from '@react-three/fiber';
 import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { glowTexture } from '../scene/glowTexture';
+import { useAttachedFrame } from '../scene/useAttachedFrame';
 import { treeSurfaceRadius } from './treeProfile';
 
 const LIGHT_COUNT = 175;
@@ -46,7 +46,7 @@ export function FairyLights() {
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
   }, [data]);
 
-  useFrame(({ clock }) => {
+  useAttachedFrame(({ clock }) => {
     const mesh = meshRef.current;
     if (!mesh) return;
     const t = clock.elapsedTime;

@@ -1,17 +1,17 @@
-import { useTexture } from '@react-three/drei';
 import { type ThreeEvent, useFrame } from '@react-three/fiber';
-import { useMemo, useRef } from 'react';
+import { useRef } from 'react';
 import * as THREE from 'three';
 import { playHarmonica } from './audio';
 
 export function Kaban({
+  texture,
   onKaban,
   position = [1.6, 0, -1.05],
 }: {
+  texture: THREE.Texture;
   onKaban?: () => void;
   position?: [number, number, number];
 }) {
-  const kabanTex = useTexture('/kaban.webp');
   const swayRef = useRef<THREE.Group>(null);
   const notesRef = useRef<THREE.Group>(null);
   const playRef = useRef(0);
@@ -51,21 +51,6 @@ export function Kaban({
     onKaban?.();
   };
 
-  const kabanMat = useMemo(() => {
-    kabanTex.colorSpace = THREE.SRGBColorSpace;
-    kabanTex.anisotropy = 4;
-    return new THREE.MeshStandardMaterial({
-      map: kabanTex,
-      transparent: true,
-      alphaTest: 0.06,
-      roughness: 0.82,
-      metalness: 0.02,
-      emissive: new THREE.Color('#3a2410'),
-      emissiveIntensity: 0.22,
-      side: THREE.DoubleSide,
-    });
-  }, [kabanTex]);
-
   return (
     <group position={position}>
       {/* soft ground shadow */}
@@ -76,10 +61,19 @@ export function Kaban({
       <group ref={swayRef}>
         <mesh
           position={[0, 0.98, 0]}
-          material={kabanMat}
           onClick={handleClick}
         >
           <planeGeometry args={[1.48, 1.97]} />
+          <meshStandardMaterial
+            map={texture}
+            transparent
+            alphaTest={0.06}
+            roughness={0.82}
+            metalness={0.02}
+            emissive="#3a2410"
+            emissiveIntensity={0.22}
+            side={THREE.DoubleSide}
+          />
         </mesh>
       </group>
       {/* music notes floating up */}

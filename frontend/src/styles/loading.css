@@ -1,11 +1,5 @@
 /* ------------------------------ Loading ------------------------------ */
 
-.loading-screen {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
 .loader {
   display: flex;
   flex-direction: column;

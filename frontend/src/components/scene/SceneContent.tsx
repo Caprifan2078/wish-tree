@@ -6,6 +6,7 @@ import type { PublicWish } from '../../../../backend/shared/types';
 import { ornamentPlacement, ornamentRadialInset, type OrnamentSwing } from '../tree/ornamentPlacement';
 import { CameraDirector } from './CameraDirector';
 import { BAR_TARGET, barCameraPosition, HOME_TARGET, homeCameraPosition } from './cameraPositions';
+import { SceneLayer } from './SceneLayer';
 import { SceneLocation } from './SceneLocation';
 import { SceneTree } from './SceneTree';
 import { SNOW_COUNT, SNOW_COUNT_MOBILE, Snowfall } from './Snowfall';
@@ -13,24 +14,27 @@ import type { TreeSceneProps } from './types';
 import { useSceneGestures } from './useSceneGestures';
 
 const SnowfallMemo = memo(Snowfall);
+const SceneTreeMemo = memo(SceneTree);
+const EMPTY_WISHES: PublicWish[] = [];
 
 function SceneContent({
   wishes,
   scene,
+  animatedWishId,
   snow,
   autoRotate,
   selectedId,
   onHoverChange,
   onSelect,
   onClearSelection,
-  onReady,
   onEnterRoom,
   onOpenMeetupPhoto,
   onEnterBar,
   onKaban,
   onManualRotate,
+  onWishesMounted,
   mobile,
-}: TreeSceneProps & { mobile: boolean }) {
+}: TreeSceneProps & { mobile: boolean; onWishesMounted?: (wishes: PublicWish[]) => void }) {
   const [hoveredId, setHoveredId] = useState<number | null>(null);
   const interactRef = useRef(0);
   const treeInteractRef = useRef(0);
@@ -46,10 +50,10 @@ function SceneContent({
     return Math.hypot(x, y - BAR_TARGET[1], z);
   }, []);
   const selectedPlacement = useMemo(() => {
-    if (selectedId == null) return null;
+    if (scene !== 'square' || selectedId == null) return null;
     const wish = wishes.find((w) => w.id === selectedId);
     return wish ? ornamentPlacement(wish.slot, wish.spot, ornamentRadialInset(wish)) : null;
-  }, [wishes, selectedId]);
+  }, [wishes, scene, selectedId]);
 
   const dragRef = useSceneGestures({
     scene,
@@ -70,7 +74,7 @@ function SceneContent({
 
   useFrame((_, delta) => {
     const g = treeRef.current;
-    if (!g) return;
+    if (!g || scene === 'bar') return;
     if (selectedPlacement) {
       // Turn the tree like a turntable so the selected toy faces the camera (+z).
       const target = selectedPlacement.angle - Math.PI / 2;
@@ -93,19 +97,8 @@ function SceneContent({
     if (Math.abs(sw.velocity) < 0.0005) sw.velocity = 0;
   });
 
-  const callbacksRef = useRef({ onHoverChange, onSelect, onReady });
-  callbacksRef.current = { onHoverChange, onSelect, onReady };
-
-  useEffect(() => {
-    let raf2 = 0;
-    const raf1 = requestAnimationFrame(() => {
-      raf2 = requestAnimationFrame(() => callbacksRef.current.onReady?.());
-    });
-    return () => {
-      cancelAnimationFrame(raf1);
-      cancelAnimationFrame(raf2);
-    };
-  }, []);
+  const callbacksRef = useRef({ onHoverChange, onSelect });
+  callbacksRef.current = { onHoverChange, onSelect };
 
   const handleHoverStart = useCallback((wish: PublicWish, event: ThreeEvent<PointerEvent>) => {
     // Touch screens tap-to-open the panel; no hover tooltip on touch.
@@ -139,11 +132,11 @@ function SceneContent({
   );
 
   useEffect(() => {
-    if (hoveredId !== null && !wishes.some((w) => w.id === hoveredId)) {
+    if (hoveredId !== null && (scene !== 'square' || !wishes.some((w) => w.id === hoveredId))) {
       setHoveredId(null);
       callbacksRef.current.onHoverChange(null);
     }
-  }, [wishes, hoveredId]);
+  }, [wishes, scene, hoveredId]);
 
   const inRoom = scene === 'room';
   const inBar = scene === 'bar';
@@ -158,12 +151,14 @@ function SceneContent({
         onEnterBar={onEnterBar}
         onKaban={onKaban}
       />
-      {!inBar && (
-        <SceneTree
+      <SceneLayer active={!inBar}>
+        <SceneTreeMemo
           inRoom={inRoom}
           mobile={mobile}
           treeRef={treeRef}
-          wishes={wishes}
+          wishes={inRoom ? EMPTY_WISHES : wishes}
+          animatedWishId={animatedWishId}
+          onMounted={onWishesMounted}
           hoveredWishId={hoveredId}
           selectedId={selectedId}
           swingRef={swingRef}
@@ -172,7 +167,7 @@ function SceneContent({
           onHoverEnd={handleHoverEnd}
           onSelect={handleSelect}
         />
-      )}
+      </SceneLayer>
       {!inInterior && (
         <SnowfallMemo enabled={snow} count={mobile ? SNOW_COUNT_MOBILE : SNOW_COUNT} />
       )}

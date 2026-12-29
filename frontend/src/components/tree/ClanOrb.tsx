@@ -1,5 +1,5 @@
 import { useTexture } from '@react-three/drei';
-import { useEffect } from 'react';
+import { useLayoutEffect } from 'react';
 import * as THREE from 'three';
 import { type BadgeId, badgeInfo } from '../../../../backend/shared/types';
 import { glowTexture } from '../scene/glowTexture';
@@ -8,7 +8,7 @@ import { glowTexture } from '../scene/glowTexture';
 export function ClanOrb({ badge }: { badge: BadgeId }) {
   const info = badgeInfo(badge);
   const texture = useTexture(info.orb!);
-  useEffect(() => {
+  useLayoutEffect(() => {
     texture.colorSpace = THREE.SRGBColorSpace;
     texture.anisotropy = 8;
   }, [texture]);

@@ -1,7 +1,7 @@
 import { useTexture } from '@react-three/drei';
-import { useFrame } from '@react-three/fiber';
 import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
+import { useAttachedFrame } from '../../scene/useAttachedFrame';
 import StaticMerge from '../../StaticMerge';
 import { CrownEmblem } from '../tsar/CrownEmblem';
 
@@ -89,7 +89,7 @@ export function Knight({
   }, []);
   useEffect(() => () => axeGeo.dispose(), [axeGeo]);
 
-  useFrame(({ clock }) => {
+  useAttachedFrame(({ clock }) => {
     const theta = clock.elapsedTime * PATROL_OMEGA + phase;
     const x = Math.cos(theta) * PATROL_RADIUS;
     const z = Math.sin(theta) * PATROL_RADIUS;

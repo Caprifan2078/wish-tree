@@ -55,6 +55,17 @@ function signatureOf(material: THREE.Material): string | null {
 }
 
 function flipWinding(geometry: THREE.BufferGeometry) {
+  const index = geometry.getIndex();
+  if (index) {
+    for (let i = 0; i + 2 < index.count; i += 3) {
+      const second = index.array[i + 1];
+      index.array[i + 1] = index.array[i + 2];
+      index.array[i + 2] = second;
+    }
+    index.needsUpdate = true;
+    return;
+  }
+
   for (const name of Object.keys(geometry.attributes)) {
     const attr = geometry.attributes[name] as THREE.BufferAttribute;
     const arr = attr.array as Float32Array | Uint16Array | Uint32Array;
@@ -153,10 +164,12 @@ export default function StaticMerge({ children }: { children?: ReactNode }) {
 
     for (const group of bySignature.values()) {
       if (group.length < 2) continue;
+      // An indexed batch can reuse vertices throughout merging and rendering.
+      const keepIndices = group.every(({ mesh }) => mesh.geometry.index !== null);
       const geometries: THREE.BufferGeometry[] = [];
       for (const c of group) {
         let g: THREE.BufferGeometry = c.mesh.geometry.clone();
-        if (g.index) {
+        if (g.index && !keepIndices) {
           const nonIndexed = g.toNonIndexed();
           g.dispose();
           g = nonIndexed;

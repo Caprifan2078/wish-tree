@@ -1,7 +1,7 @@
-import { useFrame } from '@react-three/fiber';
 import { useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { glowTexture } from '../scene/glowTexture';
+import { useAttachedFrame } from '../scene/useAttachedFrame';
 import { DoorCanopy } from './DoorCanopy';
 import { HouseFacade } from './HouseFacade';
 import { getEntranceSignTexture } from './textures';
@@ -19,7 +19,7 @@ export function gableGeometry(width: number, roofHeight: number, depth: number):
 
 function ChimneySmoke({ position }: { position: [number, number, number] }) {
   const group = useRef<THREE.Group>(null);
-  useFrame(({ clock }) => {
+  useAttachedFrame(({ clock }) => {
     if (!group.current) return;
     group.current.children.forEach((child, i) => {
       const t = (clock.elapsedTime * 0.11 + i * 0.25) % 1;

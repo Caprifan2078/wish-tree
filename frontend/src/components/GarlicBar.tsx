@@ -1,6 +1,6 @@
 import { useTexture } from '@react-three/drei';
-import { memo } from 'react';
-import * as THREE from 'three';
+import { memo, useLayoutEffect } from 'react';
+import { SRGBColorSpace } from 'three';
 import { BAR_PAINTINGS } from '../lib/barPaintings';
 import { NBackWall } from './bar/architecture/BackWall';
 import { NCanopy } from './bar/architecture/Canopy';
@@ -15,13 +15,16 @@ import { NCounter } from './bar/furniture/Counter';
 import { NHall } from './bar/Hall';
 import { NLightingV2 } from './bar/Lighting';
 
+const BAR_ARTWORK = { ...BAR_PAINTINGS, kaban: '/kaban.webp' };
+
 export default function GarlicBar({ onKaban }: { onKaban?: () => void }) {
-  const paintings = useTexture(BAR_PAINTINGS, (textures) => {
-    for (const texture of Object.values(textures)) {
-      texture.colorSpace = THREE.SRGBColorSpace;
+  const artwork = useTexture(BAR_ARTWORK);
+  useLayoutEffect(() => {
+    for (const texture of Object.values(artwork)) {
+      texture.colorSpace = SRGBColorSpace;
       texture.anisotropy = 4;
     }
-  });
+  }, [artwork]);
 
   return (
     <group>
@@ -30,13 +33,13 @@ export default function GarlicBar({ onKaban }: { onKaban?: () => void }) {
       <NBackBar />
       <NCounter />
       <NCanopy />
-      <NLeftWallDecor paintings={paintings} />
-      <NRightWallDecor bridge={paintings.stoneBridge} />
-      <NFramedArt x={1.32} y={2.67} z={-7.10} w={0.84} h={1.18} art={paintings.punch} wood="#4b2e20" brass="#bd9355" />
+      <NLeftWallDecor paintings={artwork} />
+      <NRightWallDecor bridge={artwork.stoneBridge} />
+      <NFramedArt x={1.32} y={2.67} z={-7.10} w={0.84} h={1.18} art={artwork.punch} wood="#4b2e20" brass="#bd9355" />
       <NHall />
       <NLightingV2 />
       <NDust />
-      <Kaban onKaban={onKaban} position={[-2.3, 0, -6.5]} />
+      <Kaban texture={artwork.kaban} onKaban={onKaban} position={[-2.3, 0, -6.5]} />
       <GoblinPunch x={-0.55} z={-6.26} rotY={0} />
     </group>
   );
