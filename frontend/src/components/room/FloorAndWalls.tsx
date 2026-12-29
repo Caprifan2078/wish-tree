@@ -2,6 +2,8 @@ import { useMemo } from 'react';
 import * as THREE from 'three';
 import { getRugTexture, getWoodWallTexture } from './textures';
 
+export const ROOM_RUG_TOP = 0.022;
+
 export function FloorAndWalls() {
   const wallTexture = useMemo(getWoodWallTexture, []);
   const rugTexture = useMemo(getRugTexture, []);
@@ -25,7 +27,7 @@ export function FloorAndWalls() {
         </mesh>
       ))}
       {/* rug under the main tree */}
-      <mesh rotation-x={-Math.PI / 2} position={[0, 0.022, 0]}>
+      <mesh rotation-x={-Math.PI / 2} position={[0, ROOM_RUG_TOP, 0]}>
         <circleGeometry args={[3.35, 64]} />
         <meshStandardMaterial map={rugTexture} roughness={0.9} />
       </mesh>

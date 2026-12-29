@@ -1,98 +1,60 @@
 import { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
 import { glowTexture } from '../scene/glowTexture';
+import { createFestiveBlade } from './festiveBladeGeometry';
+
+const RIBBON_TURNS = 5.2;
+
+function ribbonPoint(t: number, radialOffset = 0) {
+  const y = 0.16 + t * 2.05;
+  const angle = t * Math.PI * 2 * RIBBON_TURNS;
+  const radius = 0.041 + (1 - t) * 0.011 + radialOffset;
+  return new THREE.Vector3(Math.cos(angle) * radius, y, Math.sin(angle) * radius);
+}
 
 export function FestiveChieftainWeapon() {
-  const bladeGeo = useMemo(() => {
-    const shape = new THREE.Shape();
-    shape.moveTo(0.02, 0.18);
-    shape.lineTo(0.3, 0.36);
-    shape.quadraticCurveTo(0.54, 0.28, 0.56, 0.08);
-    shape.quadraticCurveTo(0.57, -0.13, 0.45, -0.25);
-    shape.quadraticCurveTo(0.31, -0.33, 0.12, -0.24);
-    shape.lineTo(0.02, -0.1);
-    shape.closePath();
-    const geo = new THREE.ExtrudeGeometry(shape, {
-      depth: 0.052,
-      bevelEnabled: true,
-      bevelThickness: 0.014,
-      bevelSize: 0.014,
-      bevelSegments: 3,
-    });
-    geo.translate(0, 0, -0.026);
-    return geo;
-  }, []);
+  const { bladeGeo, edgeGeo } = useMemo(createFestiveBlade, []);
   const hookGeo = useMemo(() => {
     const shape = new THREE.Shape();
-    shape.moveTo(-0.01, 0.1);
-    shape.quadraticCurveTo(-0.15, 0.22, -0.31, 0.15);
-    shape.quadraticCurveTo(-0.37, 0.07, -0.29, 0.0);
-    shape.quadraticCurveTo(-0.2, -0.04, -0.1, 0.01);
-    shape.lineTo(-0.01, -0.07);
+    shape.moveTo(-0.02, 0.13);
+    shape.quadraticCurveTo(-0.26, 0.205, -0.39, 0.08);
+    shape.quadraticCurveTo(-0.445, 0.023, -0.445, -0.145);
+    shape.quadraticCurveTo(-0.33, 0.004, -0.22, 0.018);
+    shape.quadraticCurveTo(-0.12, 0.023, -0.02, -0.065);
     shape.closePath();
     const geo = new THREE.ExtrudeGeometry(shape, {
-      depth: 0.038,
+      depth: 0.034,
       bevelEnabled: true,
-      bevelThickness: 0.01,
-      bevelSize: 0.01,
+      bevelThickness: 0.008,
+      bevelSize: 0.006,
       bevelSegments: 2,
     });
-    geo.translate(0, 0, -0.019);
+    geo.translate(0, 0, -0.017);
     return geo;
   }, []);
-  const edgeGeo = useMemo(
-    () =>
-      new THREE.TubeGeometry(
-        new THREE.CatmullRomCurve3([
-          new THREE.Vector3(0.3, 0.365, 0.03),
-          new THREE.Vector3(0.45, 0.33, 0.03),
-          new THREE.Vector3(0.545, 0.2, 0.03),
-          new THREE.Vector3(0.568, 0.06, 0.03),
-          new THREE.Vector3(0.535, -0.11, 0.03),
-          new THREE.Vector3(0.45, -0.255, 0.03),
-          new THREE.Vector3(0.31, -0.33, 0.03),
-          new THREE.Vector3(0.12, -0.245, 0.03),
-        ]),
-        44,
-        0.012,
-        6,
-        false,
-      ),
-    [],
-  );
   const inlayGeo = useMemo(
     () =>
       new THREE.TubeGeometry(
         new THREE.CatmullRomCurve3(
           [
-            new THREE.Vector3(0.095, 0.145, 0.031),
-            new THREE.Vector3(0.245, 0.22, 0.031),
-            new THREE.Vector3(0.395, 0.15, 0.031),
-            new THREE.Vector3(0.425, 0.005, 0.031),
-            new THREE.Vector3(0.355, -0.13, 0.031),
-            new THREE.Vector3(0.2, -0.15, 0.031),
-            new THREE.Vector3(0.085, -0.065, 0.031),
+            new THREE.Vector3(0.38, 0.275, 0.038),
+            new THREE.Vector3(0.46, 0.18, 0.038),
+            new THREE.Vector3(0.48, 0.04, 0.038),
+            new THREE.Vector3(0.466, -0.1, 0.038),
+            new THREE.Vector3(0.405, -0.235, 0.038),
           ],
-          true,
         ),
-        48,
-        0.008,
+        32,
+        0.006,
         5,
-        true,
+        false,
       ),
     [],
   );
   const helixGeo = useMemo(() => {
-    const pts: THREE.Vector3[] = [];
     const steps = 92;
-    for (let i = 0; i <= steps; i++) {
-      const t = i / steps;
-      const y = 0.16 + t * 2.05;
-      const a = t * Math.PI * 2 * 5.2;
-      const r = 0.041 + (1 - t) * 0.011;
-      pts.push(new THREE.Vector3(Math.cos(a) * r, y, Math.sin(a) * r));
-    }
-    return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 150, 0.011, 5, false);
+    const points = Array.from({ length: steps + 1 }, (_, i) => ribbonPoint(i / steps));
+    return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points), 150, 0.011, 5, false);
   }, []);
   useEffect(
     () => () => {
@@ -111,7 +73,16 @@ export function FestiveChieftainWeapon() {
   const RED_DEEP = { color: '#8f1524', roughness: 0.62 } as const;
 
   return (
-    <group position={[-6.15, 0, -6.32]} rotation-y={0.28} rotation-x={-0.17} rotation-z={0.06}>
+    <group position={[-5.86, 0, -6.48]} rotation-y={0.16}>
+      {/* floor stand */}
+      <mesh position={[0, 0.0275, 0]}>
+        <cylinderGeometry args={[0.14, 0.17, 0.055, 24]} />
+        <meshStandardMaterial color="#4a2b16" roughness={0.62} />
+      </mesh>
+      <mesh position={[0, 0.076, 0]}>
+        <cylinderGeometry args={[0.059, 0.078, 0.046, 20]} />
+        <meshPhysicalMaterial {...GOLD} />
+      </mesh>
       {/* long festive emerald shaft with a spiral red ribbon and gold thread */}
       <mesh position={[0, 1.28, 0]}>
         <cylinderGeometry args={[0.032, 0.04, 2.56, 18]} />
@@ -137,11 +108,7 @@ export function FestiveChieftainWeapon() {
           <meshStandardMaterial color={i % 2 === 0 ? '#57211b' : '#6b2c22'} roughness={0.7} />
         </mesh>
       ))}
-      {/* butt spike with gold collar */}
-      <mesh position={[0, 0.02, 0]} rotation-x={Math.PI}>
-        <coneGeometry args={[0.045, 0.18, 12]} />
-        <meshPhysicalMaterial {...STEEL} />
-      </mesh>
+      {/* gold collar above the stand */}
       <mesh position={[0, 0.12, 0]}>
         <cylinderGeometry args={[0.05, 0.055, 0.06, 16]} />
         <meshPhysicalMaterial {...GOLD} />
@@ -179,7 +146,7 @@ export function FestiveChieftainWeapon() {
           </group>
         ))}
 
-        {/* main emerald blade with gold edge, inlaid snowflake and ruby cabochon */}
+        {/* emerald blade, silver cutting edge and gold inlay */}
         <mesh geometry={bladeGeo}>
           <meshPhysicalMaterial
             color="#155f40"
@@ -192,13 +159,13 @@ export function FestiveChieftainWeapon() {
           />
         </mesh>
         <mesh geometry={edgeGeo}>
-          <meshPhysicalMaterial {...GOLD} />
+          <meshPhysicalMaterial color="#b9c9d8" roughness={0.28} metalness={0.75} />
         </mesh>
         <mesh geometry={inlayGeo}>
           <meshPhysicalMaterial color="#f3d07a" metalness={0.8} roughness={0.26} emissive="#6b3f07" emissiveIntensity={0.22} />
         </mesh>
         {[0, Math.PI / 3, (2 * Math.PI) / 3].map((a, i) => (
-          <mesh key={i} position={[0.275, 0.055, 0.036]} rotation-z={a}>
+          <mesh key={i} position={[0.275, 0.055, 0.045]} rotation-z={a}>
             <boxGeometry args={[0.012, 0.16, 0.012]} />
             <meshPhysicalMaterial {...GOLD} />
           </mesh>
@@ -219,13 +186,9 @@ export function FestiveChieftainWeapon() {
           </mesh>
         ))}
 
-        {/* curved steel back fluke with gilt edge */}
+        {/* tapered steel hook */}
         <mesh geometry={hookGeo}>
-          <meshPhysicalMaterial {...STEEL} />
-        </mesh>
-        <mesh position={[-0.31, 0.095, 0]} rotation-z={0.55}>
-          <coneGeometry args={[0.035, 0.16, 8]} />
-          <meshPhysicalMaterial {...GOLD} />
+          <meshPhysicalMaterial color="#8197ab" roughness={0.34} metalness={0.78} />
         </mesh>
 
         {/* tall fluted top spike with gold socket */}
@@ -233,8 +196,8 @@ export function FestiveChieftainWeapon() {
           <coneGeometry args={[0.056, 0.48, 8]} />
           <meshPhysicalMaterial {...STEEL} />
         </mesh>
-        <mesh position={[0, 0.3, 0]} rotation-z={Math.PI / 8}>
-          <cylinderGeometry args={[0.058, 0.07, 0.1, 8]} />
+        <mesh position={[0, 0.255, 0]}>
+          <cylinderGeometry args={[0.058, 0.07, 0.16, 8]} />
           <meshPhysicalMaterial {...GOLD} />
         </mesh>
         <mesh position={[0, 0.79, 0]}>
@@ -318,16 +281,23 @@ export function FestiveChieftainWeapon() {
       </group>
 
       {/* little Christmas lights spiralling on the shaft */}
-      {[0.48, 0.84, 1.62, 1.86, 2.0, 2.08].map((y, i) => (
-        <group key={i} position={[0.42 * Math.sin(i * 1.37), y, 0.42 * Math.cos(i * 1.37)]}>
+      {[
+        { turn: 0.25, color: '#ffd35a' },
+        { turn: 1.17, color: '#ff6a5e' },
+        { turn: 2.12, color: '#7fe6a8' },
+        { turn: 3.34, color: '#ffd35a' },
+        { turn: 4.1, color: '#7fd8ff' },
+        { turn: 4.43, color: '#ff6a5e' },
+      ].map(({ turn, color }) => (
+        <group key={turn} position={ribbonPoint(turn / RIBBON_TURNS, 0.017)}>
           <mesh>
-            <sphereGeometry args={[0.026, 10, 8]} />
-            <meshBasicMaterial color={['#ffd35a', '#ff6a5e', '#7fe6a8', '#ffd35a', '#7fd8ff', '#ff6a5e'][i]} toneMapped={false} />
+            <sphereGeometry args={[0.02, 10, 8]} />
+            <meshBasicMaterial color={color} toneMapped={false} />
           </mesh>
-          <sprite scale={[0.35, 0.35, 1]}>
+          <sprite scale={[0.2, 0.2, 1]}>
             <spriteMaterial
               map={glowTexture()}
-              color={['#ffd35a', '#ff6a5e', '#7fe6a8', '#ffd35a', '#7fd8ff', '#ff6a5e'][i]}
+              color={color}
               transparent
               opacity={0.5}
               blending={THREE.AdditiveBlending}

@@ -9,23 +9,47 @@ import { MantelClock } from './MantelClock';
 import { getBrickTexture } from './textures';
 import { Nutcracker } from './Toys';
 
+const MANTEL_Y = 3.08;
+const MANTEL_THICKNESS = 0.26;
+const MANTEL_TOP = MANTEL_Y + MANTEL_THICKNESS / 2;
+const HEARTH_HEIGHT = 0.18;
+
+const STOCKING_OUTLINE = new THREE.Shape();
+STOCKING_OUTLINE.moveTo(-0.12, -0.08);
+STOCKING_OUTLINE.lineTo(0.12, -0.08);
+STOCKING_OUTLINE.lineTo(0.12, -0.43);
+STOCKING_OUTLINE.quadraticCurveTo(0.12, -0.46, 0.15, -0.46);
+STOCKING_OUTLINE.lineTo(0.26, -0.46);
+STOCKING_OUTLINE.bezierCurveTo(0.33, -0.46, 0.375, -0.495, 0.375, -0.56);
+STOCKING_OUTLINE.bezierCurveTo(0.375, -0.62, 0.33, -0.66, 0.26, -0.66);
+STOCKING_OUTLINE.lineTo(-0.093, -0.66);
+STOCKING_OUTLINE.quadraticCurveTo(-0.13, -0.66, -0.13, -0.623);
+STOCKING_OUTLINE.closePath();
+
+const STOCKING_THICKNESS = 0.07;
+const STOCKING_EXTRUSION = { depth: STOCKING_THICKNESS, bevelEnabled: false, curveSegments: 8 };
+
+function garlandDepth(x: number) {
+  return 0.9 - 0.1 * Math.cos((x / 2.6) * Math.PI);
+}
+
 function Stocking({ x, color }: { x: number; color: string }) {
   return (
-    <group position={[x, 2.92, 0.62]}>
-      <mesh position={[0, -0.06, 0]}>
-        <boxGeometry args={[0.3, 0.13, 0.07]} />
+    <group position={[x, 2.86, 0.93]}>
+      <mesh position={[-0.07, 0.06, -0.035]} rotation-x={Math.PI / 2}>
+        <cylinderGeometry args={[0.014, 0.014, 0.09, 8]} />
+        <meshStandardMaterial color="#b78a37" metalness={0.75} roughness={0.35} />
+      </mesh>
+      <mesh position={[-0.07, 0.01, 0]}>
+        <boxGeometry args={[0.035, 0.036, 0.022]} />
         <meshStandardMaterial color="#f5efe2" roughness={0.85} />
       </mesh>
-      <mesh position={[0, -0.32, 0]}>
-        <boxGeometry args={[0.24, 0.44, 0.07]} />
-        <meshStandardMaterial color={color} roughness={0.75} />
+      <mesh position={[0, -0.06, 0]}>
+        <boxGeometry args={[0.3, 0.13, 0.09]} />
+        <meshStandardMaterial color="#f5efe2" roughness={0.85} />
       </mesh>
-      <mesh position={[0.08, -0.56, 0]}>
-        <boxGeometry args={[0.42, 0.2, 0.08]} />
-        <meshStandardMaterial color={color} roughness={0.75} />
-      </mesh>
-      <mesh position={[0.27, -0.57, 0]}>
-        <sphereGeometry args={[0.11, 12, 10]} />
+      <mesh position={[0, 0, -STOCKING_THICKNESS / 2]}>
+        <extrudeGeometry args={[STOCKING_OUTLINE, STOCKING_EXTRUSION]} />
         <meshStandardMaterial color={color} roughness={0.75} />
       </mesh>
       <mesh position={[-0.07, 0.06, 0]}>
@@ -89,8 +113,8 @@ export function Fireplace() {
         <meshBasicMaterial color="#0b0705" />
       </mesh>
       {/* mantel */}
-      <mesh position={[0, 3.08, 0.48]}>
-        <boxGeometry args={[3.15, 0.26, 1.02]} />
+      <mesh position={[0, MANTEL_Y, 0.48]}>
+        <boxGeometry args={[3.15, MANTEL_THICKNESS, 1.02]} />
         <meshStandardMaterial color="#4b2c18" roughness={0.55} metalness={0.05} />
       </mesh>
       <mesh position={[0, 2.88, 0.44]}>
@@ -98,8 +122,8 @@ export function Fireplace() {
         <meshStandardMaterial color="#321b0e" roughness={0.6} />
       </mesh>
       {/* hearth */}
-      <mesh position={[0, 0.09, 0.85]}>
-        <boxGeometry args={[3.5, 0.18, 1.85]} />
+      <mesh position={[0, HEARTH_HEIGHT / 2, 0.85]}>
+        <boxGeometry args={[3.5, HEARTH_HEIGHT, 1.85]} />
         <meshStandardMaterial color="#5a554e" roughness={0.88} />
       </mesh>
       <mesh position={[0, 0.2, 0.85]}>
@@ -124,22 +148,6 @@ export function Fireplace() {
           <meshBasicMaterial color={i % 2 === 0 ? '#ff9a3c' : '#ffcf6a'} toneMapped={false} />
         </mesh>
       ))}
-      {/* decorative tile border around the firebox */}
-      {Array.from({ length: 8 }, (_, i) => {
-        const colors = ['#b6383e', '#efd9b0', '#7c2b28', '#f0dfbd'];
-        return [-0.69, 0.69].map((x) => (
-          <mesh key={`${x}-${i}`} position={[x, 0.3 + i * 0.285, 0.655]}>
-            <boxGeometry args={[0.14, 0.27, 0.055]} />
-            <meshStandardMaterial color={colors[(i + (x > 0 ? 1 : 0)) % colors.length]} roughness={0.45} metalness={0.08} />
-          </mesh>
-        ));
-      })}
-      {[-0.45, -0.15, 0.15, 0.45].map((x, i) => (
-        <mesh key={i} position={[x, 2.58, 0.655]}>
-          <boxGeometry args={[0.28, 0.18, 0.06]} />
-          <meshStandardMaterial color={i % 2 === 0 ? '#efd9b0' : '#b6383e'} roughness={0.45} />
-        </mesh>
-      ))}
       {/* iron fire grate */}
       {[-0.36, -0.12, 0.12, 0.36].map((x) => (
         <mesh key={x} position={[x, 0.52, 0.76]}>
@@ -151,7 +159,7 @@ export function Fireplace() {
         <boxGeometry args={[0.92, 0.045, 0.045]} />
         <meshStandardMaterial color="#1b1714" metalness={0.75} roughness={0.45} />
       </mesh>
-      <MantelClock />
+      <MantelClock position={[0, MANTEL_TOP, 0.61]} />
       {/* sparks */}
       <group ref={sparksRef}>
         {Array.from({ length: 16 }, (_, i) => (
@@ -203,16 +211,16 @@ export function Fireplace() {
       {Array.from({ length: 15 }, (_, i) => {
         const t = i / 14;
         const x = -1.3 + t * 2.6;
-        const y = 3.24 - Math.sin(t * Math.PI) * 0.16 + Math.sin(t * Math.PI * 5) * 0.03;
+        const radius = 0.125 - Math.abs(t - 0.5) * 0.045;
         return (
-          <mesh key={i} position={[x, y, 0.9 - Math.sin(t * Math.PI) * 0.08]}>
-            <sphereGeometry args={[0.11 - Math.abs(t - 0.5) * 0.045, 8, 7]} />
+          <mesh key={i} position={[x, MANTEL_TOP + radius * 0.65, garlandDepth(x)]}>
+            <sphereGeometry args={[radius, 8, 7]} />
             <meshStandardMaterial color={i % 3 === 0 ? '#1c5a3c' : '#12452d'} roughness={0.85} />
           </mesh>
         );
       })}
       {[-1.25, -0.75, -0.25, 0.25, 0.75, 1.25].map((x, i) => (
-        <group key={i} position={[x, 3.26 - Math.cos((x / 1.3) * 1.2) * 0.03, 1.0]}>
+        <group key={i} position={[x, MANTEL_TOP + 0.075, garlandDepth(x) + 0.09]}>
           <mesh>
             <sphereGeometry args={[0.055, 10, 10]} />
             <meshStandardMaterial
@@ -231,7 +239,7 @@ export function Fireplace() {
       <Stocking x={0.72} color="#c73d49" />
       {/* candles on mantel */}
       {[-1.35, 1.35].map((x, i) => (
-        <group key={i} position={[x, 3.33, 0.55]}>
+        <group key={i} position={[x, MANTEL_TOP, 0.55]}>
           <mesh position={[0, 0.09, 0]}>
             <cylinderGeometry args={[0.055, 0.07, 0.18, 12]} />
             <meshStandardMaterial color="#f2e3c2" roughness={0.7} />
@@ -302,19 +310,27 @@ export function Fireplace() {
         ))}
       </group>
       {/* nutcracker toy on the hearth */}
-      <Nutcracker position={[-1.32, 0.2, 1.18]} rotationY={0.15} />
+      <Nutcracker position={[-1.4, HEARTH_HEIGHT, 1.18]} rotationY={0.15} />
       {/* wall sconces around crest */}
       {[-1.45, 1.45].map((x, i) => (
-        <group key={i} position={[x, 5.5, 0.45]}>
-          <mesh position={[0, 0, 0.05]}>
-            <boxGeometry args={[0.12, 0.34, 0.08]} />
+        <group key={i} position={[x, 5.5, -0.05]}>
+          <mesh position={[0, 0, 0.02]}>
+            <boxGeometry args={[0.12, 0.34, 0.06]} />
             <meshStandardMaterial color="#d9a441" metalness={0.8} roughness={0.3} />
           </mesh>
-          <mesh position={[0, 0.22, 0.16]}>
+          <mesh position={[0, 0.1, 0.14]}>
+            <boxGeometry args={[0.06, 0.045, 0.24]} />
+            <meshStandardMaterial color="#9d6f2d" metalness={0.7} roughness={0.4} />
+          </mesh>
+          <mesh position={[0, 0.119, 0.24]}>
+            <cylinderGeometry args={[0.09, 0.065, 0.026, 12]} />
+            <meshStandardMaterial color="#d9a441" metalness={0.8} roughness={0.3} />
+          </mesh>
+          <mesh position={[0, 0.222, 0.24]}>
             <cylinderGeometry args={[0.045, 0.06, 0.18, 10]} />
             <meshStandardMaterial color="#f3e6ca" roughness={0.7} />
           </mesh>
-          <sprite position={[0, 0.38, 0.18]} scale={[0.8, 0.8, 1]}>
+          <sprite position={[0, 0.38, 0.26]} scale={[0.8, 0.8, 1]}>
             <spriteMaterial
               map={glowTexture()}
               color="#ffca7a"
@@ -325,7 +341,7 @@ export function Fireplace() {
               toneMapped={false}
             />
           </sprite>
-          <pointLight position={[0, 0.4, 0.4]} color="#ffcf8a" intensity={9} distance={6} decay={2} />
+          <pointLight position={[0, 0.4, 0.62]} color="#ffcf8a" intensity={9} distance={6} decay={2} />
         </group>
       ))}
     </group>

@@ -1,12 +1,16 @@
 import { useMoscowClockHands } from '../scene/useMoscowClockHands';
 
-export function MantelClock() {
+export function MantelClock({ position }: { position: [number, number, number] }) {
   const { hourRef, minuteRef } = useMoscowClockHands();
 
   return (
-    <group position={[0, 3.21, 0.36]}>
-      <mesh position={[0, 0.36, 0]}>
-        <boxGeometry args={[0.36, 0.38, 0.16]} />
+    <group position={position}>
+      <mesh position={[0, 0.035, 0]}>
+        <boxGeometry args={[0.42, 0.07, 0.24]} />
+        <meshStandardMaterial color="#4a2712" roughness={0.5} metalness={0.18} />
+      </mesh>
+      <mesh position={[0, 0.3, 0]}>
+        <boxGeometry args={[0.36, 0.53, 0.16]} />
         <meshStandardMaterial color="#4a2712" roughness={0.5} metalness={0.18} />
       </mesh>
       <mesh position={[0, 0.37, 0.09]} rotation-x={Math.PI / 2}>
