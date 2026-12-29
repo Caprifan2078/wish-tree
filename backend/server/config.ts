@@ -1,3 +1,5 @@
+import type { Client } from '@libsql/client/web';
+
 export function isLoopbackHost(hostname: string): boolean {
   return hostname === "localhost" || hostname === "127.0.0.1" || hostname === "[::1]";
 }
@@ -21,4 +23,8 @@ export function authConfig(vars: NodeJS.ProcessEnv, local = false) {
     discordRoleIds: parseRoleIds(vars.DISCORD_ROLE_IDS),
     adminRoleIds: parseRoleIds(vars.ADMIN_ROLE_IDS),
   };
+}
+
+export interface ApiEnv extends ReturnType<typeof authConfig> {
+  getDatabase: () => Client;
 }

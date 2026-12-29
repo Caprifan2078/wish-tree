@@ -2,7 +2,6 @@ import type { Ref } from 'react';
 import { NICKNAME_MAX, WISH_MAX } from '../../../../backend/shared/types';
 
 interface WishFieldsProps {
-  isRoom: boolean;
   isAdmin: boolean;
   nicknameValue: string;
   text: string;
@@ -14,7 +13,7 @@ interface WishFieldsProps {
 }
 
 export function WishFields({
-  isRoom, isAdmin, nicknameValue, text, length, over, textareaRef, onNicknameChange, onTextChange,
+  isAdmin, nicknameValue, text, length, over, textareaRef, onNicknameChange, onTextChange,
 }: WishFieldsProps) {
   return (
     <>
@@ -40,9 +39,7 @@ export function WishFields({
         <span className="hint">
           {!isAdmin
             ? 'Ник берётся из Discord и не редактируется'
-            : isRoom
-              ? 'Так тебя увидят гости Каминного зала'
-              : 'Так тебя увидят гости ёлки рядом с пожеланием'}
+            : 'Так тебя увидят гости ёлки рядом с пожеланием'}
         </span>
         <span className="counter">
           {Array.from(nicknameValue.trim()).length} / {NICKNAME_MAX}
@@ -50,7 +47,7 @@ export function WishFields({
       </div>
 
       <label className="field-label" htmlFor="wish-text">
-        {isRoom ? 'Поздравление' : 'Пожелание'}
+        Пожелание
       </label>
       <textarea
         id="wish-text"

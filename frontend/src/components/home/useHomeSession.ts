@@ -52,7 +52,7 @@ export function useHomeSession(onLogout: () => void) {
     setBusyLogout(true);
     try {
       await api('/api/auth/logout', { method: 'POST' });
-      setData((state) => state && { ...state, user: null, myWish: null, myRoomWish: null });
+      setData((state) => state && { ...state, user: null, myWish: null });
       onLogout();
       await refresh();
       setToast('Ты вышел(ла) из аккаунта.');

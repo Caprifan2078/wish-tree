@@ -99,9 +99,7 @@ export interface Bootstrap {
   devMode: boolean;
   loginEnabled: boolean;
   wishes: PublicWish[];
-  roomWishes?: PublicWish[];
   myWish: PublicWish | null;
-  myRoomWish?: PublicWish | null;
   settings: PublicSettings;
   stats: { wishes: number; people: number };
 }

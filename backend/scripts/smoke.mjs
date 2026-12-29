@@ -44,12 +44,10 @@ const legacyWish = res.data.wishes.find((wish) => wish.nickname === 'Снежн�
 assert(legacyWish?.spot === null && typeof legacyWish.slot === 'number', 'legacy wish has fallback nickname and no spot');
 
 const wish = { text: 'Тестовое пожелание', color: '#f6c453', shape: 'ball' };
-for (const path of ['/api/wishes/me', '/api/room-wishes/me']) {
-  res = await anonymous.request(path, { method: 'PUT', body: JSON.stringify(wish) });
-  assert(res.status === 401, `sign-in required to save a wish at ${path}`);
-  res = await anonymous.request(path, { method: 'DELETE' });
-  assert(res.status === 401, `sign-in required to delete a wish at ${path}`);
-}
+res = await anonymous.request('/api/wishes/me', { method: 'PUT', body: JSON.stringify(wish) });
+assert(res.status === 401, 'sign-in required to save a wish');
+res = await anonymous.request('/api/wishes/me', { method: 'DELETE' });
+assert(res.status === 401, 'sign-in required to delete a wish');
 
 res = await anonymous.request('/api/admin/overview');
 assert(res.status === 401, 'sign-in required for admin access');
@@ -67,39 +65,34 @@ assert(res.status === 302 && guest.cookie, 'dev login sets session cookie');
 res = await guest.request('/api/bootstrap');
 assert(res.data.user?.nickname === 'Гость' && res.data.user.isAdmin === false, 'demo user session active');
 
-for (const [path, ownWish] of [
-  ['/api/wishes/me', 'myWish'],
-  ['/api/room-wishes/me', 'myRoomWish'],
-]) {
-  res = await guest.request(path, { method: 'PUT', body: JSON.stringify(wish) });
-  assert(
-    res.status === 200 && res.data.wish.nickname === 'Гость',
-    `demo user creates wish at ${path} with default nickname`,
-  );
-  const id = res.data.wish.id;
-  const slot = res.data.wish.slot;
+res = await guest.request('/api/room-wishes/me', { method: 'PUT', body: JSON.stringify(wish) });
+assert(res.status === 404, 'room wish creation route was removed');
+res = await guest.request('/api/room-wishes/me', { method: 'DELETE' });
+assert(res.status === 404, 'room wish deletion route was removed');
 
-  const edits = ['изменённое пожелание', 'повторное пожелание'];
-  const saved = await Promise.all(edits.map((text) => guest.request(path, {
-    method: 'PUT',
-    body: JSON.stringify({ ...wish, text }),
-  })));
-  assert(
-    saved.every(({ status, data }) => status === 200 && data.wish.id === id && data.wish.slot === slot),
-    `concurrent edits keep the original ID and slot at ${path}`,
-  );
+res = await guest.request('/api/wishes/me', { method: 'PUT', body: JSON.stringify(wish) });
+assert(res.status === 200 && res.data.wish.nickname === 'Гость', 'demo user creates wish with default nickname');
+const { id, slot } = res.data.wish;
 
-  res = await guest.request('/api/bootstrap');
-  const sceneWishes = ownWish === 'myWish' ? res.data.wishes : res.data.roomWishes;
-  assert(
-    edits.includes(res.data[ownWish]?.text) && sceneWishes.filter((item) => item.id === id).length === 1,
-    `bootstrap returns one ${ownWish} for the demo user`,
-  );
-  res = await guest.request(path, { method: 'DELETE' });
-  assert(res.status === 200, `demo user deletes own wish at ${path}`);
-  res = await guest.request('/api/bootstrap');
-  assert(res.data[ownWish] === null, `bootstrap confirms ${ownWish} was deleted`);
-}
+const edits = ['изменённое пожелание', 'повторное пожелание'];
+const saved = await Promise.all(edits.map((text) => guest.request('/api/wishes/me', {
+  method: 'PUT',
+  body: JSON.stringify({ ...wish, text }),
+})));
+assert(
+  saved.every(({ status, data }) => status === 200 && data.wish.id === id && data.wish.slot === slot),
+  'concurrent edits keep the original ID and slot',
+);
+
+res = await guest.request('/api/bootstrap');
+assert(
+  edits.includes(res.data.myWish?.text) && res.data.wishes.filter((item) => item.id === id).length === 1,
+  'bootstrap returns one wish for the demo user',
+);
+res = await guest.request('/api/wishes/me', { method: 'DELETE' });
+assert(res.status === 200, 'demo user deletes own wish');
+res = await guest.request('/api/bootstrap');
+assert(res.data.myWish === null, 'bootstrap confirms the wish was deleted');
 
 res = await guest.request('/api/wishes/me', {
   method: 'PUT',
@@ -116,16 +109,11 @@ assert(
   res.status === 200 &&
     res.data.wish.text === 'Пусть сбудется! 🎄' &&
     res.data.wish.badge === 'crest' &&
-    res.data.wish.nickname === 'Снеговик' &&
+    res.data.wish.nickname === 'Гость' &&
     Math.abs(res.data.wish.spot.t - 0.4) < 0.0001,
-  'create wish with clan badge, nickname and spot',
+  'create wish with clan badge, Discord nickname and spot',
 );
 const myWishId = res.data.wish.id;
-res = await guest.request('/api/wishes/me', {
-  method: 'PUT',
-  body: JSON.stringify({ nickname: '   ', text: 'hack', color: '#7fd8ff', shape: 'star' }),
-});
-assert(res.status === 400, 'rejects empty nickname');
 
 res = await guest.request('/api/wishes/me', {
   method: 'PUT',
@@ -162,6 +150,12 @@ res = await admin.request('/api/auth/dev?as=admin');
 assert(res.status === 302, 'dev admin login');
 res = await admin.request('/api/bootstrap');
 assert(res.data.user?.isAdmin === true, 'admin flag set');
+
+res = await admin.request('/api/wishes/me', {
+  method: 'PUT',
+  body: JSON.stringify({ nickname: '   ', text: 'hack', color: '#7fd8ff', shape: 'star' }),
+});
+assert(res.status === 400, 'rejects empty administrator nickname');
 
 res = await admin.request('/api/admin/overview');
 assert(res.status === 200 && res.data.wishes.length >= wishesBefore + 1, 'admin overview');

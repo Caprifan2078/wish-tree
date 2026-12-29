@@ -153,8 +153,8 @@ export async function buildOffline3dFromBase(base: string, fetcher: (url: string
   const resolve = (p: string): string => (/^https?:/i.test(p) ? p : base.replace(/\/+$/, '') + (p.startsWith('/') ? p : '/' + p));
   const snapRes = await fetcher(base.replace(/\/+$/, '') + '/api/bootstrap');
   if (!snapRes.ok) throw new Error('Не удалось получить данные пожеланий (' + snapRes.status + ')');
-  const raw = (await snapRes.json()) as Bootstrap;
-  const snapshot: Bootstrap = { ...raw, user: null, devMode: false, myWish: null, myRoomWish: null };
+  const { loginEnabled, wishes, settings, stats } = (await snapRes.json()) as Bootstrap;
+  const snapshot: Bootstrap = { user: null, devMode: false, loginEnabled, wishes, myWish: null, settings, stats };
   const js = await (await fetcher(resolve(scriptMatch[1]))).text();
   const css = await (await fetcher(resolve(styleMatch[1]))).text();
   const assets: Record<string, string> = {};

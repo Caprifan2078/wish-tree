@@ -4,7 +4,7 @@ import { afterAll, afterEach, beforeAll, expect, test, vi } from "vitest";
 import { handleRequest } from "../server/api.ts";
 import { authConfig } from "../server/config.ts";
 import { writeTransaction } from "../server/database.ts";
-import type { AdminOverview } from "../shared/types.ts";
+import type { AdminOverview, Bootstrap } from "../shared/types.ts";
 
 const db = createClient({ url: ":memory:" });
 const appOrigin = "https://wish-tree.example";
@@ -45,11 +45,16 @@ test("Vercel dispatches the original and rewritten URLs with the same API rules"
   }
   const callback = await request("/api/index?__wt_path=auth%2Fcallback&code=sample&state=sample");
   expect(callback.headers.get("location")).toBe("/?auth=error");
-  for (const path of ["/api/wishes/me", "/api/index?__wt_path=room-wishes%2Fme"]) {
+  for (const path of ["/api/wishes/me", "/api/index?__wt_path=wishes%2Fme"]) {
     for (const method of ["PUT", "DELETE"]) {
       const res = await request(path, { method, headers: { Cookie: "wt_guest=legacy" } });
       expect(res.status).toBe(401);
       expect(res.headers.getSetCookie()).toEqual([]);
+    }
+  }
+  for (const path of ["/api/room-wishes/me", "/api/index?__wt_path=room-wishes%2Fme"]) {
+    for (const method of ["PUT", "DELETE"]) {
+      expect((await request(path, { method })).status).toBe(404);
     }
   }
   const moderation = "/api/index?__wt_path=admin%2Fwishes%2F123%2Fhide";
@@ -343,18 +348,18 @@ test("a failed SQL script rolls back its schema changes", async () => {
   expect(result.rows).toHaveLength(0);
 });
 
-test("bootstrap stats.people counts unique wish authors across the tree and the room", async () => {
+test("bootstrap lists and counts only public wishes from the square", async () => {
   const config = {
     ...authConfig({ DEV_AUTH: "1", APP_ORIGIN: appOrigin }, true),
     getDatabase: () => db,
   };
-  const stats = async () => {
+  const bootstrap = async () => {
     const res = await handleRequest(new Request(`${appOrigin}/api/bootstrap`), config);
     expect(res.status).toBe(200);
-    return (await res.json()).stats as { wishes: number; people: number };
+    return (await res.json()) as Bootstrap;
   };
 
-  const before = await stats();
+  const before = await bootstrap();
   const grant = (discordId: string) =>
     db.execute({
       sql: "INSERT INTO users (discord_id, username, display_name) VALUES (?, ?, 'Тест Статистики')",
@@ -376,7 +381,10 @@ test("bootstrap stats.people counts unique wish authors across the tree and the 
     args: [Number(hiddenUser.lastInsertRowid)],
   });
 
-  const after = await stats();
-  expect(after.wishes).toBe(before.wishes + 1);
-  expect(after.people).toBe(before.people + 2);
+  const after = await bootstrap();
+  expect(after.wishes).toEqual([...before.wishes, expect.objectContaining({ text: "Дерево" })]);
+  expect(after.stats.wishes).toBe(before.stats.wishes + 1);
+  expect(after.stats.people).toBe(before.stats.people + 1);
+  expect(after).not.toHaveProperty("roomWishes");
+  expect(after).not.toHaveProperty("myRoomWish");
 });

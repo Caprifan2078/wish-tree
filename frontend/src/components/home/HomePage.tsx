@@ -236,7 +236,6 @@ export default function HomePage() {
           wishes={activeWishes}
           isAdmin={user.isAdmin}
           slot={activeMyWish?.slot ?? suggestedSlot}
-          variant="main"
           defaultNickname={user.nickname}
           onClose={() => setModalOpen(false)}
           onSaved={(wish) => void handleSaved(wish)}
