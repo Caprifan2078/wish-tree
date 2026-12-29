@@ -2,6 +2,42 @@ import * as THREE from 'three';
 import { CrestBanner } from './CrestBanner';
 import { LitWindow } from './LitWindow';
 
+const BATTLEMENT_WIDTH = 3.44;
+const MERLON_WIDTH = 0.64;
+const MERLON_OFFSET = (BATTLEMENT_WIDTH - MERLON_WIDTH) / 2;
+const MERLON_POSITIONS = [
+  [-1, -1], [0, -1], [1, -1],
+  [-1, 0],           [1, 0],
+  [-1, 1],  [0, 1],  [1, 1],
+] as const;
+
+function KeepBattlements() {
+  return (
+    <group position={[-1, 12.4, -0.4]}>
+      <mesh position={[0, 0.08, 0]}>
+        <boxGeometry args={[3.24, 0.16, 3.24]} />
+        <meshStandardMaterial color="#777d8c" roughness={0.92} />
+      </mesh>
+      <mesh position={[0, 0.28, 0]}>
+        <boxGeometry args={[BATTLEMENT_WIDTH, 0.24, BATTLEMENT_WIDTH]} />
+        <meshStandardMaterial color="#858b99" roughness={0.92} />
+      </mesh>
+      {MERLON_POSITIONS.map(([x, z]) => (
+        <group key={`${x}:${z}`} position={[x * MERLON_OFFSET, 0.4, z * MERLON_OFFSET]}>
+          <mesh position={[0, 0.34, 0]}>
+            <boxGeometry args={[MERLON_WIDTH, 0.68, MERLON_WIDTH]} />
+            <meshStandardMaterial color="#858b99" roughness={0.92} />
+          </mesh>
+          <mesh position={[0, 0.72, 0]}>
+            <boxGeometry args={[0.68, 0.08, 0.68]} />
+            <meshStandardMaterial color="#dfe9f7" roughness={0.9} />
+          </mesh>
+        </group>
+      ))}
+    </group>
+  );
+}
+
 export function Castle() {
   return (
     <group position={[-2.8, 1.0, -18.2]} scale={0.86}>
@@ -87,16 +123,7 @@ export function Castle() {
         <boxGeometry args={[3.1, 9.4, 3.1]} />
         <meshStandardMaterial color="#747987" roughness={0.92} />
       </mesh>
-      {[-2.45, -1.4, -0.35, 0.45].map((x) => (
-        <mesh key={x} position={[x, 12.75, -0.4]}>
-          <boxGeometry args={[0.6, 0.8, 3.0]} />
-          <meshStandardMaterial color="#878c99" roughness={0.9} />
-        </mesh>
-      ))}
-      <mesh position={[-1.0, 13.25, -0.4]}>
-        <boxGeometry args={[3.25, 0.12, 3.25]} />
-        <meshStandardMaterial color="#dfe9f7" roughness={0.9} />
-      </mesh>
+      <KeepBattlements />
       <LitWindow position={[-1.0, 8.1, 1.18]} w={0.55} h={1.15} />
       <LitWindow position={[-1.0, 5.2, 1.18]} w={0.55} h={1.05} />
       <CrestBanner position={[-1.0, 12.12, 1.19]} scale={0.55} cloth="#8e1c2a" wallMount />
