@@ -76,7 +76,7 @@ export function TownTower() {
       <LitWindow position={[0.65, 5.4, 1.53]} w={0.55} h={0.9} />
       <LitWindow position={[-0.65, 2.9, 1.53]} w={0.55} h={0.9} />
       {/* upper gallery */}
-      <mesh position={[0, 8.75, 0]}>
+      <mesh position={[0, 8.75, 0]} userData={{ noReceiveShadow: true }}>
         <boxGeometry args={[3.5, 0.3, 3.5]} />
         <meshStandardMaterial color="#7a5a3c" roughness={0.8} />
       </mesh>
@@ -131,8 +131,8 @@ export function TownTower() {
       </mesh>
       {/* tower banners */}
       <group position={[-0.9, 8.2, 1.63]}>
-        <mesh>
-          <planeGeometry args={[0.62, 1.5]} />
+        <mesh position={[0, -0.05, 0]}>
+          <planeGeometry args={[0.62, 1.4]} />
           <meshStandardMaterial color="#8e1c2a" roughness={0.85} side={THREE.DoubleSide} />
         </mesh>
         <mesh position={[0, 0.14, 0.02]}>
@@ -141,8 +141,8 @@ export function TownTower() {
         </mesh>
       </group>
       <group position={[0.9, 8.2, 1.63]}>
-        <mesh>
-          <planeGeometry args={[0.62, 1.5]} />
+        <mesh position={[0, -0.05, 0]}>
+          <planeGeometry args={[0.62, 1.4]} />
           <meshStandardMaterial color="#8e1c2a" roughness={0.85} side={THREE.DoubleSide} />
         </mesh>
         <mesh position={[0, 0.14, 0.02]}>

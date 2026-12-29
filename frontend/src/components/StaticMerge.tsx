@@ -8,6 +8,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
  *
  * Skipped automatically:
  *  - anything under a node with `userData.noMerge === true`;
+ *  - meshes with `userData.noReceiveShadow === true`;
  *  - anything under an object that has R3F pointer handlers (`__r3f.eventCount > 0`);
  *  - instanced meshes, sprites, points, lines, skinned/morph meshes, invisible nodes;
  *  - meshes that have children, multi-materials, transparent/vertex-colored materials;
@@ -125,7 +126,7 @@ export default function StaticMerge({ children }: { children?: ReactNode }) {
       if (!mesh.isMesh || (mesh as THREE.InstancedMesh).isInstancedMesh) return;
       if ((mesh as THREE.SkinnedMesh).isSkinnedMesh) return;
       if (mesh.children.length > 0) return;
-      if (mesh.visible === false) return;
+      if (mesh.visible === false || mesh.userData.noReceiveShadow === true) return;
       if (hasBlockingAncestor(mesh, root)) return;
       const material = mesh.material;
       if (Array.isArray(material) || !material) return;
@@ -197,7 +198,7 @@ export default function StaticMerge({ children }: { children?: ReactNode }) {
       if (material.transparent === true || material.opacity < 0.9 || material.depthWrite === false) return;
       if ((material as THREE.MeshBasicMaterial).isMeshBasicMaterial) return;
       if ((material as THREE.SpriteMaterial).isSpriteMaterial) return;
-      mesh.receiveShadow = true;
+      mesh.receiveShadow = mesh.userData.noReceiveShadow !== true;
       const geometry = mesh.geometry;
       if (!geometry) return;
       if (!geometry.boundingSphere) geometry.computeBoundingSphere();
