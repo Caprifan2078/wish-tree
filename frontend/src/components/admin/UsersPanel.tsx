@@ -2,31 +2,41 @@ import { useMemo } from 'react';
 import type { AdminUser } from '../../../../backend/shared/types';
 import Avatar from '../Avatar';
 import { AdminSearch } from './AdminSearch';
-import { formatDate } from './formatDate';
+import { formatDate, parseDate } from './formatDate';
 
 interface UsersPanelProps {
   users: AdminUser[];
   currentUserId: number;
   search: string;
   onSearch: (value: string) => void;
+  sortByVisit: boolean;
+  onSortByVisit: (value: boolean) => void;
   busyKey: string | null;
   openBan: (user: AdminUser) => void;
   unban: (user: AdminUser) => void;
 }
 
-export function UsersPanel({ users, currentUserId, search, onSearch, busyKey, openBan, unban }: UsersPanelProps) {
+export function UsersPanel({
+  users, currentUserId, search, onSearch, sortByVisit, onSortByVisit, busyKey, openBan, unban,
+}: UsersPanelProps) {
   const q = search.trim().toLowerCase();
-  const filteredUsers = useMemo(
-    () =>
-      users.filter(
-        (u) =>
-          !q ||
-          u.nickname.toLowerCase().includes(q) ||
-          u.username.toLowerCase().includes(q) ||
-          u.discordId.toLowerCase().includes(q),
-      ),
-    [users, q],
-  );
+  const visibleUsers = useMemo(() => {
+    const matches = users.filter(
+      (u) =>
+        !q ||
+        u.nickname.toLowerCase().includes(q) ||
+        u.username.toLowerCase().includes(q) ||
+        u.discordId.toLowerCase().includes(q),
+    );
+    if (sortByVisit) {
+      matches.sort((a, b) => {
+        const first = parseDate(a.lastVisitAt) ?? -Infinity;
+        const second = parseDate(b.lastVisitAt) ?? -Infinity;
+        return first === second ? 0 : second - first;
+      });
+    }
+    return matches;
+  }, [users, q, sortByVisit]);
 
   return (
     <section className="admin-panel">
@@ -34,10 +44,19 @@ export function UsersPanel({ users, currentUserId, search, onSearch, busyKey, op
         search={search}
         onSearch={onSearch}
         placeholder="Поиск по нику или Discord ID…"
-        shown={filteredUsers.length}
+        shown={visibleUsers.length}
         total={users.length}
-      />
-      {filteredUsers.length === 0 ? (
+      >
+        <label className="admin-visit-sort">
+          <input
+            type="checkbox"
+            checked={sortByVisit}
+            onChange={(event) => onSortByVisit(event.target.checked)}
+          />
+          По дате посещения
+        </label>
+      </AdminSearch>
+      {visibleUsers.length === 0 ? (
         <div className="admin-empty">Ничего не найдено.</div>
       ) : (
         <div className="table-wrap">
@@ -48,12 +67,12 @@ export function UsersPanel({ users, currentUserId, search, onSearch, busyKey, op
                 <th>Discord ID</th>
                 <th>Статус</th>
                 <th>Пожелание</th>
-                <th>Последний вход</th>
+                <th aria-sort={sortByVisit ? 'descending' : undefined}>Последнее посещение</th>
                 <th>Действия</th>
               </tr>
             </thead>
             <tbody>
-              {filteredUsers.map((user) => (
+              {visibleUsers.map((user) => (
                 <tr key={user.id} className={user.banned ? 'row-muted' : ''}>
                   <td>
                     <div className="cell-user">
@@ -79,7 +98,7 @@ export function UsersPanel({ users, currentUserId, search, onSearch, busyKey, op
                     )}
                   </td>
                   <td>{user.hasWish ? 'есть' : '—'}</td>
-                  <td className="cell-date">{formatDate(user.lastLoginAt)}</td>
+                  <td className="cell-date">{formatDate(user.lastVisitAt)}</td>
                   <td>
                     {user.banned ? (
                       <button

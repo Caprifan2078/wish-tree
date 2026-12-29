@@ -135,7 +135,7 @@ export interface AdminUser {
   banned: boolean;
   banReason: string | null;
   createdAt: string;
-  lastLoginAt: string | null;
+  lastVisitAt: string | null;
   hasWish: boolean;
 }
 

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { AdminOverview, Bootstrap } from '../../../../backend/shared/types';
 import { api, ApiError } from '../../lib/api';
+import { recordPageVisit } from '../../lib/pageVisit';
 import type { AdminAuthState } from './AdminAccess';
 
 export type AdminAction = (key: string, action: () => Promise<unknown>, success: string) => Promise<void>;
@@ -49,7 +50,7 @@ export function useAdminOverview() {
   }, []);
 
   useEffect(() => {
-    void loadOverview();
+    void recordPageVisit().then(loadOverview);
   }, [loadOverview]);
 
   const act = useCallback(

@@ -35,6 +35,9 @@ test("Vercel dispatches the original and rewritten URLs with the same API rules"
     expect(res.headers.get("cache-control")).toBe("no-store");
     expect(res.headers.get("strict-transport-security")).toContain("max-age=");
   }
+  for (const path of ["/api/visit", "/api/index?__wt_path=visit"]) {
+    expect((await request(path, { method: "POST" })).status).toBe(204);
+  }
   for (const path of ["/api/auth/dev?as=admin", "/api/index?__wt_path=auth%2Fdev&as=admin"]) {
     const res = await request(path);
     expect(res.status).toBe(404);
@@ -170,6 +173,57 @@ test("OAuth keeps the canonical callback, role checks and separate HTTPS cookies
   memberError = { status: 404, code: 10007 };
   expect((await completeLogin()).headers.get("location")).toBe("/?auth=denied");
   expect((await request("/api/admin/overview", sessionWithBothRoles)).status).toBe(401);
+});
+
+test("only an authenticated page visit updates that user's visit date", async () => {
+  const base = "http://127.0.0.1:5173";
+  const config = {
+    ...authConfig({ DEV_AUTH: "1", APP_ORIGIN: base }, true),
+    getDatabase: () => db,
+  };
+  const request = (path: string, init?: RequestInit) =>
+    handleRequest(new Request(base + path, init), config);
+  const login = async (as: "admin" | "user") => {
+    const response = await request(`/api/auth/dev?as=${as}`);
+    expect(response.status).toBe(302);
+    return response.headers.getSetCookie()[0].split(";")[0];
+  };
+  const adminCookie = await login("admin");
+  let userCookie = await login("user");
+  const bootstrap = await request("/api/bootstrap", { headers: { Cookie: userCookie } });
+  const userId = (await bootstrap.json()).user.id;
+  const legacyDate = "2025-01-01T10:00:00.000Z";
+  await db.execute({ sql: "UPDATE users SET last_login_at = ? WHERE id = ?", args: [legacyDate, userId] });
+
+  async function overview(): Promise<AdminOverview> {
+    const response = await request("/api/admin/overview", { headers: { Cookie: adminCookie } });
+    expect(response.status).toBe(200);
+    return response.json();
+  }
+
+  userCookie = await login("user");
+  await request("/api/bootstrap", { headers: { Cookie: userCookie } });
+  expect((await request("/api/visit", { method: "POST" })).status).toBe(204);
+  expect((await request("/api/visit", {
+    method: "POST",
+    headers: { Cookie: userCookie, Origin: "https://other.invalid" },
+  })).status).toBe(403);
+  const before = await overview();
+  expect(before.users.find((user) => user.id === userId)?.lastVisitAt).toBe(legacyDate);
+
+  const startedAt = Date.now();
+  const visit = await request("/api/visit", {
+    method: "POST",
+    headers: { Cookie: userCookie, Origin: base },
+  });
+  expect(visit.status).toBe(204);
+  const after = await overview();
+  const lastVisitAt = after.users.find((user) => user.id === userId)?.lastVisitAt;
+  expect(Date.parse(lastVisitAt ?? "")).toBeGreaterThanOrEqual(startedAt);
+  expect(after.users.filter((user) => user.id !== userId)).toEqual(before.users.filter((user) => user.id !== userId));
+
+  await request("/api/bootstrap", { headers: { Cookie: userCookie } });
+  expect((await overview()).users.find((user) => user.id === userId)?.lastVisitAt).toBe(lastVisitAt);
 });
 
 test("admin can move an ornament on the tree and reset it", async () => {

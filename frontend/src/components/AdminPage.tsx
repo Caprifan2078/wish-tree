@@ -17,6 +17,7 @@ import { useWishModeration } from './admin/useWishModeration';
 export default function AdminPage() {
   const [tab, setTab] = useState<Tab>('wishes');
   const [search, setSearch] = useState('');
+  const [sortUsersByVisit, setSortUsersByVisit] = useState(false);
   const {
     overview, authState, deniedStatus, devMode, loadError, loadOverview, handleLogout,
     announcement, setAnnouncement, submissionsOpen, setSubmissionsOpen, toast, showToast, busyKey, act,
@@ -73,6 +74,8 @@ export default function AdminPage() {
             currentUserId={overview.currentUserId}
             search={search}
             onSearch={setSearch}
+            sortByVisit={sortUsersByVisit}
+            onSortByVisit={setSortUsersByVisit}
             busyKey={busyKey}
             openBan={users.openBan}
             unban={users.unban}

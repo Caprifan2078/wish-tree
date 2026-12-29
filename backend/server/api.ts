@@ -208,15 +208,14 @@ async function createSession(
   const expiresAt = new Date(now.getTime() + SESSION_TTL_DAYS * 86400_000).toISOString();
   await env.getDatabase().batch([
     statement(
-      `INSERT INTO users (discord_id, username, display_name, avatar, is_admin, last_login_at)
-       VALUES (?, ?, ?, ?, ?, ?)
+      `INSERT INTO users (discord_id, username, display_name, avatar, is_admin)
+       VALUES (?, ?, ?, ?, ?)
        ON CONFLICT(discord_id) DO UPDATE SET
          username = excluded.username,
          display_name = excluded.display_name,
          avatar = excluded.avatar,
-         is_admin = excluded.is_admin,
-         last_login_at = excluded.last_login_at`,
-      profile.discordId, profile.username, profile.displayName, profile.avatar, profile.isAdmin ? 1 : 0, now.toISOString(),
+         is_admin = excluded.is_admin`,
+      profile.discordId, profile.username, profile.displayName, profile.avatar, profile.isAdmin ? 1 : 0,
     ),
     statement('DELETE FROM sessions WHERE expires_at <= ?', now.toISOString()),
     statement(
@@ -664,7 +663,7 @@ async function handleAdminOverview(env: Env, actor: UserRow): Promise<Response> 
     banned: row.banned_at !== null,
     banReason: row.ban_reason,
     createdAt: row.created_at,
-    lastLoginAt: row.last_login_at,
+    lastVisitAt: row.last_login_at,
     hasWish: row.has_wish === 1,
   }));
 
@@ -856,6 +855,20 @@ async function handleApi(request: Request, env: Env, url: URL): Promise<Response
 
   if (path === '/api/bootstrap' && method === 'GET') {
     return handleBootstrap(request, env, auth);
+  }
+
+  if (path === '/api/visit' && method === 'POST') {
+    if (!checkOrigin(request, env)) return json({ error: 'Forbidden' }, 403);
+    if (auth) {
+      const visitedAt = new Date().toISOString();
+      // Reuse the existing column to preserve timestamps without a schema migration.
+      await env.getDatabase().execute(statement(
+        `UPDATE users SET last_login_at = ? WHERE id = ? AND banned_at IS NULL
+         AND (last_login_at IS NULL OR last_login_at < ?)`,
+        visitedAt, auth.user.id, visitedAt,
+      ));
+    }
+    return new Response(null, { status: 204, headers: { 'Cache-Control': 'no-store' } });
   }
 
   if (path === '/api/auth/logout' && method === 'POST') {
