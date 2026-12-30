@@ -141,15 +141,7 @@ export function Church() {
       ))}
       <LitWindow position={[-3.25, 4.95, 2.0]} w={0.44} h={1.45} />
       <LitWindow position={[-3.25, 2.65, 2.0]} w={0.44} h={1.25} />
-      {/* belfry opening */}
-      <mesh position={[-3.25, 7.0, 2.0]}>
-        <boxGeometry args={[0.72, 1.05, 0.08]} />
-        <meshBasicMaterial color="#ffc76e" toneMapped={false} />
-      </mesh>
-      <mesh position={[-3.25, 7.0, 2.05]}>
-        <boxGeometry args={[0.12, 1.1, 0.06]} />
-        <meshStandardMaterial color="#3a2a1a" roughness={0.7} />
-      </mesh>
+      <LitWindow position={[-3.25, 7.35, 2.01]} w={0.56} h={0.62} />
       {/* spire: regular octagonal slate roof with a golden cross */}
       {/* Keep the upper corners of the square cornice inside the spire. */}
       <mesh position={[-3.25, 7.92, 1.0]}>
