@@ -13,6 +13,7 @@ import type { SceneKind, TreeSceneProps } from './scene/types';
 import { TWIG_TEXTURES } from './tree/DetailedTree';
 import { BARK_TEXTURES } from './tree/TreeTrunk';
 import { preloadWishTextures } from './tree/WishOrnaments';
+import { wishPickingEvents } from './tree/WishPicking';
 
 export { treeSurfaceRadius } from './tree/treeProfile';
 export { type OrnamentPlacement, ornamentRadialInset, ornamentPlacement, type OrnamentSwing } from './tree/ornamentPlacement';
@@ -70,6 +71,7 @@ export default function TreeScene({ wishes, onReady, ...props }: Omit<TreeSceneP
 
   return (
     <Canvas
+      events={wishPickingEvents}
       shadows="percentage"
       dpr={mobile ? [1, 1.3] : [1, 1.6]}
       camera={{ position: camera, fov: 38, near: 0.1, far: 120 }}

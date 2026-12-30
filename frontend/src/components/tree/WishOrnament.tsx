@@ -11,6 +11,7 @@ import { ornamentPlacement, ornamentRadialInset, type OrnamentSwing } from './or
 import { advanceOrnamentSway } from './ornamentSway';
 import { makeStarGeometry } from './starGeometry';
 import { treeSurfaceRadius } from './treeProfile';
+import { WISH_PICK_TARGET } from './WishPicking';
 
 const PLAIN_ORNAMENT_SCALE = 1.24;
 const PLAIN_ORNAMENT_TOP = { ball: 0.27, star: 0.195, crystal: 0.25 };
@@ -250,7 +251,7 @@ function WishOrnament({
         )}
 
         <mesh
-          position={[0, 0, 0]}
+          userData={WISH_PICK_TARGET}
           onPointerOver={(e) => {
             e.stopPropagation();
             onHoverStart(wish, e);

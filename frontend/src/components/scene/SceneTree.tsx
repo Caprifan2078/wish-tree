@@ -11,6 +11,7 @@ import { TreeStar } from '../tree/TreeStar';
 import { TreeTrunk } from '../tree/TreeTrunk';
 import { UnderTreeToys } from '../tree/UnderTreeToys';
 import { WishOrnaments } from '../tree/WishOrnaments';
+import { WishPickingCrown } from '../tree/WishPicking';
 import { ROOM_TREE_SCALE } from './cameraPositions';
 import { SceneResources } from './SceneResources';
 
@@ -39,6 +40,7 @@ export function SceneTree({ inRoom, mobile, treeRef, ...ornaments }: SceneTreePr
         <group ref={treeRef} scale={inRoom ? ROOM_TREE_SCALE : 1}>
           <TreeTrunkMemo />
           <DetailedTreeMemo needleDetailDistance={12} />
+          {!inRoom && <WishPickingCrown />}
           <FrostDustMemo count={mobile ? 260 : 520} />
           <FairyLightsMemo />
           <LightHalosMemo step={mobile ? 7 : 4} />
